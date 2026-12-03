@@ -86,14 +86,16 @@ function lintOne(file) {
     if (!hasMeta(html, attr, value)) fails.push(`missing social-card meta: ${value}`);
   }
   // image-card metadata. When --published, og:image is REQUIRED (the sibling
-  // og-card IS hosted at the slug URL — generate it with bin/og-card.mjs).
+  // card IS hosted beside the page — bin/og-card.mjs writes <stem>.og.png and
+  // --inject points both tags at that filename; report-portal publish rewrites
+  // them to og-card.<ext> in the public copy).
   // Otherwise it's optional but flagged (a bare file:// has no hosted sibling).
   const hasImageCard = /\bog:image\b|\btwitter:image\b|summary_large_image/i.test(html);
   if (opts.published) {
     if (!/property=["']og:image["']/i.test(html))
-      fails.push("published artifact missing og:image — run bin/og-card.mjs <file> --inject to make the social card (+twitter:image, twitter:card=summary_large_image)");
+      fails.push("published artifact missing og:image — run bin/og-card.mjs <file> --inject to make the social card <stem>.og.png (+og:image/twitter:image naming it, twitter:card=summary_large_image)");
   } else if (hasImageCard) {
-    warns.push("image-card metadata present — valid only if a sibling og-card image is hosted (publish path); breaks file:// self-containment otherwise. Lint with --published once hosted.");
+    warns.push("image-card metadata present — valid only if the sibling card image (<stem>.og.png) is hosted beside the page (publish path); breaks file:// self-containment otherwise. Lint with --published once hosted.");
   }
 
   // --- HTML-native feature floor (the load-bearing 'is this an artifact' test) ---

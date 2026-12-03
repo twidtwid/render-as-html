@@ -82,8 +82,12 @@ def test_inject_adds_tags(tmp_path):
     r = _run(str(fixture), "--no-screenshot", "--inject")
     assert r.returncode == 0, r.stdout + r.stderr
     html = fixture.read_text()
-    assert 'property="og:image" content="og-card.png"' in html
-    assert 'name="twitter:image"' in html
+    # Both tags name the sibling card's own filename (<stem>.og.png), so the
+    # preview resolves in the flat tailnet portal dir. report-portal publish
+    # rewrites them to og-card.<ext> in the public copy only.
+    assert 'property="og:image" content="with-card.og.png"' in html
+    assert 'name="twitter:image" content="with-card.og.png"' in html
+    assert "og-card.png" not in html
     assert 'name="twitter:card" content="summary_large_image"' in html
 
 
@@ -94,8 +98,8 @@ def test_inject_without_twitter_card_falls_back(tmp_path):
     html = fixture.read_text()
     after_title = html.split("</title>", 1)[1]
     assert 'name="twitter:card" content="summary_large_image"' in after_title
-    assert 'property="og:image" content="og-card.png"' in after_title
-    assert 'name="twitter:image" content="og-card.png"' in after_title
+    assert 'property="og:image" content="without-card.og.png"' in after_title
+    assert 'name="twitter:image" content="without-card.og.png"' in after_title
 
 
 def test_already_injected_is_a_noop(tmp_path):
@@ -111,6 +115,27 @@ def test_already_injected_is_a_noop(tmp_path):
     assert after_first == after_second
 
 
+def test_stale_relative_card_name_is_repointed(tmp_path):
+    fixture = _fixture_with_twitter_card(tmp_path)
+    _run(str(fixture), "--no-screenshot", "--inject")
+    fixture.write_text(fixture.read_text().replace("with-card.og.png", "og-card.png"))
+    r = _run(str(fixture), "--no-screenshot", "--inject")
+    assert r.returncode == 0, r.stdout + r.stderr
+    html = fixture.read_text()
+    assert html.count('content="with-card.og.png"') == 2
+    assert "og-card.png" not in html
+
+
+def test_absolute_card_url_is_kept(tmp_path):
+    fixture = _fixture_with_twitter_card(tmp_path)
+    _run(str(fixture), "--no-screenshot", "--inject")
+    hosted = "https://example.com/card.png"
+    fixture.write_text(fixture.read_text().replace("with-card.og.png", hosted))
+    r = _run(str(fixture), "--no-screenshot", "--inject")
+    assert r.returncode == 0, r.stdout + r.stderr
+    assert fixture.read_text().count(f'content="{hosted}"') == 2
+
+
 def test_missing_browser_fails_cleanly(tmp_path):
     fixture = _fixture_with_twitter_card(tmp_path)
     r = _run(str(fixture), env={"OG_CARD_CHROME": "/nonexistent/browser"})
@@ -123,8 +148,10 @@ def test_missing_browser_fails_cleanly(tmp_path):
 @pytest.mark.skipif(not REAL_CHROME.exists(), reason="real Chrome not installed")
 def test_screenshot_writes_png(tmp_path):
     fixture = _fixture_with_twitter_card(tmp_path)
-    r = _run(str(fixture))
+    r = _run(str(fixture), "--inject")
     assert r.returncode == 0, r.stdout + r.stderr
     png = tmp_path / "with-card.og.png"
     assert png.exists()
     assert png.stat().st_size > 10_000
+    # The injected tag names the file that was actually written.
+    assert f'property="og:image" content="{png.name}"' in fixture.read_text()

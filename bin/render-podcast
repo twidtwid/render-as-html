@@ -48,6 +48,10 @@ def load_template_style() -> str:
 
 
 def episode_data_island(pkg: dict) -> str:
+    # Older packages store episode_dir as an absolute path. The page is meant
+    # to be shared, so keep only the directory name.
+    if isinstance(pkg.get("episode_dir"), str):
+        pkg = {**pkg, "episode_dir": Path(pkg["episode_dir"]).name}
     data = json.dumps(pkg, ensure_ascii=False, separators=(",", ":"))
     data = data.replace("&", "\\u0026").replace("<", "\\u003c").replace(">", "\\u003e")
     return f'<script type="application/json" id="episode-data">{data}</script>'
@@ -513,7 +517,7 @@ body.inspector-hidden .chapter-rail { display: none; }
 </div>
 
 <footer class="colophon">
-  <span class="path">~/Reports/{esc(package_path.parent.parent.name)}/annotated-transcript.html · podcast shape · v{VERSION} · transcript view</span>
+  <span class="path">annotated-transcript.html · podcast shape · v{VERSION} · transcript view</span>
   <a href="podcast-at-a-glance.html">← back to briefing</a>
 </footer>
 
@@ -556,7 +560,6 @@ def render_briefing(package_path: Path, pkg: dict | None = None, style_block: st
     description = (ep.get("description") or "").strip()
     episode_url = safe_url(ep.get("episode_url"))
     bottom_line = pkg.get("bottom_line") or ep.get("bottom_line") or ""
-    bundle_slug = package_path.parent.parent.name
 
     # Meta sub-line
     sub_parts: list[str] = []
@@ -726,7 +729,7 @@ def render_briefing(package_path: Path, pkg: dict | None = None, style_block: st
 
 <!-- COLOPHON -->
 <footer class="colophon">
-  <span class="path">~/Reports/{esc(bundle_slug)}/podcast-at-a-glance.html · podcast shape · v{VERSION}</span>
+  <span class="path">podcast-at-a-glance.html · podcast shape · v{VERSION}</span>
   <a href="https://github.com/twidtwid/render-as-html" target="_blank" rel="noopener noreferrer">rendered with render-as-html</a>
 </footer>
 

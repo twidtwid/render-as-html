@@ -303,3 +303,18 @@ def test_common_overrides_target_only_live_selectors(tmp_path):
 
     dead = override_tokens - live_tokens
     assert not dead, f"COMMON_OVERRIDES selectors targeting nothing in rendered output: {sorted(dead)}"
+
+
+def test_pages_carry_no_local_path(tmp_path):
+    """An absolute episode_dir in the package must not reach either page."""
+    rp = _load_renderer()
+    pkg = json.loads(FIXTURE.read_text(encoding="utf-8"))
+    pkg["episode_dir"] = "/Users/someone/podcast-output/some-episode"
+    package = tmp_path / "final" / "episode.package.json"
+    package.parent.mkdir()
+    package.write_text(json.dumps(pkg), encoding="utf-8")
+    rp.main([str(package), "-o", str(tmp_path)])
+    for name in ("podcast-at-a-glance.html", "annotated-transcript.html"):
+        html = (tmp_path / name).read_text(encoding="utf-8")
+        assert "/Users/" not in html and "~/Reports" not in html, name
+        assert '"episode_dir":"some-episode"' in html, name

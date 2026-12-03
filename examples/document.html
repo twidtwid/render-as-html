@@ -12,6 +12,7 @@
 <meta property="og:site_name" content="render-as-html">
 <meta name="twitter:card" content="summary">
 <style>
+  /* scaffold:css:begin (scripts/extract-scaffold.mjs) */
   /* ── Tokens ──────────────────────────────────────────────────────── */
   :root {
     --paper:       #faf6ef;
@@ -1027,6 +1028,7 @@
       grid-template-columns: 1fr 1fr;
     }
   }
+  /* scaffold:css:end (scripts/extract-scaffold.mjs) */
 </style>
 </head>
 <body>
@@ -1517,6 +1519,7 @@
 </div>
 
 <script>
+  /* scaffold:js-head:begin (scripts/extract-scaffold.mjs) */
 // navigator.clipboard.writeText() throws synchronously when navigator.clipboard
 // is undefined (older browsers, some iframes, hardened sandboxes); a bare
 // .catch() does not run on a sync throw. Wrap once, reuse everywhere.
@@ -1604,6 +1607,7 @@ const writeClipboard = (t) => navigator.clipboard?.writeText
     });
   }
 
+  /* scaffold:js-head:end (scripts/extract-scaffold.mjs) */
   /* ── Live flatten-test instrument scorer ─────────────────────────── */
   (function() {
     // Each feature: weight (caps at 100), and which shape it pulls toward.
@@ -1827,6 +1831,7 @@ const writeClipboard = (t) => navigator.clipboard?.writeText
     applyScale();
   })();
 
+  /* scaffold:js-foot:begin (scripts/extract-scaffold.mjs) */
   /* ── Footnote ref → scroll + flash ───────────────────────────────── */
   (function() {
     document.querySelectorAll('.fn-ref[data-fn]').forEach(ref => {
@@ -1850,6 +1855,7 @@ const writeClipboard = (t) => navigator.clipboard?.writeText
       });
     });
   })();
+  /* scaffold:js-foot:end (scripts/extract-scaffold.mjs) */
 </script>
 
 </body>
