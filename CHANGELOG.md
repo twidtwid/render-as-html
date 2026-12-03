@@ -2,7 +2,7 @@
 
 Newest first. Format loosely follows [Keep a Changelog](https://keepachangelog.com/).
 
-## Unreleased
+## 2.8.1 — 2026-12-03
 
 Phone fixes and podcast-renderer agreement with podcastify (2026-12).
 
