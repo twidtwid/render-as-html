@@ -19,7 +19,7 @@ import sys
 from pathlib import Path
 
 # Must match SKILL.md frontmatter — enforced by scripts/check-versions.mjs
-VERSION = "2.8.0"
+VERSION = "2.8.1"
 
 # Resolve the template path against the repo root (this script lives in <repo>/bin/).
 # Allows the CLI to work from any cwd and from any clone location, with an env
@@ -48,6 +48,10 @@ def load_template_style() -> str:
 
 
 def episode_data_island(pkg: dict) -> str:
+    # Older packages store episode_dir as an absolute path. The page is meant
+    # to be shared, so keep only the directory name.
+    if isinstance(pkg.get("episode_dir"), str):
+        pkg = {**pkg, "episode_dir": Path(pkg["episode_dir"]).name}
     data = json.dumps(pkg, ensure_ascii=False, separators=(",", ":"))
     data = data.replace("&", "\\u0026").replace("<", "\\u003c").replace(">", "\\u003e")
     return f'<script type="application/json" id="episode-data">{data}</script>'
@@ -463,7 +467,7 @@ body.inspector-hidden .chapter-rail { display: none; }
         prev_speaker = speaker
 
     return f'''<!doctype html>
-<html lang="en">
+<html lang="en" data-shape="podcast">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -513,7 +517,7 @@ body.inspector-hidden .chapter-rail { display: none; }
 </div>
 
 <footer class="colophon">
-  <span class="path">~/Reports/{esc(package_path.parent.parent.name)}/annotated-transcript.html · podcast shape · v{VERSION} · transcript view</span>
+  <span class="path">annotated-transcript.html · podcast shape · v{VERSION} · transcript view</span>
   <a href="podcast-at-a-glance.html">← back to briefing</a>
 </footer>
 
@@ -556,7 +560,6 @@ def render_briefing(package_path: Path, pkg: dict | None = None, style_block: st
     description = (ep.get("description") or "").strip()
     episode_url = safe_url(ep.get("episode_url"))
     bottom_line = pkg.get("bottom_line") or ep.get("bottom_line") or ""
-    bundle_slug = package_path.parent.parent.name
 
     # Meta sub-line
     sub_parts: list[str] = []
@@ -575,7 +578,8 @@ def render_briefing(package_path: Path, pkg: dict | None = None, style_block: st
     if hosts:
         meta_parts.append(f"{esc(hosts[0])} (host)")
     if guests:
-        meta_parts.append(f"{esc(guests[0])} (guest)")
+        label = "guest" if len(guests) == 1 else "guests"
+        meta_parts.append(f"{esc(', '.join(str(g) for g in guests))} ({label})")
     meta_row = " · ".join(meta_parts)
 
     # Folder tabs — link to transcript view (sibling file) + episode source URL
@@ -584,22 +588,36 @@ def render_briefing(package_path: Path, pkg: dict | None = None, style_block: st
     if episode_url:
         source_tab = f'<a class="folder-tab external listen" href="{esc(episode_url)}" target="_blank" rel="noopener noreferrer">Source <span class="ext" aria-hidden="true">↗</span></a>'
 
+    # A person's bio is that person's own entry in the package terms. The
+    # episode description is about the episode, so it is never used as a bio.
+    bios = {
+        str(term.get("term") or term.get("name") or "").strip().lower(): str(term.get("notes") or "").strip()
+        for term in (pkg.get("terms") or []) if isinstance(term, dict)
+    }
+
+    def profile(name: str, fallback: str = "") -> str:
+        bio = bios.get(str(name).strip().lower()) or ""
+        role = esc(bio) if bio else fallback
+        role_html = f'\n      <div class="role">{role}</div>' if role else ""
+        return f'      <div class="name">{esc(name)}</div>{role_html}'
+
     host_card = ""
     if hosts:
+        host_fallback = f"Host of <em>{esc(podcast_title)}</em>." if podcast_title else ""
         host_card = f'''
     <section class="card profile-card">
       <div class="label">About the host</div>
-      <div class="name">{esc(hosts[0])}</div>
-      <div class="role">Host of <em>{esc(podcast_title)}</em>.</div>
+{profile(hosts[0], host_fallback)}
     </section>'''
 
     guest_card = ""
     if guests:
+        guest_label = "About the guest" if len(guests) == 1 else "About the guests"
+        guest_rows = "\n".join(profile(guest) for guest in guests)
         guest_card = f'''
     <section class="card profile-card">
-      <div class="label">About the guest</div>
-      <div class="name">{esc(guests[0])}</div>
-      <div class="role">{esc(description) if description else ""}</div>
+      <div class="label">{guest_label}</div>
+{guest_rows}
     </section>'''
 
     takeaways_html = render_takeaways(pkg.get("takeaways") or [])
@@ -633,7 +651,7 @@ def render_briefing(package_path: Path, pkg: dict | None = None, style_block: st
     theme_toggle = THEME_TOGGLE_BUTTON
     theme_toggle_js = THEME_TOGGLE_JS
     html_out = f'''<!doctype html>
-<html lang="en">
+<html lang="en" data-shape="podcast">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -726,7 +744,7 @@ def render_briefing(package_path: Path, pkg: dict | None = None, style_block: st
 
 <!-- COLOPHON -->
 <footer class="colophon">
-  <span class="path">~/Reports/{esc(bundle_slug)}/podcast-at-a-glance.html · podcast shape · v{VERSION}</span>
+  <span class="path">podcast-at-a-glance.html · podcast shape · v{VERSION}</span>
   <a href="https://github.com/twidtwid/render-as-html" target="_blank" rel="noopener noreferrer">rendered with render-as-html</a>
 </footer>
 

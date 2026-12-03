@@ -192,7 +192,10 @@ mark.current {
   max-width: var(--studio-max);
   margin: 0 auto;
   display: grid;
-  grid-template-columns: 1fr;
+  /* minmax(0, 1fr), not 1fr: a bare 1fr track grows to its widest
+     unbreakable child (a code block, a long link) and the whole page
+     then scrolls sideways on a phone. */
+  grid-template-columns: minmax(0, 1fr);
   grid-template-areas:
     "center"
     "right"

@@ -1,0 +1,174 @@
+#!/usr/bin/env node
+// phone-check.mjs — measure an artifact at a TRUE phone viewport, stdlib only.
+//
+// Why this exists: `chrome --headless --window-size=375,…` does not give a
+// 375px layout. Chrome clamps the window to ~500px and the screenshot is just
+// cropped, so a page that overflows at 375 looks fine (2026-11-09: a document
+// with squeezed tables passed the "resize to 375" check this way).
+//
+// How: a wrapper page holds the artifact in a <iframe width=375>. Media queries
+// and layout inside the frame see a 375px viewport. Headless Chrome loads the
+// wrapper with file access enabled, the wrapper measures the frame and writes
+// the result into its own DOM, and this script reads it back via --dump-dom.
+//
+// Usage:
+//   node scripts/phone-check.mjs <artifact.html> [--width 375] [--screenshot out.png] [--json]
+//
+// Exit codes: 0 ok · 1 horizontal overflow or sub-16px form control · 2 usage /
+// no browser / measurement failed.
+//
+// Browser discovery: PHONE_CHECK_CHROME, else OG_CARD_CHROME, else the same
+// candidate probe as bin/og-card.mjs.
+
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import { execFileSync } from 'node:child_process';
+import { pathToFileURL } from 'node:url';
+
+const args = process.argv.slice(2);
+const flag = (name) => {
+  const i = args.indexOf(name);
+  return i === -1 ? null : args[i + 1];
+};
+const file = args.find((a, i) => !a.startsWith('--') && !['--width', '--screenshot'].includes(args[i - 1]));
+const width = Number(flag('--width') ?? 375);
+const shot = flag('--screenshot');
+const asJson = args.includes('--json');
+if (!file || !Number.isInteger(width) || width < 240 || width > 500) {
+  console.error('usage: phone-check.mjs <artifact.html> [--width 375] [--screenshot out.png] [--json]');
+  process.exit(2);
+}
+if (!fs.existsSync(file)) {
+  console.error(`phone-check: no such file: ${file}`);
+  process.exit(2);
+}
+
+function findChrome() {
+  const override = process.env.PHONE_CHECK_CHROME || process.env.OG_CARD_CHROME;
+  if (override) return fs.existsSync(override) ? override : null;
+  const candidates = [
+    '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome',
+    '/Applications/Chromium.app/Contents/MacOS/Chromium',
+    '/usr/bin/google-chrome',
+    '/usr/bin/chromium',
+    '/usr/bin/chromium-browser',
+  ];
+  for (const c of candidates) if (fs.existsSync(c)) return c;
+  for (const bin of ['google-chrome', 'chromium', 'chromium-browser']) {
+    try {
+      return execFileSync('which', [bin], { encoding: 'utf8' }).trim() || null;
+    } catch { /* keep probing */ }
+  }
+  return null;
+}
+
+const chrome = findChrome();
+if (!chrome) {
+  console.error('phone-check: no Chrome/Chromium found — set PHONE_CHECK_CHROME to a browser binary');
+  process.exit(2);
+}
+
+// The measuring script runs in the wrapper, reaches into the same-origin
+// (file access enabled) frame, and leaves base64 JSON in <pre id="result">.
+const MEASURE = String.raw`
+const frame = document.getElementById('frame');
+const out = document.getElementById('result');
+const done = (payload) => { out.textContent = btoa(unescape(encodeURIComponent(JSON.stringify(payload)))); };
+const describe = (el) => {
+  const cls = typeof el.className === 'string' && el.className.trim() ? '.' + el.className.trim().split(/\s+/).join('.') : '';
+  return el.tagName.toLowerCase() + (el.id ? '#' + el.id : '') + cls;
+};
+frame.addEventListener('load', () => setTimeout(() => {
+  try {
+    const win = frame.contentWindow;
+    const doc = frame.contentDocument;
+    const vw = win.innerWidth;
+    const clipped = (el) => {
+      for (let p = el.parentElement; p && p !== doc.documentElement; p = p.parentElement) {
+        const o = win.getComputedStyle(p).overflowX;
+        if (o === 'auto' || o === 'scroll' || o === 'hidden' || o === 'clip') return true;
+      }
+      return false;
+    };
+    const visible = (el) => { const r = el.getBoundingClientRect(); return r.width > 0 && r.height > 0; };
+    const wide = [...doc.body.querySelectorAll('*')]
+      .filter((el) => visible(el) && el.getBoundingClientRect().right > vw + 1 && !clipped(el))
+      .slice(0, 12)
+      .map((el) => ({ el: describe(el), right: Math.round(el.getBoundingClientRect().right) }));
+    const smallControls = [...doc.querySelectorAll('input:not([type=range]):not([type=checkbox]):not([type=radio]), select, textarea')]
+      .filter((el) => visible(el) && parseFloat(win.getComputedStyle(el).fontSize) < 16)
+      .slice(0, 12)
+      .map((el) => ({ el: describe(el), fontSize: win.getComputedStyle(el).fontSize }));
+    done({
+      ok: true,
+      viewport: vw,
+      scrollWidth: doc.documentElement.scrollWidth,
+      scrollHeight: doc.documentElement.scrollHeight,
+      wide,
+      smallControls,
+    });
+  } catch (e) {
+    done({ ok: false, error: String(e) });
+  }
+}, 300));
+`;
+
+const wrapper = (frameHeight, scale) => `<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><title>phone-check</title>
+<style>html,body{margin:0;background:#fff}iframe{border:0;display:block;transform-origin:0 0;transform:scale(${scale})}pre{display:none}</style>
+</head><body>
+<iframe id="frame" width="${width}" height="${frameHeight}" src="${pathToFileURL(path.resolve(file)).href}"></iframe>
+<pre id="result"></pre>
+<script>${MEASURE}</script>
+</body></html>`;
+
+const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'phone-check-'));
+const wrapperPath = path.join(tmpDir, 'wrapper.html');
+const base = [
+  '--headless=new', '--disable-gpu', '--hide-scrollbars', '--no-first-run',
+  '--allow-file-access-from-files', `--user-data-dir=${path.join(tmpDir, 'profile')}`,
+];
+const run = (extra) => execFileSync(chrome, [...base, ...extra, pathToFileURL(wrapperPath).href], {
+  encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'], timeout: 60_000, maxBuffer: 64 * 1024 * 1024,
+});
+
+let result;
+try {
+  fs.writeFileSync(wrapperPath, wrapper(812, 1));
+  const dom = run(['--window-size=800,900', '--virtual-time-budget=5000', '--dump-dom']);
+  const encoded = dom.match(/<pre id="result">([^<]*)<\/pre>/)?.[1] ?? '';
+  if (!encoded) throw new Error('the wrapper produced no measurement (frame did not load?)');
+  result = JSON.parse(Buffer.from(encoded, 'base64').toString('utf8'));
+  if (!result.ok) throw new Error(result.error);
+
+  if (shot) {
+    // Second pass: frame as tall as the page, scaled so 375 CSS px fill the
+    // 500px minimum window. Rendered at 2x for legible crops.
+    const scale = 500 / width;
+    const frameHeight = Math.min(result.scrollHeight, 12000);
+    fs.writeFileSync(wrapperPath, wrapper(frameHeight, scale));
+    run([
+      `--window-size=500,${Math.ceil(frameHeight * scale)}`, '--force-device-scale-factor=2',
+      '--virtual-time-budget=5000', `--screenshot=${path.resolve(shot)}`,
+    ]);
+  }
+} catch (e) {
+  console.error(`phone-check: ${e.message}`);
+  fs.rmSync(tmpDir, { recursive: true, force: true });
+  process.exit(2);
+}
+fs.rmSync(tmpDir, { recursive: true, force: true });
+
+const overflow = result.scrollWidth > result.viewport;
+const failed = overflow || result.smallControls.length > 0;
+if (asJson) {
+  console.log(JSON.stringify({ file, ...result, overflow, pass: !failed }, null, 2));
+} else {
+  console.log(`${failed ? 'FAIL' : 'PASS'}  ${file}  (viewport ${result.viewport}px · page ${result.scrollWidth}px wide · ${result.scrollHeight}px tall)`);
+  if (overflow) console.log(`  ✗ body scrolls horizontally: ${result.scrollWidth}px content in a ${result.viewport}px viewport`);
+  for (const w of result.wide) console.log(`  ${overflow ? '✗' : '⚠'} extends to ${w.right}px outside a scroll container: ${w.el}`);
+  for (const c of result.smallControls) console.log(`  ✗ form control under 16px (${c.fontSize}) zooms the page on iOS: ${c.el}`);
+  if (shot) console.log(`  screenshot: ${path.resolve(shot)}`);
+}
+process.exit(failed ? 1 : 0);

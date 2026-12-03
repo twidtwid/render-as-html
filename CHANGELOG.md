@@ -2,6 +2,17 @@
 
 Newest first. Format loosely follows [Keep a Changelog](https://keepachangelog.com/).
 
+## 2.8.1 — 2026-12-03
+
+Phone fixes and podcast-renderer agreement with podcastify (2026-12).
+
+- **`bin/render-podcast` output now passes the skill's own lint.** Both pages declare `<html data-shape="podcast">`; before, every rendered page failed `lint-artifact.mjs` with "missing data-shape".
+- **`bin/render-podcast` shows every guest.** A two-guest episode showed one guest, with the episode description in place of a bio. Each guest now gets a row, and a bio comes only from that person's own entry in the package `terms`.
+- **`examples/editorial.html` no longer scrolls sideways on a phone.** The base grid track was a bare `1fr`, which grows to its widest unbreakable child (610px content in a 375px viewport). It is now `minmax(0, 1fr)`.
+- **`examples/execution-log.html` search field is 16px**, so iOS does not zoom the page on focus.
+- Added `make phone`: runs `scripts/phone-check.mjs` over the gallery and every example. It needs a local Chrome, so it is not part of `make check`.
+- Pinned the test runner (`pytest==9.2.0`) and moved CI to Node 22 (Node 20 is past end of life).
+
 ## 2.8.0 — 2026-07-26
 
 Shape refresh: two recent real-world artifact patterns are now first-class contracts.

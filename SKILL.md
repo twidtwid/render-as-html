@@ -1,6 +1,6 @@
 ---
 name: render-as-html
-version: 2.8.0
+version: 2.8.1
 description: Create or update a designed, self-contained HTML artifact as the source of truth. Use when the user says "make an HTML artifact", "render this as html", "make me a pretty version", "I want to read this carefully", "make it interactive/readable", "update this HTML", or "/render-as-html". Output is an editable HTML file, not a conversion preview of another canonical document.
 ---
 
@@ -39,10 +39,10 @@ Never render off a WebFetch summary. Magnifica (2026-05-25) shipped a TOC plus q
 - Default path: `~/Reports/<YYYY-MM-DD>-<slug>.html`. Configurable.
 - Slug: kebab-case from the artifact title.
 - Auto-`open` the file at the end when the environment allows it. The browser is where this thing lives.
-- Footer shows the artifact path and generated/updated timestamp.
+- Footer shows the artifact's filename and generated/updated timestamp. Use the bare filename there and in `ARTIFACT_PATH`, never `~/Reports/…` or an absolute path: a local path in the page fails the publish-time sensitivity scan (2026-11-09).
 - Generated artifacts should be self-contained and make no external network requests by default.
 - Include `<link rel="icon" href="data:,">` in `<head>` so local serving does not trigger a noisy `/favicon.ico` request.
-- **Social card (always, in `<head>`):** `description`, `og:title`, `og:description`, `og:type`, `og:site_name`, `twitter:card`. Omit `og:url`. Omit `og:image` unless a sibling hosted thumbnail exists.
+- **Social card (always, in `<head>`):** `description`, `og:title`, `og:description`, `og:type`, `og:site_name`, `twitter:card`. Omit `og:url`. Omit `og:image` unless a sibling hosted thumbnail exists; then point `og:image` + `twitter:image` at that sibling's own filename (`<stem>.og.png`), never `og-card.png` (report-portal `publish` rewrites both tags in the public copy only).
 - Any copy-as-prompt action must target the current `.html` artifact path.
 
 ### Sharing and publish scan
@@ -347,6 +347,7 @@ Dark (via prefers-color-scheme):
    - Where does a diagram, chart, or spatial layout add information?
    - Which of the 8 dimensions am I using? (Aim for ≥4)
 4. **Write the HTML** — single self-contained file, all CSS inline, all JS (vanilla, ~100-200 lines) inline, no external fonts or CDN assets by default; include the Open Graph / Twitter summary card in `<head>` (see Output)
+   - **A build script never slices an example by line number.** It gets the CSS and base JS from `node <this-skill-dir>/scripts/extract-scaffold.mjs <shape> --part css|js-head|js-foot` (`--json` for all parts), which reads the `/* scaffold:<part>:begin|end */` comments in `examples/<shape>.html`. Only `document` has markers today.
 5. **Pre-save checklist — hard fail, not a vibe check.** Run every item; if any answer is "no" or "I don't know", do not save yet. This is the load-bearing self-review that catches the "styled prose with a link button" failure mode before it ships.
 
    - **Shape**: I picked one from the contract list (`dashboard` / `document` / `editorial` / `timeline` / `runbook` / `comparison` / `network-map` / `triage-board` / `developer` / `execution-log` / `deck-review` / `podcast`). I did not invent a shape. `<html>` must set `data-shape` to that `contracts/shapes.json` id.
@@ -354,7 +355,7 @@ Dark (via prefers-color-scheme):
    - **Information dimensions ≥4** out of the 8 listed in §The 8 information dimensions.
    - **Flatten test (author self-check, NOT a shipped control)**: I mentally stripped all JS and SVG. What disappeared? If only a hover state changed, this is styled prose, not an artifact — redesign. Do NOT ship a "flatten test" toggle in the delivered artifact — it's a meta-gimmick, not a reader feature.
    - **Content discipline**: no artifact-counting hero stats ("12 sections found"), no left-handle accent bars, no category-label section titles ("Overview" / "Key Points"), no whole-block search highlighting, no copy-as-markdown button when copy-as-prompt is the right primitive.
-   - **Mobile/browser sanity**: at ~375px, body has no horizontal scroll, visible inputs/selects/textareas are at least 16px, wide tables/SVGs scroll inside their own container, and console has no artifact-caused errors.
+   - **Mobile/browser sanity**: run `node <this-skill-dir>/scripts/phone-check.mjs <output.html>` (a true 375px viewport; `chrome --window-size=375` clamps to ~500px and is not a check). At ~375px, body has no horizontal scroll, visible inputs/selects/textareas are at least 16px, wide tables/SVGs scroll inside their own container, and console has no artifact-caused errors.
    - **Copy-as-prompt loop**: every copy-as-prompt action names the current `.html` file, delimits raw state data when state is complex, writes the visible textarea before attempting clipboard access, and has a visible fallback.
    - **For URL renders ≥5,000 words**: I pulled the full source via curl + parsed structure + ran a synthesis subagent. I did NOT render off a WebFetch summary.
    - **File size sanity** for long-form renders: file is ≥30KB (under that on long-form input means I almost certainly skipped features).
@@ -364,11 +365,11 @@ Dark (via prefers-color-scheme):
 7. **Lint the output — hard gate:** run `node <this-skill-dir>/scripts/lint-artifact.mjs <output.html>` (add `--longform` for ≥5,000-word source renders; add `--against <prior.html>` when updating an existing file). Fix every `✗ FAIL` before reporting done; `⚠` warnings are judgment calls. Beyond the mechanical checklist, the linter now **compiles every inline `<script>`** — a single stray brace is a `SyntaxError` that kills the whole script and silently deadens every toggle/search/copy — and asserts **every `getElementById`/`querySelector('#id')` target exists** (a control wired to nothing). **Copy the `<script>` block verbatim from `examples/<shape>.html`; never hand-retype or minify it** — that is how the 2026-07-04 dead-script shipped. Loading the file and clicking each control once is still worth it: the linter catches dead scripts, a click catches dead wiring.
 8. **Publish (when asked) — og:image is part of the contract.** Generate the social card, then lint in published mode (which now *requires* og:image):
    ```bash
-   node <this-skill-dir>/bin/og-card.mjs <output.html> --inject      # writes <stem>.og.png, injects og:image/twitter:image, twitter:card=summary_large_image
+   node <this-skill-dir>/bin/og-card.mjs <output.html> --inject      # writes <stem>.og.png, injects og:image/twitter:image=<stem>.og.png, twitter:card=summary_large_image
    node <this-skill-dir>/scripts/lint-artifact.mjs --published <output.html>
-   report-portal.py add <output.html> --overwrite && report-portal.py publish <slug>   # copies <stem>.og.png → og-card.png in the slug dir
+   report-portal.py add <output.html> --overwrite && report-portal.py publish <slug>   # copies <stem>.og.png → og-card.png in the slug dir and rewrites both tags there
    ```
-   Then curl the public URL and confirm `og-card.png` returns 200.
+   Then curl the public URL and confirm `og-card.png` returns 200. The source keeps `<stem>.og.png`, which is what resolves on the tailnet portal.
 9. **`open` the file** so it pops in browser when the environment allows it
 10. **Report back:** path, size, HTML-native features, and (if published) the public URL
 

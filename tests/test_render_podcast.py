@@ -303,3 +303,47 @@ def test_common_overrides_target_only_live_selectors(tmp_path):
 
     dead = override_tokens - live_tokens
     assert not dead, f"COMMON_OVERRIDES selectors targeting nothing in rendered output: {sorted(dead)}"
+
+
+def test_pages_carry_no_local_path(tmp_path):
+    """An absolute episode_dir in the package must not reach either page."""
+    rp = _load_renderer()
+    pkg = json.loads(FIXTURE.read_text(encoding="utf-8"))
+    pkg["episode_dir"] = "/Users/someone/podcast-output/some-episode"
+    package = tmp_path / "final" / "episode.package.json"
+    package.parent.mkdir()
+    package.write_text(json.dumps(pkg), encoding="utf-8")
+    rp.main([str(package), "-o", str(tmp_path)])
+    for name in ("podcast-at-a-glance.html", "annotated-transcript.html"):
+        html = (tmp_path / name).read_text(encoding="utf-8")
+        assert "/Users/" not in html and "~/Reports" not in html, name
+        assert '"episode_dir":"some-episode"' in html, name
+
+
+def test_pages_declare_the_podcast_shape(tmp_path):
+    """Rendered pages must pass the skill's own lint, which reads the shape
+    from <html data-shape>."""
+    rp = _load_renderer()
+    rp.main([str(FIXTURE), "-o", str(tmp_path)])
+    for name in ("podcast-at-a-glance.html", "annotated-transcript.html"):
+        assert '<html lang="en" data-shape="podcast">' in (tmp_path / name).read_text(encoding="utf-8")
+
+
+def test_every_guest_gets_a_card_row_with_their_own_bio(tmp_path):
+    """Two guests: both are named, each bio comes from that person's term
+    entry, and the episode description is never reused as a bio."""
+    pkg = json.loads(FIXTURE.read_text(encoding="utf-8"))
+    pkg["episode"]["guests"] = ["Ada Park", "Sam Rivera"]
+    pkg["episode"]["description"] = "EPISODE-DESCRIPTION-MARKER"
+    pkg["terms"] = list(pkg.get("terms") or []) + [
+        {"category": "person", "term": "Ada Park", "notes": "Chief designer at Example Co."},
+    ]
+    package = tmp_path / "episode.package.json"
+    package.write_text(json.dumps(pkg), encoding="utf-8")
+    rp = _load_renderer()
+    rp.main([str(package), "-o", str(tmp_path)])
+    html_text = (tmp_path / "podcast-at-a-glance.html").read_text(encoding="utf-8")
+    cards = html_text.split('<div class="label">About the guests</div>', 1)[1].split("</section>", 1)[0]
+    assert "Ada Park" in cards and "Sam Rivera" in cards
+    assert "Chief designer at Example Co." in cards
+    assert "EPISODE-DESCRIPTION-MARKER" not in cards

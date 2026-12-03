@@ -6,9 +6,13 @@
 //
 // Usage:
 //   node bin/og-card.mjs <artifact.html> [--inject]
-// Writes <artifact-dir>/og-card.png (report-portal auto-detects this sibling).
-// With --inject, also rewrites the artifact <head>: adds og:image=og-card.png,
-// twitter:image=og-card.png, and upgrades twitter:card to summary_large_image.
+// Writes <artifact-dir>/<stem>.og.png (report-portal auto-detects this sibling).
+// With --inject, also rewrites the artifact <head>: adds og:image=<stem>.og.png,
+// twitter:image=<stem>.og.png, and upgrades twitter:card to summary_large_image.
+// The tags carry the sibling's own filename, so the preview resolves wherever the
+// page and card sit side by side (file://, the flat tailnet portal directory).
+// report-portal `publish` rewrites both tags to og-card.<ext> in the PUBLIC copy
+// only; never hand-edit the source to og-card.png.
 //
 // Browser discovery: set OG_CARD_CHROME to a browser binary to override the
 // built-in candidate probe (useful off macOS or in CI).
@@ -56,7 +60,8 @@ p{font-size:30px;line-height:1.4;color:${muted};max-width:1000px}
 // Per-artifact name so a shared reports dir doesn't collide (report-portal
 // copies this to og-card.png inside each published slug dir).
 const stem = path.basename(file).replace(/\.html?$/i, '');
-const out = path.join(path.dirname(path.resolve(file)), `${stem}.og.png`);
+const cardName = `${stem}.og.png`;
+const out = path.join(path.dirname(path.resolve(file)), cardName);
 
 function findChrome() {
   if (process.env.OG_CARD_CHROME) return process.env.OG_CARD_CHROME;
@@ -105,7 +110,10 @@ if (!noScreenshot) {
 
 if (inject) {
   if (!/property=["']og:image["']/i.test(html)) {
-    const tags = `<meta property="og:image" content="og-card.png">\n<meta name="twitter:image" content="og-card.png">\n`;
+    // Relative URL of the sibling card. encodeURI is a no-op for slug names and
+    // keeps a space or quote in an odd filename from breaking the attribute.
+    const cardRef = encodeURI(cardName);
+    const tags = `<meta property="og:image" content="${cardRef}">\n<meta name="twitter:image" content="${cardRef}">\n`;
     const before = html;
     // upgrade twitter:card to large image
     html = html.replace(/<meta\s+name=["']twitter:card["']\s+content=["'][^"']*["']\s*>/i,
@@ -126,8 +134,19 @@ if (inject) {
       }
     }
     fs.writeFileSync(file, html);
-    console.log('injected og:image + twitter:image into ' + path.basename(file) + '; twitter:card → summary_large_image');
+    console.log(`injected og:image + twitter:image (${cardRef}) into ${path.basename(file)}; twitter:card → summary_large_image`);
   } else {
-    console.log('og:image already present — not re-injecting');
+    // A relative card name that is not this card (the old shared
+    // "og-card.png") unfurls with another report's image in a flat directory.
+    // Point it at this card. An absolute URL is the author's choice; keep it.
+    const cardRef = encodeURI(cardName);
+    const stale = /(<meta\s+(?:property|name)=["'](?:og:image|twitter:image)["']\s+content=["'])(?!https?:)([^"']*)(["'])/gi;
+    const updated = html.replace(stale, (m, head, value, quote) => `${head}${cardRef}${quote}`);
+    if (updated !== html) {
+      fs.writeFileSync(file, updated);
+      console.log(`og:image pointed at ${cardRef} in ${path.basename(file)}`);
+    } else {
+      console.log('og:image already present — not re-injecting');
+    }
   }
 }
