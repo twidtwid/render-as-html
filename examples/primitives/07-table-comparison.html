@@ -132,7 +132,7 @@
 const writeClipboard = (t) => navigator.clipboard?.writeText
   ? navigator.clipboard.writeText(t)
   : Promise.reject(new Error('clipboard unavailable'));
-  const ARTIFACT_PATH = 'examples/primitives/07-table-comparison.html';
+  const ARTIFACT_PATH = '07-table-comparison.html';
   const DATA_BEGIN = 'BEGIN ARTIFACT STATE DATA';
   const DATA_END = 'END ARTIFACT STATE DATA';
   const items = ['Pinecone','Weaviate','Qdrant'];

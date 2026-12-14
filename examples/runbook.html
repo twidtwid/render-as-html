@@ -669,7 +669,7 @@ footer {
 <main id="main">
 
   <h1 class="page-title">Runbook: author a new render-as-html artifact that passes the bar</h1>
-  <div class="page-subtitle">Runbook · examples/runbook.html</div>
+  <div class="page-subtitle">Runbook · runbook.html</div>
 
   <!-- Danger callout -->
   <div class="danger-callout">
@@ -857,7 +857,7 @@ contract step 7 checks against.</div>
 
         <div class="code-block-wrap">
           <div class="code-label">copy-as-prompt JS skeleton</div>
-          <pre class="code-block"><span class="kw">const</span> <span class="var">ARTIFACT_PATH</span> = <span class="str">'examples/runbook.html'</span>;
+          <pre class="code-block"><span class="kw">const</span> <span class="var">ARTIFACT_PATH</span> = <span class="str">'runbook.html'</span>;
 
 <span class="kw">function</span> <span class="cmd">copyPrompt</span>() {
   <span class="kw">const</span> changes = collectChanges();   <span class="c">// read mutated state</span>
@@ -1045,7 +1045,7 @@ Toggle JS writes aria-expanded on every open/close.</div>
           <button class="expected-toggle" onclick="toggleExpected(this)" aria-expanded="false">
             <span class="e-chevron">▶</span> Expected output
           </button>
-          <div class="expected-body">Footer: examples/runbook.html · Generated &lt;date&gt; · render-as-html
+          <div class="expected-body">Footer: runbook.html · Generated &lt;date&gt; · render-as-html
 Sensitivity scan: clean. File opens in browser.
 Artifact is the source of truth — not an export of anything.</div>
         </div>
@@ -1072,7 +1072,7 @@ Artifact is the source of truth — not an export of anything.</div>
 
 <!-- ── Footer ─────────────────────────────────────────────── -->
 <footer>
-  <span class="footer-path">examples/runbook.html</span>
+  <span class="footer-path">runbook.html</span>
   <span class="footer-ts">Generated 2026-05-18 · render-as-html</span>
 </footer>
 
@@ -1084,7 +1084,7 @@ const writeClipboard = (t) => navigator.clipboard?.writeText
   ? navigator.clipboard.writeText(t)
   : Promise.reject(new Error('clipboard unavailable'));
 // ── Constants ────────────────────────────────────────────────
-const ARTIFACT_PATH = 'examples/runbook.html';
+const ARTIFACT_PATH = 'runbook.html';
 const DATA_BEGIN = 'BEGIN ARTIFACT STATE DATA';
 const DATA_END = 'END ARTIFACT STATE DATA';
 

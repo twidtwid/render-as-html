@@ -1,0 +1,166 @@
+// Runs inside the same-origin browser harness; keep dependencies inside the function.
+export async function roundTripTasks(open, check) {
+  const equal = (action, actual, expected) =>
+    check(JSON.stringify(actual) === JSON.stringify(expected), action, actual, expected);
+  const begin = 'BEGIN ARTIFACT STATE DATA';
+  const end = 'END ARTIFACT STATE DATA';
+  const tricky = `  line "one"\n${begin}\n\\n\n${end}\nlast  `;
+  let frame;
+  const get = selector => frame.document.querySelector(selector);
+  const click = selector => get(selector).click();
+  function input(field, value, event = 'input') {
+    field.value = value;
+    field.dispatchEvent(new frame.Event(event, { bubbles: true }));
+  }
+
+  async function denied(button, selector) {
+    const out = get(selector);
+    let attempted;
+    Object.defineProperty(frame.navigator, 'clipboard', {
+      configurable: true,
+      value: { writeText(text) {
+        attempted = text;
+        equal('output populated before copy', out.value, text);
+        return Promise.reject(new frame.Error('denied'));
+      } }
+    });
+    click(button);
+    await new Promise(resolve => setTimeout(resolve, 0));
+    equal(selector + ' clipboard text', attempted, out.value);
+    equal(selector + ' visible and focused',
+      out.getClientRects().length > 0 && frame.document.activeElement === out, true);
+    equal(selector + ' selection', [out.selectionStart, out.selectionEnd], [0, out.value.length]);
+    return out.value;
+  }
+
+  function state(text, filename) {
+    equal('prompt filename', text.startsWith('In ' + filename + ','), true);
+    for (const marker of [begin, end]) equal('single ' + marker, text.split(marker).length, 2);
+    const data = text.split('\n' + begin + '\n')[1].split('\n' + end + '\n')[0];
+    equal('escaped data lines', data.includes('\n'), false);
+    return JSON.parse(data);
+  }
+
+  // Exercise the shipped ciphertext once, then reuse the decoded slides with
+  // disposable identities. No browser profile notes are edited by the test.
+  const passKey = 'render-as-html.deck-review.review-demo-7f43.pass';
+  const priorPass = sessionStorage.getItem(passKey);
+  const testId = 'round-trip-' + crypto.randomUUID();
+  const key = 'render-as-html.deck-review.notes.v2.' + testId;
+  let payload;
+  async function deck(id, reverse = false) {
+    sessionStorage.removeItem(passKey);
+    frame = await open('examples/deck-review.html', 1100, 850);
+    payload ??= await frame.decrypt('demo');
+    const slides = [...payload.slides];
+    if (reverse) slides.reverse();
+    frame.decrypt = async () => ({ ...payload, deck: { ...payload.deck, id }, slides });
+    await frame.unlock('demo');
+    click('#start');
+  }
+  try {
+    await deck(testId);
+    const [first, second] = payload.slides;
+    const storage = frame.Storage.prototype;
+    const write = storage.setItem;
+    storage.setItem = function(k, v) {
+      if (k === key) throw new frame.Error('write denied');
+      return write.call(this, k, v);
+    };
+    input(get('#note'), 'alpha note');
+    click('#next');
+    input(get('#note'), 'beta note');
+    click('#prev');
+    equal('blocked previous note', get('#note').value, 'alpha note');
+    equal('failed save warning', get('#saved').textContent.startsWith('Session only'), true);
+    equal('note badge', get('#badge').textContent, '2 slides noted');
+    equal('note dots', frame.document.querySelectorAll('.dot.has').length, 2);
+    click('#tab-send');
+    const expected = `${payload.deck.title}\n${payload.deck.subtitle}\nNotes on 2 of ${payload.slides.length} slides\n\nSlide 01 — ${first.title}\nalpha note\n\nSlide 02 — ${second.title}\nbeta note`;
+    equal('mailto body', new URL(get('#mail').href).searchParams.get('body'), expected);
+    equal('manual deck copy', await denied('#copyall', '#exportbox'), expected);
+    frame.confirm = () => true;
+    click('#clearall');
+    equal('session clear', get('#badge').textContent, 'no notes yet');
+    equal('cleared export', get('#exportbox').value.includes('alpha note'), false);
+    click('#tab-slides');
+    equal('cleared note', get('#note').value, '');
+    equal('no failed writes persisted', localStorage.getItem(key), null);
+    storage.setItem = write;
+    input(get('#note'), 'persistent');
+    equal('successful write', get('#saved').textContent, 'Saved in this browser');
+    await deck(testId);
+    equal('reopened note', get('#note').value, 'persistent');
+    await deck(testId, true);
+    equal('ordinal not reused', get('#note').value, '');
+    click('#dots button:last-child');
+    equal('original slide identity', get('#note').dataset.slideId, first.id);
+    equal('note follows slide', get('#note').value, 'persistent');
+    await deck(testId + '-other');
+    equal('same title independent deck', get('#badge').textContent, 'no notes yet');
+  } finally {
+    localStorage.removeItem(key);
+    if (priorPass === null) sessionStorage.removeItem(passKey);
+    else sessionStorage.setItem(passKey, priorPass);
+  }
+
+  frame = await open('examples/document.html', 900, 800);
+  for (const section of ['the-claim', 'flatten-test']) {
+    get('#' + section + ' h2').textContent = 'Shared heading';
+    const prompt = await denied('#' + section + ' .copy-section-btn', '#fallback-' + section);
+    equal('document identity ' + section,
+      prompt.startsWith(`In document.html, revise the section #${section} ("Shared heading")`), true);
+  }
+
+  frame = await open('examples/checklist.html', 900, 800);
+  const items = [...frame.document.querySelectorAll('.checklist-item')];
+  const note = i => items[i].querySelector('.note-textarea');
+  items[1].querySelector('.item-title').textContent = items[0].querySelector('.item-title').textContent;
+  input(note(0), '');
+  items[1].querySelector('.star-btn').click();
+  input(note(1), tricky);
+  items[2].querySelector('.star-btn').click();
+  input(note(2), 'starred');
+  const checklist = state(await denied('#copy-btn', '#prompt-output'), 'checklist.html');
+  equal('checklist ids, duplicate titles, unstar, clears and notes', checklist.items,
+    items.map((item, index) => ({
+      id: item.dataset.id, title: item.querySelector('.item-title').textContent.trim(),
+      starred: index === 0 || index === 2, note: ['', tricky, 'starred'][index] ?? ''
+    })));
+
+  frame = await open('examples/triage-board.html', 375, 800);
+  const cols = ['now', 'next', 'later', 'cut'];
+  const cards = col => [...get('#col-' + col).querySelectorAll('.card')];
+  const order = () => cols.map(col => cards(col).map(card => card.dataset.id));
+  const initial = order();
+  const card = cards('now')[1];
+  const select = card.querySelector('.card-move-select');
+  input(card.querySelector('.card-rationale'), tricky);
+  input(cards('now')[0].querySelector('.card-rationale'), '');
+  input(select, 'next', 'change');
+  equal('touch moved to end', cards('next').at(-1).dataset.id, card.dataset.id);
+  const board = state(await denied('.export-btn:not(.secondary)', '#prompt-out'), 'triage-board.html');
+  for (const col of cols) {
+    equal(col + ' exported order and rationale', board[col], cards(col).map((c, position) => ({
+      id: c.dataset.id, title: c.querySelector('.card-title').textContent, position,
+      rationale: c.querySelector('.card-rationale').value
+    })));
+  }
+  click('#undo-btn');
+  equal('touch undo order', order(), initial);
+  equal('touch undo select', select.value, 'now');
+
+  const transfer = new frame.DataTransfer();
+  const drag = (target, type, clientY) => target.dispatchEvent(new frame.DragEvent(type, {
+    bubbles: true, cancelable: true, dataTransfer: transfer, clientY
+  }));
+  const bottom = get('#col-now').getBoundingClientRect().bottom;
+  drag(card, 'dragstart', 0);
+  drag(get('#col-now'), 'dragover', bottom);
+  drag(get('#col-now'), 'drop', bottom);
+  drag(card, 'dragend', bottom);
+  equal('same-column reorder', order()[0], [initial[0][0], ...initial[0].slice(2), initial[0][1]]);
+  click('#undo-btn');
+  equal('same-column undo order', order(), initial);
+  equal('undo preserves edits', card.querySelector('.card-rationale').value, tricky);
+}

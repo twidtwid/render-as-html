@@ -203,7 +203,7 @@
 const writeClipboard = (t) => navigator.clipboard?.writeText
   ? navigator.clipboard.writeText(t)
   : Promise.reject(new Error('clipboard unavailable'));
-  const ARTIFACT_PATH = 'examples/primitives/08-diff.html';
+  const ARTIFACT_PATH = '08-diff.html';
   const DATA_BEGIN = 'BEGIN ARTIFACT STATE DATA';
   const DATA_END = 'END ARTIFACT STATE DATA';
   document.querySelectorAll('.diff-row .ln').forEach(el => {

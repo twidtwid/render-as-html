@@ -621,7 +621,7 @@ footer {
 
   <!-- ── Footer ────────────────────────────────────────────────── -->
   <footer>
-    <span id="footer-path">examples/dashboard.html</span>
+    <span id="footer-path">dashboard.html</span>
     <span id="footer-ts"></span>
   </footer>
 </div><!-- /shell -->
@@ -634,9 +634,8 @@ const writeClipboard = (t) => navigator.clipboard?.writeText
   ? navigator.clipboard.writeText(t)
   : Promise.reject(new Error('clipboard unavailable'));
 // ── Data ───────────────────────────────────────────────────────────
-// The artifact path is repo-relative on purpose: this sample ships into
-// the public render-as-html repo at examples/dashboard.html.
-const ARTIFACT = 'examples/dashboard.html';
+// Stamp the output basename when building a new artifact.
+const ARTIFACT = 'dashboard.html';
 const DATA_BEGIN = 'BEGIN ARTIFACT STATE DATA';
 const DATA_END = 'END ARTIFACT STATE DATA';
 
@@ -948,7 +947,7 @@ function sortTable(col, type, dir) {
   rows.forEach(r => tbody.appendChild(r));
 }
 
-// ── Copy-as-prompt per row (round-trips to examples/dashboard.html) ─
+// ── Copy-as-prompt per row (round-trips to dashboard.html) ─
 document.getElementById('shape-tbody').addEventListener('click', e => {
   const btn = e.target.closest('.copy-btn');
   if (!btn) return;
