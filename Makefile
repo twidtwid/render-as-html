@@ -2,9 +2,15 @@
 # "does the repo pass?" — CI runs exactly this.
 SHELL := /bin/bash
 
-.PHONY: check test perf tokens versions contracts lint-examples phone browser-tasks
+.PHONY: sync generated check test perf tokens versions contracts lint-examples phone browser-tasks
 
-check: test perf tokens versions contracts lint-examples
+sync:
+	node scripts/sync-generated.mjs --write
+
+generated:
+	node scripts/sync-generated.mjs
+
+check: generated test perf tokens versions contracts lint-examples
 	@echo "make check: all gates green"
 
 test:

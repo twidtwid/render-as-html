@@ -422,22 +422,6 @@ body.inspector-hidden #inspector-toggle .il-show { display: inline; }
   #theme-toggle { margin-bottom: 0; padding: 0.3rem 0.45rem; }
 }
 
-/* Theme toggle — sits next to #inspector-toggle in the topbar */
-#theme-toggle {
-  font-family: var(--font-mono); font-size: 13px;
-  line-height: 1;
-  color: var(--muted); background: var(--paper);
-  border: 1px solid var(--rule); border-radius: 3px;
-  padding: 0.32rem 0.55rem;
-  cursor: pointer;
-  margin-left: 0.4rem;
-  min-width: 1.9rem; text-align: center;
-}
-#theme-toggle:hover { border-color: var(--accent); color: var(--accent); }
-#theme-toggle .glyph-dark, body.dark #theme-toggle .glyph-light { display: none; }
-body.dark #theme-toggle .glyph-dark { display: inline; }
-/* Bottom-align toggles with the tab text baseline. */
-#inspector-toggle, #theme-toggle { align-self: flex-end; margin-bottom: 0.55rem; }
 
 /* Brand: let real podcast titles use the row instead of truncating to "..." */
 .topbar .brand { flex: 1 1 auto; min-width: 0; max-width: 60%; }
@@ -608,6 +592,7 @@ if (inspectorToggle) {
   });
 }
 
+/* shared:podcast-theme:begin */
 // Theme toggle: light by default, dark opt-in, persists in localStorage.
 // Guarded against file:// / sandboxed contexts where storage access throws.
 (function() {
@@ -622,6 +607,7 @@ if (inspectorToggle) {
     try { localStorage.setItem(KEY, dark ? 'dark' : 'light'); } catch (e) {}
   });
 })();
+/* shared:podcast-theme:end */
 
 </script>
 </body>

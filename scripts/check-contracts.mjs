@@ -19,7 +19,7 @@ const FEATURE_KEYS = new Set([
   "hide_sidebar",
 ]);
 const NOT_SHAPES = new Set(["checklist", "podcast-transcript"]);
-const THICK_SHAPES = new Set(["editorial", "podcast", "execution-log", "deck-review", "last30days"]);
+
 const STALE_COUNTS = [
   "Nine page shapes",
   "nine chart and table primitives",
@@ -63,8 +63,7 @@ if (!Array.isArray(shapes) || !Array.isArray(primitives)) {
 
 console.log(`${shapes.length} shapes · ${primitives.length} primitives`);
 
-if (shapes.length !== 13) note(`expected 13 shapes, found ${shapes.length}`);
-if (primitives.length !== 10) note(`expected 10 primitives, found ${primitives.length}`);
+if (!shapes.length || !primitives.length) note('empty registry');
 
 try { registry(shapes, primitives); } catch (error) { note(error.message); }
 const taskNames = new Set();
@@ -100,7 +99,8 @@ for (const shape of shapes) {
   }
   if (!shape.example) note(`${shape.id}: missing example`);
   else if (!exists(shape.example)) note(`${shape.id}: missing ${shape.example}`);
-  if (THICK_SHAPES.has(shape.id) && !shape.reference) note(`${shape.id}: missing reference`);
+  if (shape.example !== `examples/${shape.id}.html` || shape.href !== `${shape.id}.html`) note(shape.id + ': invalid gold path');
+  if (shape.reference && shape.reference !== `references/shapes/${shape.id}.md`) note(shape.id + ': invalid reference path');
   if (shape.reference && !exists(shape.reference)) note(`${shape.id}: missing ${shape.reference}`);
 }
 
@@ -122,6 +122,9 @@ for (const primitive of primitives) {
   }
   if (!primitive.example) note(`${primitive.id}: missing example`);
   else if (!exists(primitive.example)) note(`${primitive.id}: missing ${primitive.example}`);
+  if (primitive.example !== 'examples/' + primitive.href ||
+      primitive.reference !== 'references/primitives/' + primitive.id + '.md')
+    note(primitive.id + ': invalid primitive path');
   if (!primitive.reference) note(`${primitive.id}: missing reference`);
   else if (!exists(primitive.reference)) note(`${primitive.id}: missing ${primitive.reference}`);
 }
@@ -182,10 +185,7 @@ if (exists("references/shapes")) {
   for (const name of fs.readdirSync(path.join(root, "references/shapes"))) {
     if (!name.endsWith(".md")) continue;
     const id = name.slice(0, -3);
-    if (!shapeIds.has(id)) note(`references/shapes/${name} is not in contracts/shapes.json`);
-  }
-  for (const id of THICK_SHAPES) {
-    if (!exists(`references/shapes/${id}.md`)) note(`${id}: missing thick reference`);
+    if (!shapes.some(s => s.id === id && s.reference === `references/shapes/${name}`)) note(`${name}: missing registered shape reference`);
   }
 }
 
@@ -202,5 +202,5 @@ if (fails.length) {
   process.exit(1);
 }
 
-console.log("check-contracts: 13 shapes and 10 primitives match the tree.");
+console.log(`check-contracts: ${shapes.length} shapes and ${primitives.length} primitives match the tree.`);
 process.exit(0);

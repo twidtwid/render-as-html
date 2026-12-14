@@ -5,9 +5,9 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <link rel="icon" href="data:,">
 <title>render-as-html — canonical primitives</title>
-<meta name="description" content="Ten canonical chart and table primitives — one-truth palette, contracts, when-to-pick rules, anti-patterns.">
+<meta name="description" content="Canonical chart and table primitives — one-truth palette, contracts, when-to-pick rules, anti-patterns.">
 <meta property="og:title" content="render-as-html — canonical primitives">
-<meta property="og:description" content="Ten canonical chart and table primitives — one-truth palette, contracts, when-to-pick rules, anti-patterns.">
+<meta property="og:description" content="Canonical chart and table primitives — one-truth palette, contracts, when-to-pick rules, anti-patterns.">
 <meta property="og:type" content="website">
 <meta property="og:site_name" content="render-as-html">
 <meta name="twitter:card" content="summary">
@@ -151,7 +151,7 @@
 <main class="wrap">
 
   <p class="kicker">render-as-html · canonical primitives</p>
-  <h1>Ten bones the whole system is built on.</h1>
+  <h1>Chart and table primitives.</h1>
   <p class="lede">Charts and tables that show up across the page shapes, locked to the one-truth palette, with their interaction contracts and anti-patterns written down once. Each frame below is the reference implementation — open it standalone, copy it, fork it.</p>
   <p class="meta">10 primitives · 6 charts · 4 tables · <b>self-contained</b>, zero external requests · WCAG-AA · same palette as every shape</p>
 
@@ -169,9 +169,12 @@
     </div>
     <button id="clear-filters" type="button">× clear all</button>
   </div>
+<!-- generated:primitives-count:begin -->
   <p class="count" id="count"><b>10</b> of 10 primitives</p>
+<!-- generated:primitives-count:end -->
 
   <nav class="toc" aria-label="Table of contents">
+<!-- generated:toc:begin -->
     <a data-toc="donut" href="#donut"><span class="num">01</span>Donut <span class="group">chart</span></a>
     <a data-toc="bar" href="#bar"><span class="num">02</span>Bar — ranked top-N <span class="group">chart</span></a>
     <a data-toc="sparkline" href="#sparkline"><span class="num">03</span>Sparkline cluster <span class="group">chart</span></a>
@@ -182,6 +185,7 @@
     <a data-toc="diff" href="#diff"><span class="num">08</span>Annotated diff <span class="group">table</span></a>
     <a data-toc="logs" href="#logs"><span class="num">09</span>Log / event stream <span class="group">table</span></a>
     <a data-toc="scatter" href="#scatter"><span class="num">10</span>Scatter — trade-off <span class="group">chart</span></a>
+<!-- generated:toc:end -->
   </nav>
 
   <!-- ============================================================ -->
@@ -190,8 +194,10 @@
     <h2>Donut — categorical status mix</h2>
     <p class="blurb">A one-glance "shape of the population" summary that pairs above a dense table. The legend doubles as a cross-highlight filter — clicking a row isolates that segment and surfaces a visible <code>× clear</code> control.</p>
     <div class="frame-wrap">
+<!-- generated:frame-donut:begin -->
       <div class="frame-bar"><span class="live"></span>donut <span class="src">source: <a href="primitives/01-donut.html">primitives/01-donut.html</a></span></div>
       <iframe src="primitives/01-donut.html" loading="lazy" title="Donut — categorical status mix" style="height: 360px;"></iframe>
+<!-- generated:frame-donut:end -->
     </div>
     <dl class="contract">
       <dt>pick when</dt><dd>You have 2–5 mutually-exclusive categories and the proportion is more useful at a glance than the absolute counts.</dd>
@@ -207,8 +213,10 @@
     <h2>Bar — ranked top-N</h2>
     <p class="blurb">Used when the question is "which N are biggest, and by how much." Bar length carries magnitude; the name lives in its own subgrid column to the left so long identifiers stay legible. Ochre marks the current leader; terracotta the rest.</p>
     <div class="frame-wrap">
+<!-- generated:frame-bar:begin -->
       <div class="frame-bar"><span class="live"></span>bar <span class="src">source: <a href="primitives/02-bar.html">primitives/02-bar.html</a></span></div>
       <iframe src="primitives/02-bar.html" loading="lazy" title="Bar — ranked top-N" style="height: 460px;"></iframe>
+<!-- generated:frame-bar:end -->
     </div>
     <dl class="contract">
       <dt>pick when</dt><dd>Showing ≤12 items where the order matters and a single magnitude per item is the signal.</dd>
@@ -224,8 +232,10 @@
     <h2>Sparkline — stat-tile cluster</h2>
     <p class="blurb">2–4 hero metrics, each with its current value, its delta vs. a prior period, and the shape of its recent trend. Tile cluster sits above the dense table; the sparkline carries direction-of-trend without becoming a separate chart.</p>
     <div class="frame-wrap">
-      <div class="frame-bar"><span class="live"></span>sparkline cluster <span class="src">source: <a href="primitives/03-sparkline.html">primitives/03-sparkline.html</a></span></div>
+<!-- generated:frame-sparkline:begin -->
+      <div class="frame-bar"><span class="live"></span>sparkline <span class="src">source: <a href="primitives/03-sparkline.html">primitives/03-sparkline.html</a></span></div>
       <iframe src="primitives/03-sparkline.html" loading="lazy" title="Sparkline cluster" style="height: 220px;"></iframe>
+<!-- generated:frame-sparkline:end -->
     </div>
     <dl class="contract">
       <dt>pick when</dt><dd>The metric IS the subject (not an artifact count); current value + shape-of-recent-history is what the reader needs in one glance.</dd>
@@ -241,8 +251,10 @@
     <h2>Stacked bar — composition over time</h2>
     <p class="blurb">When you need total volume <em>and</em> category mix across periods in one figure. Bars carry the trend; segment colors carry the mix. The legend is a chip filter that re-stacks bars when you remove a category — so dropping <code>Success</code> lets you see the failure rhythm.</p>
     <div class="frame-wrap">
-      <div class="frame-bar"><span class="live"></span>stacked bar <span class="src">source: <a href="primitives/04-stacked-bar.html">primitives/04-stacked-bar.html</a></span></div>
+<!-- generated:frame-stacked-bar:begin -->
+      <div class="frame-bar"><span class="live"></span>stacked-bar <span class="src">source: <a href="primitives/04-stacked-bar.html">primitives/04-stacked-bar.html</a></span></div>
       <iframe src="primitives/04-stacked-bar.html" loading="lazy" title="Stacked bar — composition over time" style="height: 420px;"></iframe>
+<!-- generated:frame-stacked-bar:end -->
     </div>
     <dl class="contract">
       <dt>pick when</dt><dd>Categories sum to a meaningful whole each period (success/fail buckets, traffic mix, deal stage); 7–30 periods on the x-axis.</dd>
@@ -258,8 +270,10 @@
     <h2>Topology — inline service graph</h2>
     <p class="blurb">When connections are the point and the node count is ≤30. Hand-positioned coordinates (force-directed simulations earn their place at 30+ nodes); straight edges meet rect boundaries; click-to-focus dims everything outside the neighborhood.</p>
     <div class="frame-wrap">
+<!-- generated:frame-topology:begin -->
       <div class="frame-bar"><span class="live"></span>topology <span class="src">source: <a href="primitives/05-topology.html">primitives/05-topology.html</a></span></div>
       <iframe src="primitives/05-topology.html" loading="lazy" title="Topology — inline service graph" style="height: 460px;"></iframe>
+<!-- generated:frame-topology:end -->
     </div>
     <dl class="contract">
       <dt>pick when</dt><dd>Reader needs to trace connections, not scan a list; node count fits a single viewport hand-positioned (≤30).</dd>
@@ -275,8 +289,10 @@
     <h2>Dense ops table</h2>
     <p class="blurb">The instrument-register workhorse: scan results, inventories, port lists. Mono first column for identifiers, sortable headers, status pills carrying outline + dot + label (so colorblind viewers still parse via shape and text), footer rows with provenance.</p>
     <div class="frame-wrap">
-      <div class="frame-bar"><span class="live"></span>dense ops table <span class="src">source: <a href="primitives/06-table-ops.html">primitives/06-table-ops.html</a></span></div>
+<!-- generated:frame-dense-ops-table:begin -->
+      <div class="frame-bar"><span class="live"></span>dense-ops-table <span class="src">source: <a href="primitives/06-table-ops.html">primitives/06-table-ops.html</a></span></div>
       <iframe src="primitives/06-table-ops.html" loading="lazy" title="Dense ops table" style="height: 520px;"></iframe>
+<!-- generated:frame-dense-ops-table:end -->
     </div>
     <dl class="contract">
       <dt>pick when</dt><dd>The dataset is a flat list of records keyed by an identifier; ≥6 rows; filtering / sorting is the central interaction.</dd>
@@ -292,8 +308,10 @@
     <h2>Comparison matrix — items as columns</h2>
     <p class="blurb">The axis flip <em>is</em> the shape. Items get columns; criteria get rows; a weight column on the far left tunes the aggregate live. Star marks the per-row winner; the aggregate row marks the overall. The +/− stepper is full-height so weight tuning is one click, not a fiddly spinner.</p>
     <div class="frame-wrap">
-      <div class="frame-bar"><span class="live"></span>comparison matrix <span class="src">source: <a href="primitives/07-table-comparison.html">primitives/07-table-comparison.html</a></span></div>
+<!-- generated:frame-comparison-matrix:begin -->
+      <div class="frame-bar"><span class="live"></span>comparison-matrix <span class="src">source: <a href="primitives/07-table-comparison.html">primitives/07-table-comparison.html</a></span></div>
       <iframe src="primitives/07-table-comparison.html" loading="lazy" title="Comparison matrix — items as columns" style="height: 720px;"></iframe>
+<!-- generated:frame-comparison-matrix:end -->
     </div>
     <dl class="contract">
       <dt>pick when</dt><dd>"X vs Y vs Z" decision matrix with shared criteria; you want the reader to tune weights and see who wins; 2–5 items, 3–10 criteria.</dd>
@@ -309,8 +327,10 @@
     <h2>Annotated diff — code review primitive</h2>
     <p class="blurb">Findings sit <em>in</em> the diff, anchored to the line they touch — not in a sidebar that loses spatial context. Severity travels three ways (left bar + badge fill + strip count) so the signal survives colorblind viewing. Syntax highlighting is a tiny set of local CSS classes — no Prism, no CDN.</p>
     <div class="frame-wrap">
-      <div class="frame-bar"><span class="live"></span>annotated diff <span class="src">source: <a href="primitives/08-diff.html">primitives/08-diff.html</a></span></div>
+<!-- generated:frame-annotated-diff:begin -->
+      <div class="frame-bar"><span class="live"></span>annotated-diff <span class="src">source: <a href="primitives/08-diff.html">primitives/08-diff.html</a></span></div>
       <iframe src="primitives/08-diff.html" loading="lazy" title="Annotated diff" style="height: 880px;"></iframe>
+<!-- generated:frame-annotated-diff:end -->
     </div>
     <dl class="contract">
       <dt>pick when</dt><dd>Reviewing code changes, security findings, or any line-anchored critique where adjacency to the source matters more than a side panel.</dd>
@@ -326,8 +346,10 @@
     <h2>Log stream — chronological event table</h2>
     <p class="blurb">When events arrive in real time, not when you're auditing a static set. Different from the dense ops table: rows are chronological, levels carry urgency, expand-on-click reveals the structured payload, and the table itself is a scrollable container with a live-tail indicator.</p>
     <div class="frame-wrap">
-      <div class="frame-bar"><span class="live"></span>log stream <span class="src">source: <a href="primitives/09-logs.html">primitives/09-logs.html</a></span></div>
+<!-- generated:frame-log-stream:begin -->
+      <div class="frame-bar"><span class="live"></span>log-stream <span class="src">source: <a href="primitives/09-logs.html">primitives/09-logs.html</a></span></div>
       <iframe src="primitives/09-logs.html" loading="lazy" title="Log stream" style="height: 580px;"></iframe>
+<!-- generated:frame-log-stream:end -->
     </div>
     <dl class="contract">
       <dt>pick when</dt><dd>The data is a tail of timestamped events with a categorical level; newest-first reading is the default; payloads have structure worth expanding.</dd>
@@ -343,8 +365,10 @@
     <h2>Scatter — two-dimension trade-off</h2>
     <p class="blurb">For two genuinely independent dimensions across 10+ points, where the <em>relationship</em> is the signal — cost vs. quality, latency vs. throughput. Median crosshair guides split the cloud into quadrants ("cheap-and-good lives top-left"); marker shape carries identity alongside color so it survives greyscale. The discipline: if the points cluster on one axis, a scatter lies — rank with a bar instead.</p>
     <div class="frame-wrap">
+<!-- generated:frame-scatter:begin -->
       <div class="frame-bar"><span class="live"></span>scatter <span class="src">source: <a href="primitives/10-scatter.html">primitives/10-scatter.html</a></span></div>
       <iframe src="primitives/10-scatter.html" loading="lazy" title="Scatter — two-dimension trade-off" style="height: 540px;"></iframe>
+<!-- generated:frame-scatter:end -->
     </div>
     <dl class="contract">
       <dt>pick when</dt><dd>Two independent, well-spread dimensions across ≥10 points; the trade-off / outliers / quadrants are the signal, not a ranking.</dd>
@@ -356,9 +380,9 @@
 
   <hr>
 
-  <p style="font-family: var(--sans); font-size: .95rem; color: var(--ink-soft); max-width: 42rem;">All ten primitives share the one-truth palette and the shape-chosen register split — several sit naturally inside <em>instrument</em>-register shapes (dashboard, comparison, developer, execution-log, runbook, triage-board, network-map), while others compose into reading or hybrid shapes when prose, slides, or transcripts need a real chart or table. Same tokens, same content-discipline rules.</p>
+  <p style="font-family: var(--sans); font-size: .95rem; color: var(--ink-soft); max-width: 42rem;">All primitives share the one-truth palette and the shape-chosen register split — several sit naturally inside <em>instrument</em>-register shapes (dashboard, comparison, developer, execution-log, runbook, triage-board, network-map), while others compose into reading or hybrid shapes when prose, slides, or transcripts need a real chart or table. Same tokens, same content-discipline rules.</p>
 
-  <p class="empty" id="empty">No primitive matches that. <button id="empty-clear" type="button" style="background:none;border:0;color:var(--accent);cursor:pointer;font:inherit;text-decoration:underline">Clear the filters</button> to see all ten.</p>
+  <p class="empty" id="empty">No primitive matches that. <button id="empty-clear" type="button" style="background:none;border:0;color:var(--accent);cursor:pointer;font:inherit;text-decoration:underline">Clear the filters</button> to see all primitives.</p>
 
   <footer>
     <span>examples/primitives.html · v2.8.2</span>
@@ -420,8 +444,17 @@ function resetAll() {
   search.focus();
 }
 
-search.addEventListener('input', apply);
-clearSearch.addEventListener('click', () => { search.value = ''; apply(); search.focus(); });
+/* shared:search:begin */
+function bindSearch(input, clear, apply) {
+  input.addEventListener('input', apply);
+  clear.addEventListener('click', () => {
+    input.value = '';
+    apply();
+    input.focus();
+  });
+}
+/* shared:search:end */
+bindSearch(search, clearSearch, apply);
 clearFilters.addEventListener('click', resetAll);
 emptyClear.addEventListener('click', resetAll);
 for (const chip of chips) {
