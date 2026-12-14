@@ -128,6 +128,38 @@ export async function roundTripTasks(open, check) {
       starred: index === 0 || index === 2, note: ['', tricky, 'starred'][index] ?? ''
     })));
 
+  frame = await open('index.html', 900, 800);
+  const tuning = get('#cap-output');
+  for (const text of [tuning.defaultValue, tuning.value]) {
+    equal('design prompt target', text.startsWith('In index.html,'), true);
+  }
+  const embedded = [...frame.document.querySelectorAll('#cl-list .cl-item')];
+  const ids = ['quiet-table', 'tasting-menu', 'recalled-rating', 'sound-level'];
+  equal('embedded stable ids', embedded.map(li => li.dataset.id), ids);
+  embedded[1].querySelector('.cl-title').textContent = embedded[0].querySelector('.cl-title').textContent;
+  const cleared = embedded.map((li, i) => ({
+    id: ids[i], title: li.querySelector('.cl-title').textContent.trim(), starred: false, note: ''
+  }));
+  const preview = get('#cl-export');
+  input(embedded[0].querySelector('.cl-note'), tricky);
+  const unmarked = cleared.map((row, i) => i === 0 ? { ...row, note: tricky } : row);
+  equal('all unmarked live notes', state(preview.value, 'index.html').items, unmarked);
+  let copied;
+  Object.defineProperty(frame.navigator, 'clipboard', {
+    configurable: true, value: { async writeText(text) { copied = text; } }
+  });
+  click('#cl-copy');
+  equal('synchronous clipboard snapshot', copied, preview.value);
+  await Promise.resolve();
+  embedded[1].querySelector('.cl-star').click();
+  input(embedded[1].querySelector('.cl-note'), 'marked');
+  const mixed = state(await denied('#cl-copy', '#cl-export'), 'index.html');
+  equal('embedded duplicate titles and mixed stars', mixed.items,
+    unmarked.map((row, i) => i === 1 ? { ...row, starred: true, note: 'marked' } : row));
+  click('#cl-clear');
+  equal('live clear', state(preview.value, 'index.html').items, cleared);
+  equal('copied clear', state(await denied('#cl-copy', '#cl-export'), 'index.html').items, cleared);
+
   frame = await open('examples/triage-board.html', 375, 800);
   const cols = ['now', 'next', 'later', 'cut'];
   const cards = col => [...get('#col-' + col).querySelectorAll('.card')];
