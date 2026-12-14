@@ -109,12 +109,12 @@ setImmediate(() => console.log(fallback.value));
     assert "BEGIN ARTIFACT STATE DATA" in r.stdout and "END ARTIFACT STATE DATA" in r.stdout
 
 
-def test_document_example_carries_all_three_parts():
+def test_document_example_carries_all_parts():
     """The shipped document shape has opted in; builders depend on these parts."""
     r = _run("document", "--json")
     assert r.returncode == 0, r.stderr
     parts = json.loads(r.stdout)["parts"]
-    assert set(parts) == {"css", "js-head", "js-foot"}
+    assert set(parts) == {"css", "demo-css", "js-head", "js-foot"}
     assert parts["css"].lstrip().startswith("/* ── Tokens") and ":root {" in parts["css"]
     assert "const writeClipboard" in parts["js-head"] and "ARTIFACT_PATH" in parts["js-head"]
     assert parts["js-foot"].lstrip().startswith("/* ── Footnote ref")

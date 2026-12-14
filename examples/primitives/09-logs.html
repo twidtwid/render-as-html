@@ -321,13 +321,7 @@
     return `${hh}:${mm}:${ss}.${ms}`;
   }
 
-  function syntaxJSON(obj) {
-    const json = JSON.stringify(obj, null, 2);
-    return json
-      .replace(/("(?:[^"\\]|\\.)*")(\s*:)/g, '<span class="k">$1</span>$2')
-      .replace(/:\s*("(?:[^"\\]|\\.)*")/g, ': <span class="s">$1</span>')
-      .replace(/:\s*(-?\d+(?:\.\d+)?)/g, ': <span class="n">$1</span>');
-  }
+  const expanded = new Set();
 
   // seed: assign descending timestamps so newest-first feels chronological
   seed.slice().reverse().forEach((e, i) => {
@@ -336,6 +330,7 @@
 
   function render() {
     const root = document.getElementById('log');
+    const focused = document.activeElement.closest('.log-row')?.dataset.id;
     root.innerHTML = '';
     let shown = 0;
     events.forEach((e, idx) => {
@@ -347,15 +342,44 @@
       const row = document.createElement('div');
       row.className = 'log-row' + (idx === 0 && e.isNew ? ' new' : '');
       row.dataset.id = e.id;
-      row.innerHTML = `
-        <div class="ts">${e.ts}</div>
-        <div class="lvl ${e.lvl}">${e.lvl.toUpperCase()}</div>
-        <div class="msg">${e.msg}</div>
-        <div class="chev">▸</div>
-        <div class="payload">${syntaxJSON(e.payload)}</div>
-      `;
-      row.addEventListener('click', () => row.classList.toggle('expanded'));
+      for (const [cls, value] of [['ts', e.ts], ['lvl ' + e.lvl, e.lvl.toUpperCase()],
+        ['msg', e.msg], ['chev', '▸'], ['payload', JSON.stringify(e.payload, null, 2)]]) {
+        const field = document.createElement('div');
+        field.className = cls;
+        if (cls !== 'payload') field.textContent = value;
+        else {
+          // Highlight tokens without interpreting any log text as markup.
+          const tokens = /"(?:[^"\\]|\\.)*"|-?\d+(?:\.\d+)?(?:e[+-]?\d+)?/gi;
+          let start = 0;
+          for (const match of value.matchAll(tokens)) {
+            field.append(value.slice(start, match.index));
+            const span = document.createElement('span');
+            start = match.index + match[0].length;
+            span.className = match[0][0] !== '"' ? 'n' : value[start] === ':' ? 'k' : 's';
+            span.textContent = match[0];
+            field.append(span);
+          }
+          field.append(value.slice(start));
+        }
+        row.append(field);
+      }
+      row.tabIndex = 0;
+      row.setAttribute('role', 'button');
+      function reflect() {
+        row.classList.toggle('expanded', expanded.has(e.id));
+        row.setAttribute('aria-expanded', expanded.has(e.id));
+      }
+      reflect();
+      row.addEventListener('click', () => {
+        if (expanded.has(e.id)) expanded.delete(e.id);
+        else expanded.add(e.id);
+        reflect();
+      });
+      row.addEventListener('keydown', event => {
+        if (event.key === 'Enter' || event.key === ' ') { event.preventDefault(); row.click(); }
+      });
       root.appendChild(row);
+      if (row.dataset.id === focused) row.focus({preventScroll:true});
     });
     if (shown === 0) {
       root.innerHTML = `<div class="empty-log">No events match the current filter.</div>`;
@@ -382,7 +406,7 @@
   function pushTail() {
     const pick = tailPool[Math.floor(Math.random() * tailPool.length)];
     events.unshift({ ...pick, id: nextId++, ts: tsFromOffset(0), isNew: true });
-    if (events.length > 60) events.pop();
+    if (events.length > 60) expanded.delete(events.pop().id);
     render();
   }
 

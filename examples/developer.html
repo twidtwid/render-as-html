@@ -1136,8 +1136,11 @@ function activateRail(el) {
       const rect = t.el.getBoundingClientRect();
       if (rect.top <= 120) active = t.href;
     });
-    Object.values(links).forEach(l => { if (l) l.classList.remove('active'); });
-    if (active && links[active]) links[active].classList.add('active');
+    for (const [href, link] of Object.entries(links)) {
+      if (!link) continue;
+      link.classList.toggle('active', href === active);
+      link.setAttribute('aria-current', href === active ? 'location' : 'false');
+    }
   }
 
   window.addEventListener('scroll', onScroll, { passive: true });

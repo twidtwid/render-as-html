@@ -155,3 +155,32 @@ def test_screenshot_writes_png(tmp_path):
     assert png.stat().st_size > 10_000
     # The injected tag names the file that was actually written.
     assert f'property="og:image" content="{png.name}"' in fixture.read_text()
+    before = fixture.read_bytes()
+    assert _run(str(fixture), "--inject").returncode == 0
+    assert before == fixture.read_bytes()
+    subprocess.run([NODE, "scripts/lint-artifact.mjs", "--published", "--reference", str(fixture)],
+                   cwd=REPO, check=True)
+
+
+def test_partial_metadata_and_published_lint(tmp_path):
+    f = _fixture_with_twitter_card(tmp_path)
+    f.write_text(f.read_text().replace("</head>", """<meta content="https://example.org/a.png" property="og:image">
+        <meta name="twitter:card" content="summary"></head>"""))
+    assert _run(str(f), "--inject", "--no-screenshot").returncode == 0
+    assert f.read_text().count('content="https://example.org/a.png"') == 2
+    assert f.read_text().count('name="twitter:card"') == 1
+    f.write_text(f.read_text().replace("https://example.org/a.png", "missing.png"))
+
+    def lint():
+        return subprocess.run([NODE, "scripts/lint-artifact.mjs", "--reference", "--published", str(f)],
+                              cwd=REPO, capture_output=True, text=True)
+
+    assert lint().returncode == 1
+    (tmp_path / "missing.png").write_bytes(b"synthetic image")
+    assert lint().returncode == 1
+    import base64
+    (tmp_path / "missing.png").write_bytes(base64.b64decode(
+        "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII="))
+    assert lint().returncode == 0
+    f.write_text(f.read_text().replace("</head>", '<script id="episode-data" type="application/json">{}</script></head>'))
+    assert lint().returncode == 1

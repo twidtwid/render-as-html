@@ -96,6 +96,50 @@ def test_source_document_contract_is_clean():
     assert audit["html_native_feature_counts"], "audit should report HTML-native feature counts per example"
 
 
+def test_matched_trial_sheet(tmp_path):
+    import csv
+    import pytest
+    h = _load_harness()
+    sheet = tmp_path / "runs.csv"
+    h.trial_sheet(sheet)
+    with pytest.raises(ValueError, match="40 complete"):
+        h.trial_sheet(sheet)
+    rows = list(csv.DictReader(sheet.read_text().splitlines()))
+    assert len(rows) == 40
+    for row in rows:
+        row.update(model="fixed", cache="cold", fixture=row["workflow"], repairs="0",
+                   passed="1", elapsed=row["trial"], **{stage: "0.1" for stage in h.STAGES})
+    rows[0]["passed"] = "0"
+    rows[0]["elapsed"] = "90"
+    def write():
+        with sheet.open("w", newline="") as f:
+            writer = csv.DictWriter(f, fieldnames=h.FIELDS)
+            writer.writeheader()
+            writer.writerows(rows)
+    write()
+    assert "4/5 | 4.00 (2.00-90.00)" in h.trial_sheet(sheet)
+    rows[0]["cache"] = "warm"
+    write()
+    with pytest.raises(ValueError, match="cache policy"):
+        h.trial_sheet(sheet)
+
+
+def test_route_costs():
+    h = _load_harness()
+    thin = h.route_cost("comparison")
+    thick = h.route_cost("podcast", ["bar", "bar"], design=True)
+    assert thin["total"] == thin["base"] + thin["gold"] > thin["base"] > 0
+    assert thick["shape_reference"] and thick["design"] and thick["primitives"]
+    assert thick == h.route_cost("podcast", ["bar"], design=True)
+    assert all(h.route_cost(name)["gold"] > 0 for name in h.SHAPE_REFERENCES)
+    assert h.route_cost("comparison", fast=True) == thin
+    for name in ("document", "podcast", "last30days"):
+        fast = h.route_cost(name, fast=True)
+        assert fast["shape_reference"] == h.route_cost(name)["shape_reference"]
+        assert fast["total"] < h.route_cost(name)["total"]
+    assert h.analyze_skill()["contracts"][0]["tokens"] > 0
+
+
 def test_references_dir_is_measured():
     h = _load_harness()
     refs = h.analyze_references()

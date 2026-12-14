@@ -44,6 +44,50 @@ export async function roundTripTasks(open, check) {
     return JSON.parse(data);
   }
 
+  for (const width of [375, 1180]) {
+    for (const file of ['alternatives.html', 'config.html']) {
+      frame = await open('references/' + file, width, 800);
+      const original = frame.document.documentElement.cloneNode(true);
+      const submit = 'button[type=submit]';
+      const pick = file === 'alternatives.html';
+      const expected = pick ? {choice:'change', reason:tricky.trim()} : {email:true,digest:true};
+      const tap = selector => {
+        const el = get(selector);
+        if (width === 375) el.dispatchEvent(new frame.PointerEvent('pointerdown', {pointerType:'touch'}));
+        el.click();
+      };
+      if (pick) {
+        tap('[value=change]');
+        input(get('[name=reason]'), tricky);
+      } else {
+        tap('[name=digest]');
+        equal('reject dependency conflict', get(submit).disabled && get('output').textContent.includes('requires'), true);
+        tap('[name=email]');
+      }
+      const delta = state(await denied(submit, '#fallback'), file);
+      equal('resolved delta', delta, expected);
+      const source = original.querySelector('#source');
+      source.textContent = JSON.stringify({...JSON.parse(source.textContent), ...delta}).replace(/</g, '\\u003c');
+      const reopened = document.createElement('iframe');
+      reopened.width = width;
+      reopened.height = 800;
+      const loaded = new Promise(resolve => { reopened.onload = resolve; });
+      reopened.srcdoc = '<!doctype html>' + original.outerHTML;
+      document.body.append(reopened);
+      await loaded;
+      frame = reopened.contentWindow;
+      const fields = get('form').elements;
+      if (pick) equal('restored decision', [fields.choice.value, fields.reason.value], ['change', tricky.trim()]);
+      else equal('restored config', [fields.email.checked, fields.digest.checked, fields.charts.checked], [true,true,false]);
+      equal('no outstanding edits', get(submit).disabled && get('output').textContent === 'No changes', true);
+      tap(pick ? '[value=benefit]' : '[name=charts]');
+      equal('new edit after reopen', get(submit).disabled, false);
+      click('[type=reset]');
+      equal('reset to revised source', get(submit).disabled, true);
+      reopened.remove();
+    }
+  }
+
   // Exercise the shipped ciphertext once, then reuse the decoded slides with
   // disposable identities. No browser profile notes are edited by the test.
   const passKey = 'render-as-html.deck-review.review-demo-7f43.pass';
@@ -111,8 +155,9 @@ export async function roundTripTasks(open, check) {
   for (const section of ['the-claim', 'flatten-test']) {
     get('#' + section + ' h2').textContent = 'Shared heading';
     const prompt = await denied('#' + section + ' .copy-section-btn', '#fallback-' + section);
-    equal('document identity ' + section,
-      prompt.startsWith(`In document.html, revise the section #${section} ("Shared heading")`), true);
+    const context = state(prompt, 'document.html');
+    equal('document identity ' + section, context.sectionId, section);
+    equal('duplicate heading', context.heading, 'Shared heading');
   }
 
   frame = await open('examples/checklist.html', 900, 800);
@@ -172,6 +217,24 @@ export async function roundTripTasks(open, check) {
   });
   const followup = state(await denied('.ask button', '#ask-out'), 'last30days.html');
   equal('question as data', followup.question, get('.ask span').textContent.trim());
+
+  frame = await open('examples/execution-log.html', 375, 800);
+  input(get('#search'), end);
+  const snapshot = state(await denied('#copy', '#fallback'), 'execution-log.html');
+  equal('log filter is literal data', snapshot.search, end);
+
+  frame = await open('examples/editorial.html', 375, 800);
+  const claim = get('.claim-card');
+  const field = claim.querySelector('.poke-note');
+  input(field, tricky);
+  const feedback = state(await denied('#composer-copy', '#composer-out'), 'editorial.html');
+  equal('unvoted editorial note', feedback.claims[0], {
+    id: claim.dataset.claimId, title: claim.querySelector('h3').textContent.trim(), stance: '', note: tricky
+  });
+  input(field, '');
+  click('.poke-opt[data-v="reject"] input');
+  const revised = state(get('#composer-out').value, 'editorial.html').claims[0];
+  equal('cleared note, stable vote', revised, {...feedback.claims[0], stance: 'reject', note: ''});
 
   frame = await open('examples/triage-board.html', 375, 800);
   const cols = ['now', 'next', 'later', 'cut'];

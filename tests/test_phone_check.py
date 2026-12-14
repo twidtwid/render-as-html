@@ -40,6 +40,16 @@ def _run(*args: str, env: dict | None = None) -> subprocess.CompletedProcess:
     )
 
 
+def test_instrument_preserves_head_and_script_order():
+    result = subprocess.run([NODE, "--input-type=module", "-e", """
+        import { instrument } from './scripts/phone-check.mjs';
+        const page = '<!doctype html><html><head data-x="1"><script>boot()</script></head></html>';
+        console.log(instrument(page));
+    """], cwd=REPO, capture_output=True, text=True, check=True)
+    assert result.stdout.startswith('<!doctype html><html><head data-x="1"><meta name="task-page">')
+    assert result.stdout.index("unhandledrejection") < result.stdout.index("boot()")
+
+
 @needs_chrome
 def test_example_document_fits_a_375px_viewport():
     r = _run("examples/document.html", "--json")
@@ -47,6 +57,17 @@ def test_example_document_fits_a_375px_viewport():
     report = json.loads(r.stdout)
     assert report["viewport"] == 375
     assert report["overflow"] is False
+
+
+@needs_chrome
+def test_validation_fails_on_runtime_errors(tmp_path):
+    page = tmp_path / "document.html"
+    source = (REPO / "examples/document.html").read_text()
+    page.write_text(source.replace("</head>", """<script>Promise.reject("unhandled");
+        throw Error("startup")</script></head>"""))
+    result = subprocess.run([NODE, "scripts/validate.mjs", page], cwd=REPO, capture_output=True, text=True)
+    assert result.returncode == 1, result.stdout + result.stderr
+    assert "startup" in result.stdout and "unhandled" in result.stdout
 
 
 @needs_chrome

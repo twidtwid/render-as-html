@@ -23,9 +23,9 @@ export const FEATURES = {
   filtering: /data-filter|class=["'][^"']*\bchip\b/i,
   local_storage: /localStorage/i,
   drag: /\bdraggable\b|dragstart|dragover|drop\(/i,
-  toggle: /aria-pressed|type=["']checkbox["']/i,
+  toggle: /aria-pressed|type=["'](?:checkbox|radio)["']/i,
   textarea: /<textarea\b/i,
-  cross_highlight: /scrollIntoView|IntersectionObserver|classList\.(?:add|toggle)\(/i,
+  cross_highlight: /scrollIntoView|IntersectionObserver|addEventListener\(['\x22]scroll['\x22][\s\S]{0,250}onScroll\(\)|classList\.(?:add|toggle)\(\s*['\x22](?:focused|highlight|lit|dim)['\x22]/i,
 };
 
 // Shape-only detectors. Not part of the ≥3 feature floor. A declared shape
@@ -37,10 +37,9 @@ export const SHAPE_FEATURES = {
 
 // Resource-LOADING external refs only. Anchor href="https://" is navigation, allowed.
 export const EXTERNAL_RESOURCE = [
+  /<(?:iframe|img|source)\b[^>]*\s(?:src\s*=\s*["']?\s*|srcset\s*=\s*["']?\s*(?:(?!data:)[^"'<>]*?,\s*|[^"'<>]*?,\s+|[^"'<>]*?\s[\d.]+[wx],\s*)?)(?:https?:)?\/\//i,
   /<script[^>]+src=['"]https?:/i,
   /<link[^>]+href=['"]https?:/i,
-  /<img[^>]+src=['"]https?:/i,
-  /<source[^>]+src=['"]https?:/i,
   /@import\s+['"]?https?:/i,
   /url\(\s*['"]?https?:/i,
   /fetch\(\s*['"]https?:/i,
@@ -52,7 +51,7 @@ export function hasMeta(html, attr, value) {
 }
 
 export function attrValue(tag, attr) {
-  return tag.match(new RegExp(`\\b${attr}=["']([^"']*)["']`, "i"))?.[1] || "";
+  return tag.match(new RegExp('\\s' + attr + '\\s*=\\s*(["\\x27])([\\s\\S]*?)\\1', 'i'))?.[2] || "";
 }
 
 export function hasAccessibleName(html, tag) {

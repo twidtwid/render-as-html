@@ -61,6 +61,7 @@
   .cell .val { font-family: var(--font-mono); font-size: 13px; color: var(--ink); display: block; }
   .cell .bar { display: block; margin: 4px auto 0; width: 70%; height: 4px; background: var(--rule-soft); border-radius: 2px; overflow: hidden; }
   .cell .bar-fill { display: block; height: 100%; border-radius: 2px; transition: width 0.2s, background-color 0.2s; }
+  .cell:not(.winner) .star { display: none; }
   .cell .star { position: absolute; top: 4px; right: 4px; color: var(--accent-2); font-size: 12px; }
   tfoot td { background: var(--paper-tint); border-top: 2px solid var(--rule); font-family: var(--font-mono); font-variant-numeric: tabular-nums; padding: 12px 10px; }
   tfoot .agg-label { text-align: right; color: var(--muted); font-size: 11px; text-transform: uppercase; letter-spacing: 0.06em; font-weight: 600; }
@@ -164,31 +165,32 @@ const writeClipboard = (t) => navigator.clipboard?.writeText
     tbody.innerHTML = '';
     criteria.forEach((c, ci) => {
       const scores = normalize(c);
-      const winIdx = scores.indexOf(Math.max(...scores));
+      const best = Math.max(...scores);
       const tr = document.createElement('tr');
       const wzero = c.weight === 0 ? ' zero' : '';
       tr.innerHTML = `
         <td style="text-align:center">
           <div class="weight-stepper">
             <button class="step-btn" data-ci="${ci}" data-dir="-1" ${c.weight===0?'disabled':''} aria-label="decrease weight">−</button>
-            <input class="weight-input${wzero}" data-ci="${ci}" type="number" min="0" max="5" step="1" value="${c.weight}" aria-label="Weight for ${c.name}">
+            <input class="weight-input${wzero}" data-ci="${ci}" type="number" min="0" max="5" step="0.5" value="${c.weight}" aria-label="Weight for ${c.name}">
             <button class="step-btn" data-ci="${ci}" data-dir="1" ${c.weight===5?'disabled':''} aria-label="increase weight">+</button>
           </div>
         </td>
         <td><span class="crit-name">${c.name}<span class="dir">${c.dir==='higher'?'↑ better':'↓ better'}</span></span></td>
         ${items.map((_, i) => {
           const s = scores[i];
-          const isWin = i === winIdx;
-          return `<td class="cell${isWin?' winner':''}">${isWin?'<span class="star">★</span>':''}<span class="val">${formatRaw(c.raw[i],c.unit)}</span><span class="bar"><span class="bar-fill" style="width:${s*10}%; background:${scoreColor(s)}"></span></span></td>`;
+          const isWin = s === best;
+          return `<td class="cell${isWin && c.weight?' winner':''}">${isWin?'<span class="star">★</span>':''}<span class="val">${formatRaw(c.raw[i],c.unit)}</span><span class="bar"><span class="bar-fill" style="width:${s*10}%; background:${scoreColor(s)}"></span></span></td>`;
         }).join('')}`;
       tbody.appendChild(tr);
     });
     document.querySelectorAll('.weight-input').forEach(inp => {
       inp.addEventListener('input', e => {
-        let v = parseInt(e.target.value, 10);
-        if (isNaN(v) || v<0) v=0;
-        if (v>5) v=5;
-        setWeight(+e.target.dataset.ci, v);
+        const v = inp.valueAsNumber;
+        if (Number.isFinite(v) && v >= 0 && v <= 5) setWeight(+inp.dataset.ci, v, true);
+      });
+      inp.addEventListener('change', () => {
+        inp.value = criteria[+inp.dataset.ci].weight;
       });
     });
     document.querySelectorAll('.step-btn').forEach(b => {
@@ -196,12 +198,13 @@ const writeClipboard = (t) => navigator.clipboard?.writeText
     });
     recompute();
   }
-  function setWeight(ci, v) {
+  function setWeight(ci, v, editing = false) {
     v = Math.max(0, Math.min(5, v));
     criteria[ci].weight = v;
     const inp = document.querySelector(`.weight-input[data-ci="${ci}"]`);
-    inp.value = v;
+    if (!editing) inp.value = v;
     inp.classList.toggle('zero', v===0);
+    inp.closest('tr').querySelectorAll('.star').forEach(star => star.parentElement.classList.toggle('winner', v > 0));
     document.querySelectorAll(`.step-btn[data-ci="${ci}"]`).forEach(b => {
       const dir = +b.dataset.dir;
       b.disabled = (dir===-1 && v===0) || (dir===1 && v===5);
@@ -218,15 +221,18 @@ const writeClipboard = (t) => navigator.clipboard?.writeText
     });
     const norm = totals.map(t => totalWeight ? (t/(totalWeight*10))*100 : 0);
     const max = Math.max(...norm);
+    const leaders = items.filter((_, i) => Math.abs(norm[i] - max) < 1e-8);
     const ordered = norm.map((v,i)=>({v,i})).sort((a,b)=>b.v-a.v);
     norm.forEach((v,i) => {
       const td = document.querySelector(`.agg-val[data-item="${i}"]`);
-      td.querySelector('.num').textContent = v.toFixed(1);
-      td.classList.toggle('winner', v===max && totalWeight>0);
-      const rank = ordered.findIndex(o => o.i===i) + 1;
-      td.querySelector('.rank').textContent = rank===1 ? '#1 · winner' : '#'+rank;
+      td.querySelector('.num').textContent = totalWeight ? v.toFixed(1) : '—';
+      const rank = ordered.filter(o => o.v > v + 1e-8).length + 1;
+      td.classList.toggle('winner', rank === 1 && totalWeight > 0);
+      td.querySelector('.rank').textContent = !totalWeight ? 'Unranked' : rank === 1
+        ? (leaders.length === 1 ? '#1 · winner' : '#1 · tie') : '#' + rank;
     });
-    document.getElementById('recName').textContent = totalWeight>0 ? items[ordered[0].i] : '—';
+    document.getElementById('recName').textContent = !totalWeight ? 'No active weights'
+      : (leaders.length > 1 ? 'Tie: ' : '') + leaders.join(', ');
   }
   const copyBtn = document.getElementById('copyBtn');
   const promptOut = document.getElementById('promptOut');

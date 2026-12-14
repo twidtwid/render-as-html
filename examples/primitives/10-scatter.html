@@ -4,9 +4,9 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <link rel="icon" href="data:,">
 <title>Scatter — two-dimension trade-off</title>
-<meta name="description" content="Scatter primitive for two well-spread dimensions across 10+ points, with median guides, hover detail, and click-to-pin labels.">
+<meta name="description" content="Scatter primitive for two well-spread dimensions across 10+ points, with median guides, keyboard and touch detail, and resettable selection.">
 <meta property="og:title" content="Scatter — two-dimension trade-off">
-<meta property="og:description" content="Scatter primitive for two well-spread dimensions across 10+ points, with median guides, hover detail, and click-to-pin labels.">
+<meta property="og:description" content="Scatter primitive for two well-spread dimensions across 10+ points, with median guides, keyboard and touch detail, and resettable selection.">
 <meta property="og:type" content="article">
 <meta property="og:site_name" content="render-as-html">
 <meta name="twitter:card" content="summary">
@@ -75,10 +75,10 @@
     <div class="toolbar">
       <label><input type="checkbox" id="toggleLabels" checked> always-on labels</label>
       <label><input type="checkbox" id="toggleGuides" checked> median guides</label>
-      <span class="right" id="readout">hover a point for detail</span>
+      <span class="right" id="readout">No selection</span>
     </div>
     <div class="plot-wrap">
-      <svg class="scatter" id="plot" viewBox="0 0 640 420" role="img" aria-label="Scatter plot of model cost against quality score for 12 candidate models"></svg>
+      <svg class="scatter" id="plot" viewBox="0 0 640 420" role="group" aria-label="Scatter plot of model cost against quality score for 12 candidate models"></svg>
       <div class="tip" id="tip"></div>
     </div>
     <div class="legend" id="legend"></div>
@@ -137,6 +137,9 @@
 
   function draw() {
     svg.textContent = '';
+    tip.style.opacity = '0';
+    readout.textContent = 'No selection';
+    let pinned = null;
     const showLabels = document.getElementById('toggleLabels').checked;
     const showGuides = document.getElementById('toggleGuides').checked;
 
@@ -181,7 +184,11 @@
       const title = el('title');
       title.textContent = `${d.name} — $${d.cost}/Mtok, quality ${d.q}`;
       m.appendChild(title);
+      m.setAttribute('role','button');
+      m.setAttribute('aria-label', title.textContent);
+      m.setAttribute('aria-pressed', 'false');
       const activate = () => {
+        if (pinned && pinned !== m) return;
         svg.querySelectorAll('.pt').forEach(p => p.classList.remove('active'));
         m.classList.add('active');
         const r = svg.getBoundingClientRect();
@@ -192,6 +199,26 @@
         tip.style.opacity = '1';
         readout.textContent = `${d.name}: $${d.cost}/Mtok, q${d.q}`;
       };
+      function reset() {
+        pinned?.setAttribute('aria-pressed', 'false');
+        pinned = null;
+        svg.querySelectorAll('.pt').forEach(p => p.classList.remove('active'));
+        tip.style.opacity = '0';
+        readout.textContent = 'No selection';
+      }
+      function select() {
+        const clear = pinned === m;
+        reset();
+        if (clear) return;
+        pinned = m;
+        m.setAttribute('aria-pressed', 'true');
+        activate();
+      }
+      m.addEventListener('click', select);
+      m.addEventListener('keydown', e => {
+        if (e.key === 'Escape') reset();
+        if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); select(); }
+      });
       m.addEventListener('mouseenter', activate);
       m.addEventListener('focus', activate);
       m.addEventListener('mouseleave', () => { tip.style.opacity = '0'; });

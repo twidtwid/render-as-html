@@ -28,7 +28,7 @@ contracts:
 # single-primitive reference frames, which showcase one feature in isolation by
 # design — lint with --reference, which skips ONLY that floor.
 lint-examples:
-	node scripts/lint-artifact.mjs index.html examples/*.html
+	node scripts/lint-artifact.mjs index.html examples/*.html references/alternatives.html references/config.html
 	node scripts/lint-artifact.mjs --reference examples/primitives/*.html
 
 # Phone-width check of every example (375px: sideways scroll, controls that

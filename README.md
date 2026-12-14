@@ -4,7 +4,7 @@
 >
 > Inspired by [@trq212's "Unreasonable Effectiveness of HTML"](https://x.com/trq212/status/2052809885763747935).
 
-**Version 2.8.1** · live design system at **https://twidtwid.github.io/render-as-html/** · canonical primitives at [`examples/primitives.html`](https://twidtwid.github.io/render-as-html/examples/primitives.html).
+**Version 2.8.2** · live design system at **https://twidtwid.github.io/render-as-html/** · canonical primitives at [`examples/primitives.html`](https://twidtwid.github.io/render-as-html/examples/primitives.html).
 
 ## Install
 
@@ -37,7 +37,7 @@ My contribution is the opinionated design system and page-shape contracts around
 
 ## Scope
 
-`render-as-html` is a design system and skill for writing and updating standalone HTML artifacts. It does not fetch URLs, parse arbitrary exports, or crawl repos. Two deterministic builders handle structured inputs: `bin/render-podcast` for podcast packages and `scripts/build-last30days.py` for a finished research run. The skill agent authors the other eleven shapes.
+`render-as-html` is a design system and skill for writing and updating standalone HTML artifacts. It does not fetch URLs, parse arbitrary exports, or crawl repos. Three first-render builders handle structured inputs: podcast packages, completed research, and sectioned prose. For other work the agent authors or edits HTML directly.
 
 ## Architecture
 
@@ -48,9 +48,11 @@ flowchart LR
     IN["Input<br/>brief · file · URL · episode.json"] --> SK["SKILL.md<br/>pick shape + primitives"]
     SK -->|"load on demand"| REF["references/<br/>shape + primitive contracts"]
     SK --> R{"render path"}
-    R -->|"11 agent-authored shapes"| AG["agent writes HTML"]
+    R -->|"custom HTML or updates"| AG["agent writes HTML"]
     R -->|"podcast package"| CLI["bin/render-podcast"]
     R -->|"research spec"| BRIEF["scripts/build-last30days.py"]
+    R -->|"prose spec"| DOC["scripts/build-document.mjs"]
+    DOC --> OUT
     BRIEF --> OUT
     AG --> OUT["self-contained .html<br/>~/Reports/"]
     CLI --> OUT
@@ -65,7 +67,8 @@ Contracts load **on demand** from `references/`. The delivered HTML remains the 
 - `DESIGN.md` — the canonical design tokens in the [design.md](https://github.com/google-labs-code/design.md) format. The single source of truth for the palette/type that `SKILL.md` and `index.html` derive from. Internal build input, not a user-tunable knob.
 - `index.html` — the design system as a single file (the live link above).
 - `examples/` — sixteen self-contained artifacts: one per page shape (with `podcast-transcript.html` as the podcast sibling view), plus the checklist sub-pattern and canonical-primitives reference. Browse the [example gallery](https://twidtwid.github.io/render-as-html/examples/).
-- `bin/render-podcast` — Python CLI that consumes podcastify's `episode.package.json` and writes a `podcast-at-a-glance.html` + `annotated-transcript.html` pair matching the canonical examples. Usage: `bin/render-podcast <package.json> [-o OUT_DIR]`.
+- `bin/render-podcast` — Python CLI that consumes podcastify's `episode.package.json` and writes a `podcast-at-a-glance.html` + `annotated-transcript.html` pair matching the canonical examples. Usage: `uv run python bin/render-podcast <package.json> [-o OUT_DIR]`. Changed destinations are protected unless `--replace` is explicit. For sharing, generate `--public -o shared/` and [review the pair](references/shapes/podcast.md).
+- `scripts/build-document.mjs` creates a new prose document with section filtering, evidence disclosures, linked contents and per-section prompts. Try `node scripts/build-document.mjs tests/fixtures/document.json pilot.html`. [Spec example](tests/fixtures/document.json). Text fields are literal; use a custom document for markup, charts or linked sources.
 - `scripts/build-last30days.py` builds a [research brief](references/shapes/last30days.md) at a new path. Usage: `uv run python scripts/build-last30days.py spec.json brief.html`.
 - `bin/og-card.mjs` — renders a 1200×630 social-card PNG from an artifact's own title/description/design tokens via headless Chrome, and with `--inject` writes `og:image`/`twitter:image` into the artifact `<head>` (`node bin/og-card.mjs <artifact.html> --inject`). Required by the publish flow in `SKILL.md` step 8.
 - `tests/` — pytest suite (`uv run --with pytest pytest tests/ -v`) plus the fixture both canonical podcast examples render from.
@@ -77,7 +80,9 @@ Contracts load **on demand** from `references/`. The delivered HTML remains the 
 
 ## Page shapes
 
-Pick the shape from content signals. Thirteen shapes, each with a contract — layout, required primitives, density, what to avoid:
+Pick the shape by the reader's task and source evidence. [The picker](SKILL.md#page-shapes-pick-before-designing) mirrors the registry. For structured inputs, `node scripts/route.mjs '{"task":"compare options"}'` resolves a task, optional package schema, finished research flag (`researchComplete`) or explicit `override`; unresolved requests return `ask`. See [two tested editing recipes](references/edit-recipes.md).
+
+Thirteen shapes, each with a contract — layout, required primitives, density, what to avoid:
 
 | Shape | For | Distinct because |
 |---|---|---|
@@ -116,11 +121,21 @@ Each one has a live reference with code at [`examples/primitives.html`](https://
 
 Five rules cut across all of them: one palette, subgrid for cross-row column alignment, every filter has a visible clear, color is never the only signal, counts reflect underlying data — not the filtered view.
 
+## Validate a candidate
+
+Run `node scripts/validate.mjs candidate/review.html` on **trusted local HTML only**. This runs static checks before executing scripts in Chrome with file access enabled. It checks 375px layout, control sizes, uncaught errors and unhandled rejections during startup. Test the actual reader task separately. For static checks only use `scripts/lint-artifact.mjs`.
+
+- Updates: add `--against prior/review.html` with a separate, immutable prior. Keep the intended basename. Use `--allow-dropped-id ID` only for intentional removals. The validator never replaces the original.
+- Long sources: add `--longform` for the 30 KB floor.
+- Publishing: add `--published` after injecting cards. Pass either generated podcast page to validate both, with matching prior filenames for updates. This checks card metadata, local image signatures, the public field list, matching embedded data and sibling links. It does not fetch URLs, decode images or redact sensitive prose. Review both pages and verify hosted assets separately.
+
 ## Optimization guard
+
+Check installation drift without writing: run `node scripts/check-versions.mjs` here, then compare `rg '^version:' SKILL.md ~/.codex/skills/render-as-html/SKILL.md ~/.claude/skills/render-as-html/SKILL.md` for existing copies. In each skill directory check `pwd -P`, `git rev-parse --show-toplevel HEAD`, and `git status --short -- .`. After a release verify the intended target and revision, start a fresh agent session and inspect a newly generated comparison with zero weights. Do not overwrite a dirty or ambiguous install.
 
 Run `make check` before changing the skill contract, examples, primitives, or `bin/render-podcast` — it runs the pytest suite, the perf harness, and the three Node linters; CI runs the same command on every push. The harness times the podcast renderer on the small fixture, a scaled fixture, and a complex synthetic Lenny's Podcast fixture based on public episode metadata from ["How to build a company that withstands any era"](https://www.lennysnewsletter.com/p/how-to-build-a-company-that-withstands). It also audits shape/primitive registration and the "HTML is the source document" contract.
 
-Two companion linters cover the surfaces the harness can't: `node scripts/check-tokens.mjs` guards the palette against drift between `DESIGN.md`, `SKILL.md`, and `index.html`; and `node scripts/lint-artifact.mjs <file.html>` runs the mechanical pre-save checks against a freshly generated artifact at any path — the agent should run it on its own output before reporting done.
+Compare `uv run python scripts/perf_harness.py --route document` with `--route document --fast` for approximate authoring context. `--fast` skips reading full examples for document, podcast and last30days first renders. These estimates exclude the user’s source material and do not measure elapsed model time.
 
 ## The bar
 

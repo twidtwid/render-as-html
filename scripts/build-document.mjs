@@ -1,0 +1,149 @@
+#!/usr/bin/env node
+// First renders only. After handoff edit the HTML, never regenerate over it.
+import fs from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { execFileSync } from 'node:child_process';
+
+function escape(value) {
+  if (typeof value !== 'string' || !value.trim()) throw Error('Expected nonempty text');
+  return value.replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;').replaceAll('"', '&quot;');
+}
+
+function replaceOnce(source, token, replacement) {
+  if (source.split(token).length !== 2) throw Error('Unexpected document scaffold');
+  return source.replace(token, () => replacement);
+}
+
+function filterSections() {
+  const query = document.getElementById('query');
+  const reset = document.getElementById('clear');
+  reset.addEventListener('click', () => {
+    query.value = '';
+    query.dispatchEvent(new Event('input'));
+    query.focus();
+  });
+  query.addEventListener('input', () => {
+    const term = query.value.trim();
+    reset.hidden = !query.value;
+    const matcher = term && new RegExp(term.replace(/[.*+?^${()|[\]\\]/g, '\\$&'), 'gi');
+    let count = 0;
+    for (const section of document.querySelectorAll('.section')) {
+      let found = false;
+      for (const field of section.querySelectorAll('h2, p')) {
+        const text = field.textContent;
+        field.replaceChildren();
+        let from = 0;
+        if (matcher) for (const hit of text.matchAll(matcher)) {
+          const mark = document.createElement('mark');
+          mark.textContent = hit[0];
+          field.append(text.slice(from, hit.index), mark);
+          from = hit.index + hit[0].length;
+          found = true;
+        }
+        field.append(text.slice(from));
+      }
+      section.hidden = !!term && !found;
+      if (!section.hidden) count++;
+      const details = section.querySelector('details');
+      if (details) details.open = !!details.querySelector('mark');
+    }
+    for (const link of document.querySelectorAll('nav a')) {
+      (link.closest('li') || link).hidden = document.getElementById(link.hash.slice(1)).hidden;
+    }
+    document.getElementById('matches').textContent = term ? (count ? 'Matching sections: ' + count : 'No matches') : '';
+  });
+}
+
+function render(spec, name) {
+  if (!/^[\w][\w .-]*\.html$/.test(name)) throw Error('Use a plain .html basename');
+  const title = escape(spec.title);
+  const description = escape(spec.description);
+  const { sections, date } = spec;
+  if (!/^\d{4}-\d\d-\d\d$/.test(date) || new Date(date).toISOString().slice(0, 10) !== date)
+    throw Error('Expected date YYYY-MM-DD');
+  if (!Array.isArray(sections) || !sections.length) throw Error('Missing sections');
+  const ids = new Set(['toc-nav', 'gen-timestamp', 'query', 'matches', 'clear']);
+  const links = [];
+  const content = sections.map(section => {
+    const { id, paragraphs, evidence } = section;
+    if (typeof id !== 'string' || !/^[a-z][a-z0-9-]*$/.test(id) || id.startsWith('fallback-') || ids.has(id))
+      throw Error('Invalid, reserved or duplicate section id');
+    ids.add(id);
+    if (!Array.isArray(paragraphs) || !paragraphs.length) throw Error('Missing paragraphs');
+    const heading = escape(section.title);
+    links.push(`<a href="#${id}">${heading}</a>`);
+    return `<section class="section" id="${id}">
+  <div class="section-heading-wrap"><h2>${heading}</h2>
+    <button class="copy-section-btn" onclick="copySection('${id}', this)">copy as prompt</button>
+  </div>
+  <textarea class="prompt-fallback" id="fallback-${id}" readonly aria-label="Prompt for ${heading}"></textarea>
+  ${paragraphs.map(p => '<p>' + escape(p) + '</p>').join('\n  ')}
+  ${evidence === undefined ? '' : '<details><summary>Evidence</summary><p>' + escape(evidence) + '</p></details>'}
+</section>`;
+  });
+
+  const extractor = fileURLToPath(new URL('./extract-scaffold.mjs', import.meta.url));
+  const { parts } = JSON.parse(execFileSync(process.execPath, [extractor, 'document', '--json']));
+  const css = replaceOnce(parts.css, parts['demo-css'], '');
+  const stamped = replaceOnce(parts['js-head'], "'document.html'", JSON.stringify(name));
+  const script = replaceOnce(stamped, "'2026-05-18T12:00:00'", "'" + date + "T12:00:00'");
+  return `<!doctype html>
+<html lang="en" data-shape="document">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="icon" href="data:,">
+<title>${title}</title>
+<meta name="description" content="${description}">
+<meta property="og:title" content="${title}">
+<meta property="og:description" content="${description}">
+<meta property="og:type" content="article">
+<meta property="og:site_name" content="Reports">
+<meta name="twitter:card" content="summary">
+<style>
+${css}
+.layout { overflow-wrap: anywhere; }
+.section-heading-wrap { display:flex; align-items:baseline; flex-wrap:wrap; gap:.5rem; }
+.section-heading-wrap h2 { flex:1 1 16rem; }
+.copy-section-btn { position:static; opacity:1; }
+#query { width:100%; padding:.65rem; font-size:16px; color:var(--ink); background:var(--paper); border:1px solid var(--rule); }
+.filter { display:flex; gap:.5rem; }
+#query { min-width:0; }
+#clear { padding:0 .75rem; color:var(--ink); background:var(--paper-tint); border:1px solid var(--rule); cursor:pointer; }
+#matches { display:block; margin:.5rem 0 1rem; font:14px var(--font-sans); }
+summary { cursor:pointer; color:var(--accent); }
+[hidden] { display:none !important; }
+</style>
+</head>
+<body>
+<div class="layout">
+<aside class="toc-sidebar"><nav id="toc-nav" aria-label="Sections">${links.join('\n')}</nav></aside>
+<main class="main-content">
+<header class="doc-header"><h1 class="doc-title">${title}</h1><p>${description}</p>
+<div class="filter"><input id="query" type="search" placeholder="Filter sections" aria-label="Filter sections">
+<button type="button" id="clear" hidden>Clear</button></div>
+<output id="matches" for="query"></output></header>
+<nav class="toc-inline" aria-label="Sections"><ol>${links.map(link => '<li>' + link + '</li>').join('\n')}</ol></nav>
+${content.join('\n')}
+<footer class="doc-footer"><span>${name}</span><span id="gen-timestamp"></span></footer>
+</main>
+</div>
+<script>
+${script}
+(${filterSections})();
+</script>
+</body>
+</html>
+`;
+}
+
+try {
+  const [src, dest, extra] = process.argv.slice(2);
+  if (!dest || extra) throw Error('usage: node scripts/build-document.mjs spec.json new.html');
+  const page = render(JSON.parse(fs.readFileSync(src, 'utf8')), path.basename(dest));
+  fs.writeFileSync(dest, page, { flag: 'wx' });
+} catch (error) {
+  console.error('build-document: ' + error.message);
+  process.exitCode = 1;
+}

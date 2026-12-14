@@ -134,11 +134,11 @@
       <div class="donut-center"><div class="big">27</div><div class="lbl">services</div></div>
     </div>
     <div>
-      <div class="legend" role="list">
-        <button data-key="ok" role="listitem"><span class="swatch" style="background:var(--ok)"></span><span class="name">Healthy</span><span class="count">18</span><span class="pct">66.7%</span></button>
-        <button data-key="warn" role="listitem"><span class="swatch" style="background:var(--accent-2)"></span><span class="name">Degraded</span><span class="count">5</span><span class="pct">18.5%</span></button>
-        <button data-key="down" role="listitem"><span class="swatch" style="background:var(--accent)"></span><span class="name">Down</span><span class="count">3</span><span class="pct">11.1%</span></button>
-        <button data-key="unknown" role="listitem"><span class="swatch" style="background:var(--muted)"></span><span class="name">Unknown</span><span class="count">1</span><span class="pct">&nbsp;3.7%</span></button>
+      <div class="legend" role="group" aria-label="Status">
+        <button data-key="ok" aria-pressed="false"><span class="swatch" style="background:var(--ok)"></span><span class="name">Healthy</span><span class="count">18</span><span class="pct">66.7%</span></button>
+        <button data-key="warn" aria-pressed="false"><span class="swatch" style="background:var(--accent-2)"></span><span class="name">Degraded</span><span class="count">5</span><span class="pct">18.5%</span></button>
+        <button data-key="down" aria-pressed="false"><span class="swatch" style="background:var(--accent)"></span><span class="name">Down</span><span class="count">3</span><span class="pct">11.1%</span></button>
+        <button data-key="unknown" aria-pressed="false"><span class="swatch" style="background:var(--muted)"></span><span class="name">Unknown</span><span class="count">1</span><span class="pct">&nbsp;3.7%</span></button>
       </div>
       <div class="clear-bar" id="clearBar"><span id="filterMsg"></span><button id="clearBtn">× clear</button></div>
     </div>
@@ -152,6 +152,7 @@
   let active = null;
   function apply() {
     segs.forEach(s => s.classList.toggle('dim', active && s.dataset.key !== active));
+    btns.forEach(b => b.setAttribute('aria-pressed', b.dataset.key === active));
     btns.forEach(b => b.classList.toggle('dim', active && b.dataset.key !== active));
     if (active) {
       const row = document.querySelector(`.legend button[data-key="${active}"]`);

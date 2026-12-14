@@ -18,6 +18,7 @@
 //
 // Parts in the `document` shape (the only shape that has opted in so far):
 //   css      everything inside <style>
+//   demo-css demo scorer and table styles, contained in css; omit for plain prose
 //   js-head  clipboard helper, ARTIFACT_PATH + data delimiters, footer
 //            timestamp, scroll-spy TOC, per-section copy-as-prompt
 //   js-foot  footnote-ref scroll + flash handler

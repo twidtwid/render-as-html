@@ -235,6 +235,34 @@ def test_check_versions_covers_newest_examples():
     assert "OK    examples/deck-review.html" in r.stdout
 
 
+def test_reader_routes():
+    import json
+    shapes = json.loads((REPO / "contracts/shapes.json").read_text())["shapes"]
+    cases = [({"task": row["task"]}, row["id"]) for row in shapes] + [
+        ({"override": "timeline", "schema": "podcast-transformer/package-v1"}, "timeline"),
+        ({"schema_version": "podcast-transformer/package-v1", "task": "filter records"}, "podcast"),
+        ({"researchComplete": True, "task": "consult prose"}, "last30days"),
+        ({"task": "filter records", "prose": True}, "dashboard"),
+        ({"task": "select items"}, "document"),
+        ({"task": "execute steps"}, "runbook"),
+        ({"override": "checklist"}, None), ({"override": "podcast-transcript"}, None),
+        ({"task": "unclear"}, None),
+    ]
+    result = _run("--input-type=module", "-e",
+                  "import {route} from './scripts/route.mjs';"
+                  "console.log(JSON.stringify(JSON.parse(process.argv[1]).map(route)))",
+                  json.dumps([request for request, _ in cases]))
+    assert json.loads(result.stdout) == [expected for _, expected in cases]
+
+
+def test_missing_reader_rule(tmp_path):
+    for name in ("contracts", "examples", "references", "scripts"):
+        (tmp_path / name).symlink_to(REPO / name)
+    (tmp_path / "SKILL.md").write_text((REPO / "SKILL.md").read_text().replace("| compare options |", "| |"))
+    result = _run("scripts/check-contracts.mjs", "--root", str(tmp_path))
+    assert result.returncode == 1 and "comparison: missing reader-task rule" in result.stderr
+
+
 def test_check_contracts_clean():
     r = _run("scripts/check-contracts.mjs")
     assert r.returncode == 0, r.stdout + r.stderr
@@ -439,6 +467,9 @@ def test_js_python_vocabulary_parity():
 
     assert [list(x) for x in h._REQUIRED_META] == js["meta"]
     assert set(h._HTML_NATIVE_FEATURES) == set(js["features"])
+    import re
+    for snippet in ["btn.classList.toggle('active')", "el.classList.add('copied')"]:
+        assert not re.search(js["features"]["cross_highlight"], snippet, re.I)
 
     # Normalization: Python's raw strings are delimited with `"`, so any `"`
     # inside a character class must be written `\"` to satisfy the tokenizer
@@ -669,3 +700,21 @@ def test_review_contracts_copy_prompt_trigger_is_per_button(tmp_path):
     assert "copy-as-prompt output must delimit" not in (r.stdout + r.stderr), (
         "a prose mention after an unrelated button must not trigger the delimiter rule"
     )
+
+
+def test_inline_image_data_is_not_a_network_request(tmp_path):
+    page = tmp_path / "document.html"
+    image = '<img src="data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD//g==">'
+    page.write_text((REPO / "examples/document.html").read_text().replace("</body>", image + "</body>"))
+    result = _run("scripts/lint-artifact.mjs", str(page))
+    assert result.returncode == 0, result.stdout + result.stderr
+
+
+@pytest.mark.parametrize("element", ['<iframe src="//example.invalid/view"></iframe>',
+                                    '<source srcset="small.png 1x,//example.invalid/large.png 2x">',
+                                    '<img srcset="small.png 1x, https://example.invalid/large.png 2x">'])
+def test_external_embeds(tmp_path, element):
+    page = tmp_path / "embedded.html"
+    page.write_text((REPO / "examples/document.html").read_text().replace("</body>", element + "</body>"))
+    result = _run("scripts/lint-artifact.mjs", str(page))
+    assert result.returncode == 1 and "external resource" in result.stdout + result.stderr

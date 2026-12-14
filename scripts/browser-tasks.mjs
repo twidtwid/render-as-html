@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // Trusted repository examples only. --serve [port] runs the same wrapper in
 // simulator Safari; individual pages are also available at their repo paths.
-// --generated includes the podcast and research fixtures. --round-trip requires
+// --generated includes the document, podcast and research fixtures. --round-trip requires
 // the integration module (otherwise auto-detected) and at least one assertion.
 import fs from 'node:fs';
 import http from 'node:http';
@@ -11,7 +11,7 @@ import { execFileSync, spawn } from 'node:child_process';
 import { once } from 'node:events';
 import { setTimeout as delay } from 'node:timers/promises';
 import { fileURLToPath } from 'node:url';
-import { findChrome, measure } from './phone-check.mjs';
+import { findChrome, measure, instrument } from './phone-check.mjs';
 
 const root = fileURLToPath(new URL('../', import.meta.url));
 const sizes = [
@@ -23,10 +23,15 @@ const sizes = [
 // Runs in the parent page. Each case starts with a new window; resize tasks
 // deliberately keep that window and its document alive.
 async function suite(files, sizes, measure, fixtures, roundTripTasks) {
-  const report = { files, sizes, cases: 0, checks: 0, roundTripChecks: 0, failures: [], measurements: [] };
+  const report = { device: location.hash.slice(1), screen: [screen.width, screen.height], files, sizes, cases: 0, checks: 0, roundTripChecks: 0, failures: [], measurements: [] };
   const frame = document.querySelector('iframe');
   const out = document.querySelector('pre');
   let file, size;
+  const covered = new Set();
+  function taskCheck(...args) {
+    covered.add(file);
+    check(...args);
+  }
   function check(condition, action, actual = condition, expected = true) {
     report.checks++;
     if (!condition) report.failures.push({ file, size, action, actual, expected });
@@ -221,7 +226,7 @@ async function suite(files, sizes, measure, fixtures, roundTripTasks) {
     const win = await open('examples/network-map.html', 951, 585);
     const query = selector => win.document.querySelector(selector);
     const node = () => query('.node-group[data-id="s-document"]');
-    const selected = action => check(node().classList.contains('focused') &&
+    const selected = action => taskCheck(node().classList.contains('focused') &&
       query('#rail-detail').offsetWidth && query('#rail-name').textContent === 'document',
       action, query('.node-group.focused')?.dataset.id || 'none', 's-document');
     const original = node();
@@ -300,20 +305,54 @@ async function suite(files, sizes, measure, fixtures, roundTripTasks) {
       await shortScreens();
       await researchBrief();
       await graph();
+      const { actions } = await import('/scripts/answer-tasks.mjs');
+      for (const [id, action] of Object.entries(actions)) {
+        try {
+          const win = await open(tasks[id], 1180, 820);
+          Object.defineProperty(win.navigator, 'clipboard', {value: undefined});
+          await action({
+            win, layout, check: taskCheck,
+            q: s => win.document.querySelector(s),
+            all: s => [...win.document.querySelectorAll(s)],
+            input(el, value, type = 'input') {
+              el.value = value;
+              el.dispatchEvent(new win.Event(type, { bubbles:true }));
+            },
+            key: (el, key) => el.dispatchEvent(new win.KeyboardEvent('keydown', {key, bubbles:true})),
+          });
+        } catch (error) { check(false, id, String(error)); }
+      }
       await podcast('examples/podcast.html', '.col-inspector');
       await podcast('examples/podcast-transcript.html', '.chapter-rail');
       if (files.includes('podcast-at-a-glance.html')) {
         await podcast('podcast-at-a-glance.html', '.col-inspector', 1181);
         await podcast('annotated-transcript.html', '.chapter-rail');
+        const doc = (await open('pilot.html', 375, 812)).document;
+        const query = doc.querySelector('#query');
+        query.value = 'randomized';
+        query.dispatchEvent(new Event('input'));
+        check(doc.querySelector('#decision').hidden && doc.querySelector('#evidence details').open &&
+          doc.querySelector('.toc-inline li').hidden, 'search evidence and filter contents');
+        check(doc.querySelector('details mark')?.textContent === 'randomized', 'locate evidence');
+        doc.querySelector('#clear').click();
+        check(!doc.querySelector('#decision').hidden, 'restore sections');
+        Object.defineProperty(doc.defaultView.navigator, 'clipboard', { value: undefined });
+        doc.querySelector('#decision button').click();
+        await layout();
+        const field = doc.querySelector('#fallback-decision');
+        check(field.value.startsWith('In pilot.html, revise the section #decision ') &&
+          field.selectionEnd === field.value.length && field.offsetHeight, 'generated section copy');
+        geometry(doc.defaultView);
       }
     }
     if (roundTripTasks) {
       await roundTripTasks(open, (...args) => {
         report.roundTripChecks++;
-        check(...args);
+        taskCheck(...args);
       });
       check(report.roundTripChecks > 0, 'round-trip assertions', report.roundTripChecks, '>0');
     }
+    for (const [id, page] of Object.entries(tasks)) check(covered.has(page), 'missing assertion: ' + id);
   } catch (error) {
     window.recordError(String(error));
   }
@@ -323,7 +362,13 @@ async function suite(files, sizes, measure, fixtures, roundTripTasks) {
   await fetch('/result', { method: 'POST', body: JSON.stringify(report) });
 }
 
-function pages() {
+async function pages() {
+  let tasks = {};
+  if (!process.argv.includes('--fixtures')) {
+    const { registry } = await import('./answer-tasks.mjs');
+    const read = name => JSON.parse(fs.readFileSync(path.join(root, 'contracts', name + '.json')))[name];
+    tasks = registry(read('shapes'), read('primitives'));
+  }
   const files = ['index.html'];
   for (const dir of ['examples', 'examples/primitives']) {
     const names = fs.readdirSync(path.join(root, dir)).filter(n => n.endsWith('.html')).sort();
@@ -334,13 +379,9 @@ function pages() {
   function add(file, dir) {
     const src = path.join(dir, file);
     if (!fs.lstatSync(src).isFile()) throw Error('Expected regular file: ' + file);
-    // Install error listeners before the page's first script, not on load.
-    const hook = `<meta name="task-page"><script>
-      addEventListener('error', e => parent.recordError?.(e.message));
-      addEventListener('unhandledrejection', e => parent.recordError?.(String(e.reason)));
-    </script>`;
-    pages.set('/' + file, fs.readFileSync(src, 'utf8').replace(/<head\b[^>]*>/i, '$&' + hook));
+    pages.set('/' + file, instrument(fs.readFileSync(src, 'utf8')));
   }
+  if (!process.argv.includes('--fixtures')) files.push('references/alternatives.html', 'references/config.html');
   for (const file of files) add(file, root);
   if (process.argv.includes('--generated')) {
     const temp = fs.mkdtempSync(path.join(os.tmpdir(), 'render-tasks-'));
@@ -355,7 +396,9 @@ function pages() {
       fs.writeFileSync(input, JSON.stringify(spec));
       execFileSync('uv', ['run', 'python', 'scripts/build-last30days.py', input,
         path.join(temp, 'empty-brief.html')], { cwd: root });
-      for (const file of ['podcast-at-a-glance.html', 'annotated-transcript.html', 'empty-brief.html']) {
+      execFileSync(process.execPath, ['scripts/build-document.mjs', 'tests/fixtures/document.json',
+        path.join(temp, 'pilot.html')], { cwd: root });
+      for (const file of ['pilot.html', 'podcast-at-a-glance.html', 'annotated-transcript.html', 'empty-brief.html']) {
         add(file, temp);
         files.push(file);
       }
@@ -363,6 +406,7 @@ function pages() {
       fs.rmSync(temp, { recursive: true, force: true });
     }
   }
+  if (Object.keys(tasks).length) pages.set('/scripts/answer-tasks.mjs', fs.readFileSync(path.join(root,'scripts/answer-tasks.mjs')));
   const extra = 'scripts/round-trip-tasks.mjs';
   const present = fs.existsSync(path.join(root, extra));
   if (!present && process.argv.includes('--round-trip')) throw Error('Required module missing: ' + extra);
@@ -371,6 +415,7 @@ function pages() {
     <style>body{margin:0}iframe{border:none}pre{white-space:pre-wrap}</style>
     <pre></pre><iframe></iframe><script type="module">
     ${present ? "import { roundTripTasks } from '/" + extra + "';" : 'const roundTripTasks = null;'}
+    const tasks = ${JSON.stringify(tasks)};
     (${suite})(${JSON.stringify(files)}, ${JSON.stringify(sizes)}, ${measure},
       ${process.argv.includes('--fixtures')}, roundTripTasks);
     </script>`);
@@ -396,7 +441,7 @@ async function main() {
   const serve = args[0] === '--serve';
   const chrome = findChrome();
   if (!serve && !chrome) throw Error('no Chrome/Chromium found; set PHONE_CHECK_CHROME');
-  const routes = pages();
+  const routes = await pages();
   const server = http.createServer((req, res) => {
     if (req.method === 'POST' && req.url === '/result') {
       let body = '';

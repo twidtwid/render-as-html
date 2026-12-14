@@ -1,0 +1,13 @@
+{
+  "root": ["schema", "schema_version", "bottom_line"],
+  "episode": ["title", "short_title", "podcast_title", "episode_number", "duration_seconds", "published_at", "description", "bottom_line", "episode_url", "hosts", "guests"],
+  "rows": {
+    "takeaways": ["takeaway", "text"],
+    "claims": ["topic", "title", "claim", "text", "evidence"],
+    "terms": ["term", "name", "category", "confidence", "notes", "url"],
+    "links": ["label", "note", "url"],
+    "read_next": ["label", "note", "url"],
+    "chapters": ["title", "timestamp", "anchor_id", "turn_index", "turn_id"],
+    "turns": ["id", "speaker", "text", "timestamp", "word_count"]
+  }
+}

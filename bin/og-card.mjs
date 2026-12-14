@@ -24,6 +24,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { execFileSync } from 'node:child_process';
 import os from 'node:os';
+import { attrValue } from '../scripts/lib/html-checks.mjs';
 
 const file = process.argv[2];
 const inject = process.argv.includes('--inject');
@@ -31,12 +32,17 @@ const noScreenshot = process.argv.includes('--no-screenshot');
 if (!file) { console.error('usage: og-card.mjs <artifact.html> [--inject]'); process.exit(2); }
 let html = fs.readFileSync(file, 'utf8');
 const pick = (rx, d = '') => (html.match(rx)?.[1] ?? d).trim();
-const esc = s => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+// Retain complete entities for a single decode by the card's HTML parser.
+const esc = s => s.replace(/&(?!(?:#\d+|#x[\da-f]+|[a-z][a-z0-9]+);)/gi, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+const head = html.match(/<head\b[^>]*>([\s\S]*?)<\/head>/i)?.[1];
+const meta = /<meta\b[^>]*>/gi;
+const tags = head?.match(meta) || [];
+const keyOf = tag => (attrValue(tag, 'property') || attrValue(tag, 'name')).toLowerCase();
+const valueOf = key => attrValue(tags.find(t => keyOf(t) === key) || '', 'content').trim();
 
 const title = pick(/<title>([\s\S]*?)<\/title>/i, 'Untitled');
-const desc  = pick(/property=["']og:description["']\s+content=["']([^"']*)["']/i)
-           || pick(/name=["']description["']\s+content=["']([^"']*)["']/i);
-const kicker = pick(/property=["']og:site_name["']\s+content=["']([^"']*)["']/i, 'render-as-html');
+const desc = valueOf('og:description') || valueOf('description');
+const kicker = valueOf('og:site_name') || 'render-as-html';
 // tokens from :root (fall back to house reading-register values)
 const tok = (name, d) => pick(new RegExp('--' + name + ':\\s*(#[0-9a-fA-F]{3,8})'), d);
 const paper = tok('paper', '#faf6ef'), ink = tok('ink', '#1a1815'),
@@ -54,7 +60,7 @@ p{font-size:30px;line-height:1.4;color:${muted};max-width:1000px}
 </style></head><body>
 <div><div class="kick">${esc(kicker)}</div></div>
 <div><div class="rule"></div><h1>${esc(title)}</h1></div>
-<div class="foot">${esc(desc).slice(0, 120)}</div>
+<div class="foot">${esc(desc.slice(0, 120))}</div>
 </body></html>`;
 
 // Per-artifact name so a shared reports dir doesn't collide (report-portal
@@ -109,44 +115,28 @@ if (!noScreenshot) {
 }
 
 if (inject) {
-  if (!/property=["']og:image["']/i.test(html)) {
-    // Relative URL of the sibling card. encodeURI is a no-op for slug names and
-    // keeps a space or quote in an odd filename from breaking the attribute.
-    const cardRef = encodeURI(cardName);
-    const tags = `<meta property="og:image" content="${cardRef}">\n<meta name="twitter:image" content="${cardRef}">\n`;
-    const before = html;
-    // upgrade twitter:card to large image
-    html = html.replace(/<meta\s+name=["']twitter:card["']\s+content=["'][^"']*["']\s*>/i,
-      '<meta name="twitter:card" content="summary_large_image">');
-    html = html.replace(/(<meta\s+name=["']twitter:card["'][^>]*>)/i, `$1\n${tags.trim()}`);
-    if (html === before) {
-      // No twitter:card tag existed, so both replaces were no-ops. Fall back
-      // to inserting a fresh twitter:card plus the image tags right after
-      // </title> (or after <head…> if no <title> is present).
-      const fallback = `<meta name="twitter:card" content="summary_large_image">\n${tags.trim()}`;
-      if (/<\/title>/i.test(html)) {
-        html = html.replace(/<\/title>/i, `</title>\n${fallback}`);
-      } else if (/<head[^>]*>/i.test(html)) {
-        html = html.replace(/<head[^>]*>/i, `$&\n${fallback}`);
-      } else {
-        console.error('og-card: could not find </title> or <head> to inject into — aborting');
-        process.exit(1);
-      }
-    }
-    fs.writeFileSync(file, html);
-    console.log(`injected og:image + twitter:image (${cardRef}) into ${path.basename(file)}; twitter:card → summary_large_image`);
-  } else {
-    // A relative card name that is not this card (the old shared
-    // "og-card.png") unfurls with another report's image in a flat directory.
-    // Point it at this card. An absolute URL is the author's choice; keep it.
-    const cardRef = encodeURI(cardName);
-    const stale = /(<meta\s+(?:property|name)=["'](?:og:image|twitter:image)["']\s+content=["'])(?!https?:)([^"']*)(["'])/gi;
-    const updated = html.replace(stale, (m, head, value, quote) => `${head}${cardRef}${quote}`);
-    if (updated !== html) {
-      fs.writeFileSync(file, updated);
-      console.log(`og:image pointed at ${cardRef} in ${path.basename(file)}`);
-    } else {
-      console.log('og:image already present — not re-injecting');
-    }
-  }
+  if (head == null) { console.error('og-card: missing head'); process.exit(1); }
+  const local = encodeURIComponent(cardName);
+  const remote = key => /^https?:\/\//i.test(valueOf(key)) ? valueOf(key) : '';
+  const fallback = remote('og:image') || remote('twitter:image') || local;
+  const required = new Map([
+    ['og:image', remote('og:image') || fallback],
+    ['twitter:image', remote('twitter:image') || fallback],
+    ['twitter:card', 'summary_large_image'],
+  ]);
+  const tagFor = (key, value) =>
+    `<meta ${key === 'og:image' ? 'property' : 'name'}="${key}" content="${esc(value).replace(/"/g, '&quot;')}">`;
+  const seen = new Set();
+  let updated = head.replace(meta, tag => {
+    const key = keyOf(tag);
+    if (!required.has(key)) return tag;
+    if (seen.has(key)) return '';
+    seen.add(key);
+    return tagFor(key, required.get(key));
+  });
+  for (const [key, value] of required) if (!seen.has(key)) updated += '\n' + tagFor(key, value);
+  if (updated !== head) {
+    fs.writeFileSync(file, html.replace(/(<head\b[^>]*>)[\s\S]*?<\/head>/i, (_, start) => start + updated + '</head>'));
+    console.log('Updated card metadata in ' + path.basename(file));
+  } else console.log('og:image already present');
 }

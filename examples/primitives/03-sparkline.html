@@ -51,8 +51,8 @@
   .spark .guide { stroke: var(--ink-soft); stroke-width: 1; stroke-dasharray: 2 2; opacity: 0; }
   .spark .guide-dot { fill: var(--accent); opacity: 0; }
   .spark .tip { position: absolute; background: var(--ink); color: var(--paper); font-family: var(--font-mono); font-size: 11px; padding: 3px 6px; border-radius: 3px; white-space: nowrap; pointer-events: none; transform: translate(-50%, -100%); margin-top: -6px; opacity: 0; transition: opacity 0.1s; font-variant-numeric: tabular-nums; }
-  .spark:hover .guide, .spark:hover .guide-dot { opacity: 1; }
-  .spark:hover .tip { opacity: 1; }
+  .spark:is(:hover,:focus) .guide, .spark:is(:hover,:focus) .guide-dot { opacity: 1; }
+  .spark:is(:hover,:focus) .tip { opacity: 1; }
   .axis-labels { display: flex; justify-content: space-between; font-family: var(--font-mono); font-size: 10px; color: var(--muted); margin-top: 2px; }
   @media (max-width: 560px) {
     .cluster { grid-template-columns: minmax(0, 1fr); }
@@ -114,25 +114,47 @@
           </svg>
           <div class="tip"></div>
         </div>
-        <div class="axis-labels"><span>−24h</span><span>now</span></div>`;
+        <div class="axis-labels"><span>−${m.hours.length - 1}h</span><span>now</span></div>`;
       root.appendChild(tile);
       const sparkEl = tile.querySelector('.spark');
       const guide = sparkEl.querySelector('.guide');
       const gdot = sparkEl.querySelector('.guide-dot');
       const tip = sparkEl.querySelector('.tip');
-      sparkEl.addEventListener('mousemove', e => {
+      const last = m.hours.length - 1;
+      sparkEl.tabIndex = 0;
+      sparkEl.setAttribute('role', 'slider');
+      sparkEl.setAttribute('aria-label', m.label);
+      sparkEl.setAttribute('aria-valuemin', 0);
+      sparkEl.setAttribute('aria-valuemax', last);
+      let idx = last;
+      function inspect(index) {
+        idx = Math.max(0, Math.min(last, index));
         const rect = sparkEl.getBoundingClientRect();
-        const xFrac = (e.clientX - rect.left) / rect.width;
-        const idx = Math.max(0, Math.min(m.hours.length - 1, Math.round(xFrac * (m.hours.length - 1))));
         const [px, py] = sp.pts[idx];
         guide.setAttribute('x1', px); guide.setAttribute('x2', px);
         gdot.setAttribute('cx', px); gdot.setAttribute('cy', py);
-        tip.style.left = (px / w) * rect.width + 'px';
+
         tip.style.top = (py / h) * rect.height + 'px';
         const hoursAgo = (m.hours.length - 1 - idx);
         const when = hoursAgo === 0 ? 'now' : `−${hoursAgo}h`;
         tip.textContent = `${m.hours[idx].toFixed(m.decimals)}${m.unit} · ${when}`;
+        sparkEl.setAttribute('aria-valuenow', idx);
+        sparkEl.setAttribute('aria-valuetext', tip.textContent);
+        const half = tip.offsetWidth / 2;
+        tip.style.left = Math.max(half, Math.min(rect.width - half, px / w * rect.width)) + 'px';
+      }
+      inspect(last);
+      sparkEl.addEventListener('focus', () => inspect(idx));
+      sparkEl.addEventListener('keydown', e => {
+        const next = {Home:0, End:last, ArrowLeft:idx-1, ArrowRight:idx+1, ArrowUp:idx+1, ArrowDown:idx-1};
+        if (Object.hasOwn(next, e.key)) { e.preventDefault(); inspect(next[e.key]); }
       });
+      function point(e) {
+        const rect = sparkEl.getBoundingClientRect();
+        inspect(Math.round(last * (e.clientX - rect.left) / rect.width));
+      }
+      sparkEl.addEventListener('pointerdown', e => { sparkEl.focus(); point(e); });
+      sparkEl.addEventListener('pointermove', point);
     });
   }
   render();
