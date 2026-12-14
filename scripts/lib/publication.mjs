@@ -59,13 +59,20 @@ export function checkPodcast(file, html) {
   if (!pair.includes(name) || !fs.lstatSync(sibling).isFile()) throw Error();
   const peer = fs.readFileSync(sibling, 'utf8');
   if (!isDeepStrictEqual(island(html), island(peer))) throw Error();
-  for (const [page, target, destination] of [[html, other, peer], [peer, name, html]]) {
+  const pages = new Map([[name, html], [other, peer]]);
+  const anchors = new Map();
+  for (const [filename, page] of pages) {
+    const ids = [...page.matchAll(/<[a-z][^>]*>/gi)].map(([tag]) => attrValue(tag, 'id')).filter(Boolean);
+    anchors.set(filename, new Set(ids));
+  }
+  for (const [filename, page] of pages) {
     const links = [...page.matchAll(/<a\b[^>]*>/gi)].map(([tag]) => attrValue(tag, 'href'));
-    if (!links.includes(target)) throw Error();
-    const anchors = new Set([...destination.matchAll(/<[a-z][^>]*>/gi)].map(([tag]) => attrValue(tag, 'id')));
+    if (!links.includes(filename === name ? other : name)) throw Error();
     for (const href of links) {
-      if (href.startsWith(target + '#') && !anchors.has(decodeURIComponent(href.split('#')[1]))) throw Error();
-      if (/^[^:/?#]+\.html(?:#|$)/i.test(href) && !pair.includes(href.split('#')[0])) throw Error();
+      if (/^(?:https?:\/\/|mailto:)/i.test(href)) continue;
+      const [dest, fragment] = href.split('#', 2);
+      if (!href || (dest && !pages.has(dest))) throw Error();
+      if (fragment !== undefined && !anchors.get(dest || filename).has(decodeURIComponent(fragment))) throw Error();
     }
   }
 }

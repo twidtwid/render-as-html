@@ -37,11 +37,9 @@ export const SHAPE_FEATURES = {
 
 // Resource-LOADING external refs only. Anchor href="https://" is navigation, allowed.
 export const EXTERNAL_RESOURCE = [
-  /<(?:iframe|img|source)\b[^>]*\s(?:src|srcset)\s*=\s*(?:["'][^"']*?)?(?:https?:)?\/\//i,
+  /<(?:iframe|img|source)\b[^>]*\s(?:src\s*=\s*["']?\s*|srcset\s*=\s*["']?\s*(?:(?!data:)[^"'<>]*?,\s*|[^"'<>]*?,\s+|[^"'<>]*?\s[\d.]+[wx],\s*)?)(?:https?:)?\/\//i,
   /<script[^>]+src=['"]https?:/i,
   /<link[^>]+href=['"]https?:/i,
-  /<img[^>]+src=['"]https?:/i,
-  /<source[^>]+src=['"]https?:/i,
   /@import\s+['"]?https?:/i,
   /url\(\s*['"]?https?:/i,
   /fetch\(\s*['"]https?:/i,

@@ -702,7 +702,16 @@ def test_review_contracts_copy_prompt_trigger_is_per_button(tmp_path):
     )
 
 
+def test_inline_image_data_is_not_a_network_request(tmp_path):
+    page = tmp_path / "document.html"
+    image = '<img src="data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD//g==">'
+    page.write_text((REPO / "examples/document.html").read_text().replace("</body>", image + "</body>"))
+    result = _run("scripts/lint-artifact.mjs", str(page))
+    assert result.returncode == 0, result.stdout + result.stderr
+
+
 @pytest.mark.parametrize("element", ['<iframe src="//example.invalid/view"></iframe>',
+                                    '<source srcset="small.png 1x,//example.invalid/large.png 2x">',
                                     '<img srcset="small.png 1x, https://example.invalid/large.png 2x">'])
 def test_external_embeds(tmp_path, element):
     page = tmp_path / "embedded.html"

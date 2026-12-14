@@ -77,6 +77,10 @@ def test_public_podcast_links_and_payload(tmp_path):
         briefing.write_text(original.replace(old, new))
         assert lint().returncode == 1, old
     briefing.write_text(original)
+    previous = transcript.read_text()
+    transcript.write_text(previous.replace('href="#ch-thesis"', 'href="#missing"'))
+    assert lint().returncode == 1
+    transcript.write_text(previous)
     for page in [briefing, transcript]:
         page.write_text(page.read_text().replace('data-scope="public-v1">{',
                                                 'data-scope="public-v1">{"private":1,'))
