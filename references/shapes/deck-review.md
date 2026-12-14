@@ -37,6 +37,8 @@ Normalize the deck into this shape before rendering:
 ```js
 const DATA = {
   deck: {
+    id: "review-7f43",
+    version: "Draft v4",
     title: "Client deck review",
     subtitle: "Draft v4 · 15 slides",
     recipient: "Lee",
@@ -45,19 +47,22 @@ const DATA = {
   statusHtml: "<p>What changed and what needs review.</p>",
   slides: [
     {
-      n: 1,
+      id: "cover-28c1",
       title: "Cover — A national services agreement",
       time: "19s",
-      img: "data:image/png;base64,...", // or inline SVG produced locally
-      lines: [{ say: "What the presenter says here." }],
-      video: null,
-      videoBox: null
+      kicker: "Proposal",
+      headline: "A national services agreement",
+      body: "Decision requested this week.",
+      accent: "#8a3a1a",
+      lines: ["What the presenter says here."]
     }
   ]
 };
 ```
 
-For public repo examples, use synthetic data. For private artifacts, make an explicit sensitivity call before deciding whether slide data can sit unencrypted in the file.
+Mint an opaque deck ID once per independent review and unique slide IDs once per slide. Keep them across edits, moves and renames. Never derive them from title, filename or position. Missing or duplicate IDs block review. Set the example's session key (SKEY) per deck too.
+
+The synthetic example builds SVG from kicker, headline, body and accent. For a real deck, replace that preview renderer with an image using a local embedded PNG data URL and descriptive alt text. Keep lines as an array of strings (normalize script objects to their say text before building). Only insert trusted, escaped content into HTML and SVG. For private artifacts, make an explicit sensitivity call before deciding whether slide data can sit unencrypted in the file.
 
 ## Optional Encrypted Payload
 
@@ -67,11 +72,17 @@ Use WebCrypto for private/sensitive deck payloads:
 - Derive the key with PBKDF2 + SHA-256. Use a high iteration count (current examples use 200,000).
 - Embed only `{ salt, iv, ct, iters }` in the HTML.
 - Keep the passphrase in `sessionStorage` at most; never `localStorage`.
-- Store reviewer notes in `localStorage` under a deck-specific key. Notes are user-authored browser state, not the encrypted deck payload.
+- Only the embedded payload is encrypted. The passphrase in tab session storage, notes in local storage, preview, clipboard and email are not protected by that encryption. Other scripts on the same origin can read browser storage.
 - Decrypt in the browser. The passphrase must not be sent to a server.
 - Show a clear locked state, an explicit passphrase form, and an error that does not reveal which part failed.
 
 The ciphertext is not a publishing permission slip. If the deck cannot safely be shared with anyone who has the passphrase, do not ship it as a standalone HTML file. Do not commit real encrypted client payloads to public repositories; examples must be synthetic.
+
+## Note recovery
+
+On unlock read `render-as-html.deck-review.notes.v2.<deck-id>` once, keyed by slide ID. Edits and clear operate on the active session first. A successful write saves the snapshot in this browser profile and origin only; local file storage may vary. Clearing affects current slides only. With blocked storage or a failed write, copy before closing or reloading: changes may disappear and earlier notes may return. A later successful edit writes the whole snapshot.
+
+Never overwrite a malformed record. Status exposes raw recovery text, including the old title-keyed record when present. Legacy n1, n2, etc. describe the original order, not current identity. Never automatically attach, send or erase those notes. Verify the deck and original order with the reviewer before manual transfer; stop and ask for a mapping if uncertain.
 
 ## Required Views
 
@@ -88,7 +99,7 @@ Required components:
 - Dots or list navigation; note-bearing slides get a non-color-only marker.
 - Slide title, number, and optional spoken duration.
 - Presenter script/talk track under the slide.
-- Per-slide reviewer textarea, persisted locally.
+- Per-slide reviewer textarea with save status and a session-only warning when necessary.
 - Keyboard navigation with left/right arrows except while typing.
 
 The slide, talk track, and textarea must stay synchronized. When a reviewer navigates, update the title, preview, script, notes value, note markers, and counter in one state transition.

@@ -127,13 +127,14 @@ footer{display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap;margin
     <textarea id="fallback" readonly aria-label="Copy snapshot fallback text"></textarea>
   </div>
 
-  <footer><span>examples/execution-log.html · v2.8.1</span><span>render-as-html · execution-log shape</span></footer>
+  <footer><span>execution-log.html · v2.8.1</span><span>render-as-html · execution-log shape</span></footer>
 </main>
 
 <script>
 const writeClipboard = (text) => navigator.clipboard?.writeText
   ? navigator.clipboard.writeText(text)
   : Promise.reject(new Error('clipboard unavailable'));
+const ARTIFACT_PATH = 'execution-log.html';
 const DATA_BEGIN = 'BEGIN ARTIFACT STATE DATA';
 const DATA_END = 'END ARTIFACT STATE DATA';
 
@@ -233,7 +234,7 @@ Visible log rows:
 ${rows}
 ${DATA_END}
 
-Update examples/execution-log.html to reflect this execution state.`;
+Update ${ARTIFACT_PATH} to reflect this execution state.`;
 }
 
 renderPhases();

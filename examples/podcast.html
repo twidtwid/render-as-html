@@ -159,10 +159,10 @@ body.inspector-hidden #inspector-toggle { border-color: var(--accent); color: va
 #inspector-toggle .il-show { display: none; }
 body.inspector-hidden #inspector-toggle .il-hide { display: none; }
 body.inspector-hidden #inspector-toggle .il-show { display: inline; }
-/* CRITICAL: rail-hide rule MUST live outside any wide-screen media query —
-   otherwise the toggle silently does nothing at narrow viewports where the
-   inspector is in-flow rather than a grid column. */
-body.inspector-hidden .col-inspector { display: none; }
+/* Retain the preference, but hide the rail only while its toggle is available. */
+@media (min-width: 821px) {
+  body.inspector-hidden .col-inspector { display: none; }
+}
 
 /* ── STUDIO grid (briefing view) ─────────────────────────────────────── */
 .studio {
@@ -397,9 +397,7 @@ body.inspector-hidden .col-inspector { display: none; }
   .topbar .brand strong { font-size: 0.85rem; }
   .folder-tabs { margin-left: 0; }
   .episode-hero h1 { font-size: 1.45rem; }
-  /* Inspector toggle is dead UI below the 1181px breakpoint where the inspector
-     column actually appears — hide it on tablet/phone where there's nothing to
-     toggle. Theme toggle stays. */
+  /* The in-flow rail stays visible without its toggle. */
   #inspector-toggle { display: none; }
 }
 

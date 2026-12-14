@@ -76,6 +76,9 @@
   .rec button.copied { background: var(--ok); color: var(--paper); border-color: var(--ok); }
   textarea#promptOut { width: 100%; margin-top: 8px; font-family: var(--font-mono); font-size: 11px; background: var(--paper); color: var(--ink-soft); border: 1px solid var(--rule-soft); border-radius: 3px; padding: 8px; display: none; min-height: 80px; resize: vertical; }
   textarea#promptOut.show { display: block; }
+  @media (max-width: 960px), (any-pointer: coarse) {
+    .weight-input, textarea#promptOut { font-size: 16px; }
+  }
   @media (max-width: 560px) {
     body { padding: 18px 12px; }
     .tile {
@@ -84,8 +87,7 @@
       -webkit-overflow-scrolling: touch;
     }
     table { min-width: 520px; }
-    .weight-input { width: 34px; font-size: 16px; }
-    textarea#promptOut { font-size: 16px; }
+    .weight-input { width: 34px; }
     .rec { align-items: flex-start; gap: 10px; flex-direction: column; }
     .rec button { min-height: 40px; }
   }
@@ -132,7 +134,7 @@
 const writeClipboard = (t) => navigator.clipboard?.writeText
   ? navigator.clipboard.writeText(t)
   : Promise.reject(new Error('clipboard unavailable'));
-  const ARTIFACT_PATH = 'examples/primitives/07-table-comparison.html';
+  const ARTIFACT_PATH = '07-table-comparison.html';
   const DATA_BEGIN = 'BEGIN ARTIFACT STATE DATA';
   const DATA_END = 'END ARTIFACT STATE DATA';
   const items = ['Pinecone','Weaviate','Qdrant'];

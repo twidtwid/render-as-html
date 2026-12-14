@@ -32,6 +32,81 @@ def _run(*args: str) -> subprocess.CompletedProcess:
     )
 
 
+def test_deck_payload_and_storage_recovery():
+    """Exercise the shipped encrypted fixture and storage code without a browser."""
+    r = _run("-e", r"""
+const assert = require('node:assert/strict');
+const crypto = require('node:crypto').webcrypto;
+const source = require('node:fs').readFileSync('examples/deck-review.html', 'utf8')
+  .split('<script>')[1].split('</script>')[0];
+const records = new Map();
+let blocked = true;
+const storage = {
+  getItem: key => records.get(key) ?? null,
+  setItem(key, text) {
+    if (blocked) throw Error('denied');
+    records.set(key, text);
+  }
+};
+const run = new Function('crypto', 'localStorage', 'document', source + `
+  return async (payload, edit) => {
+    DATA = payload || await decrypt('demo');
+    slides = DATA.slides;
+    loadNotes();
+    if (edit) {
+      Object.assign(notes, edit);
+      saveNotes();
+    }
+    buildExport();
+    return { DATA, notes, saveStatus, key: storeKey(), count: noteCount(),
+             text: $('exportbox').value, raw: $('previous').value };
+  };`);
+function open(payload, edit) {
+  const elements = new Map();
+  return run(crypto, storage, {
+    addEventListener() {},
+    getElementById(id) {
+      if (!elements.has(id)) elements.set(id, {value:'', classList:{toggle() {}}});
+      return elements.get(id);
+    }
+  })(payload, edit);
+}
+(async () => {
+  const {DATA, key} = await open();
+  assert.ok(DATA.deck.id);
+  const ids = DATA.slides.map(s => s.id);
+  assert.ok(ids.every(Boolean));
+  assert.equal(new Set(ids).size, ids.length);
+  const [a,b] = ids;
+  const edit = {[a]:'first note', [b]:'second note'};
+  const failed = await open(DATA, edit);
+  assert.match(failed.saveStatus, /Session only/);
+  assert.equal(failed.count, 2);
+  for (const note of Object.values(edit)) assert.equal(failed.text.split(note).length, 2);
+  assert.equal(records.size, 0);
+  blocked = false;
+  const legacy = 'render-as-html.deck-review.notes.' + DATA.deck.title.toLowerCase().replace(/[^a-z0-9]+/g, '-');
+  records.set(legacy, '{"n1":"unknown"}');
+  const saved = await open(DATA, edit);
+  assert.equal(saved.raw, records.get(legacy));
+  assert.doesNotMatch(saved.text, /unknown/);
+  assert.match(saved.saveStatus, /Saved/);
+  DATA.slides.reverse();
+  assert.equal((await open(DATA)).notes[a], edit[a]);
+  assert.equal((await open({...DATA, deck:{...DATA.deck, id:'other'}})).count, 0);
+  for (const bad of ['{', 'null', '[]', '{"id":3}']) {
+    records.set(key, bad);
+    const session = await open(DATA, edit);
+    assert.equal(records.get(key), bad);
+    assert.equal(session.count, 2);
+    assert.match(session.saveStatus, /Session only/);
+  }
+  assert.equal(records.get(legacy), '{"n1":"unknown"}');
+})().catch(err => { console.error(err); process.exitCode = 1; });
+""")
+    assert r.returncode == 0, r.stdout + r.stderr
+
+
 # --- check-tokens.mjs ---------------------------------------------------------
 
 def test_check_tokens_clean():
@@ -385,14 +460,79 @@ def test_js_python_vocabulary_parity():
 
 # --- the gallery pages are artifacts, not static lists -------------------------
 
-def test_lint_artifact_against_same_file_passes():
-    r = _run(
-        "scripts/lint-artifact.mjs",
-        "--against",
-        "examples/dashboard.html",
-        "examples/dashboard.html",
-    )
+@pytest.mark.parametrize("kind", ["same", "symlink", "hardlink", "copy"])
+def test_lint_artifact_against_identity(tmp_path, kind):
+    prior = tmp_path / "dashboard.html"
+    shutil.copyfile(REPO / "examples" / prior.name, prior)
+    candidate = tmp_path / "candidate" / prior.name
+    candidate.parent.mkdir()
+    if kind == "same":
+        candidate = prior
+    elif kind == "symlink":
+        candidate.symlink_to(prior)
+    elif kind == "hardlink":
+        candidate.hardlink_to(prior)
+    else:
+        shutil.copyfile(prior, candidate)
+    r = _run("scripts/lint-artifact.mjs", "--against", str(prior), str(candidate))
+    if kind == "copy":
+        assert r.returncode == 0, r.stdout + r.stderr
+    else:
+        assert r.returncode == 1 and "same physical file" in r.stdout
+
+
+def test_script_built_element_has_real_id(tmp_path):
+    page = tmp_path / "generated.html"
+    page.write_text(_META_HEAD + '<script>document.body.innerHTML = `<span id="clear"></span>`;'
+                    'document.getElementById("clear");</script>')
+    r = _run("scripts/lint-artifact.mjs", "--reference", str(page))
     assert r.returncode == 0, r.stdout + r.stderr
+
+
+def test_data_id_cannot_satisfy_real_id(tmp_path):
+    prior, candidate = tmp_path / "prior.html", tmp_path / "candidate.html"
+    prior.write_text(_META_HEAD + '<p id="real" data-id="old"></p>')
+    candidate.write_text(_META_HEAD + '<p data-id="real" title="id=real"></p>'
+                         '<script>document.getElementById("real")</script>')
+    r = _run("scripts/lint-artifact.mjs", "--reference", "--against", str(prior), str(candidate))
+    assert r.returncode == 1
+    assert "dropped ids: real" in r.stdout and "JS references #real" in r.stdout
+    assert r.stdout.split("dropped ids: ")[1].splitlines()[0] == "real"
+    candidate.write_text(_META_HEAD + '<p ID = "real" data-id="new"></p>')
+    r = _run("scripts/lint-artifact.mjs", "--reference", "--against", str(prior), str(candidate))
+    assert r.returncode == 0, r.stdout + r.stderr
+
+
+@pytest.mark.parametrize("target", [
+    "const ARTIFACT_PATH = 'examples/document.html';",
+    'const ARTIFACT = "other.html";',
+    "const prompt = `In stale.html, apply changes`;",
+    "const prompt = `Update other.html to reflect this state.`;",
+])
+def test_lint_prompt_targets_not_prose(tmp_path, target):
+    page = tmp_path / "review.html"
+    prose = '<pre>function copyPrompt() { ' + target + ' }</pre>'
+    page.write_text(_META_HEAD + prose)
+    assert _run("scripts/lint-artifact.mjs", "--reference", str(page)).returncode == 0
+    action = '<button>copy as prompt</button><script>' + target + (
+        'const start = "BEGIN ARTIFACT STATE DATA", end = "END ARTIFACT STATE DATA";</script>'
+    )
+    page.write_text(_META_HEAD + prose + action)
+    r = _run("scripts/lint-artifact.mjs", "--reference", str(page))
+    assert r.returncode == 1 and "copy-as-prompt target" in r.stdout
+    page.write_text(_META_HEAD + prose + action.replace(target, "const ARTIFACT = 'review.html';"))
+    r = _run("scripts/lint-artifact.mjs", "--reference", str(page))
+    assert r.returncode == 0, r.stdout + r.stderr
+
+
+@pytest.mark.parametrize("marker", ["BEGIN", "END"])
+def test_lint_requires_both_markers_in_action(tmp_path, marker):
+    page = tmp_path / "review.html"
+    page.write_text(_META_HEAD + '<p>BEGIN ARTIFACT STATE DATA / END ARTIFACT STATE DATA</p>'
+                    '<button>copy as prompt</button>'
+                    f'<script>const only = "{marker} ARTIFACT STATE DATA";</script>')
+    r = _run("scripts/lint-artifact.mjs", "--reference", str(page))
+    assert r.returncode == 1 and "BEGIN/END ARTIFACT STATE DATA" in r.stdout
 
 
 def test_lint_artifact_against_dropped_ids_fails(tmp_path):
@@ -407,10 +547,10 @@ def test_lint_artifact_against_dropped_ids_fails(tmp_path):
 def test_lint_artifact_against_dropped_copy_prompt_fails(tmp_path):
     src = (REPO / "examples" / "dashboard.html").read_text()
     stripped = src
-    for needle in ("copy as prompt", "copyAsPrompt", "copyPrompt", "prompt-output"):
+    for needle in ("copy as prompt", "copy prompt", "copyAsPrompt", "copyPrompt", "prompt-output"):
         stripped = stripped.replace(needle, "copy-plain")
         stripped = stripped.replace(needle.replace(" ", "-"), "copy-plain")
-    bad = tmp_path / "dropped-copy.html"
+    bad = tmp_path / "dashboard.html"
     bad.write_text(stripped)
     r = _run("scripts/lint-artifact.mjs", "--against", "examples/dashboard.html", str(bad))
     assert r.returncode == 1

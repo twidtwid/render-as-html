@@ -77,6 +77,38 @@ def test_json_returns_every_part_exactly(tmp_path):
     assert json.loads(r.stdout) == {"shape": "fixture", "parts": FIXTURE_PARTS}
 
 
+def test_renamed_document_copy_action(tmp_path):
+    result = _run("document", "--part", "js-head")
+    assert result.returncode == 0, result.stderr
+    output = tmp_path / "review.html"
+    stamp = "const ARTIFACT_PATH = 'document.html';"
+    assert result.stdout.count(stamp) == 1
+    script = result.stdout.replace(stamp, f"const ARTIFACT_PATH = {json.dumps(output.name)};")
+    # Run the actual handler with a denied clipboard, not a regex on its source.
+    r = subprocess.run([NODE, "-e", """
+const fallback = {classList:{add(){}}, focus(){}, select(){}};
+const section = {
+  querySelector: () => ({textContent: 'Heading'}),
+  cloneNode: () => ({querySelectorAll: () => [], innerText: 'Context'})
+};
+const document = {
+  querySelectorAll: () => [],
+  getElementById: id => id === 'review' ? section : fallback
+};
+const action = new Function('navigator', 'document', 'setTimeout', process.argv[1] + ';return copySection');
+const navigatorStub = {clipboard: {writeText(text) {
+  require('node:assert/strict').equal(fallback.value, text);
+  return Promise.reject(Error('denied'));
+}}};
+action(navigatorStub, document, () => {})('review', {classList:{add(){}}});
+setImmediate(() => console.log(fallback.value));
+""", script], capture_output=True, text=True)
+    assert r.returncode == 0, r.stderr
+    assert r.stdout.startswith("In review.html, revise the section #review ")
+    assert "document.html" not in r.stdout and "examples/" not in r.stdout
+    assert "BEGIN ARTIFACT STATE DATA" in r.stdout and "END ARTIFACT STATE DATA" in r.stdout
+
+
 def test_document_example_carries_all_three_parts():
     """The shipped document shape has opted in; builders depend on these parts."""
     r = _run("document", "--json")

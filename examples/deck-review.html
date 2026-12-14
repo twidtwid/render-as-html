@@ -116,6 +116,11 @@ footer{max-width:1080px;margin:0 auto;padding:16px 22px 28px;border-top:1px soli
       <p class="kicker" id="status-kicker">review status</p>
       <h1>The deck changed shape <em>today</em>.</h1>
       <div id="status-body"></div>
+      <details id="recovery" hidden>
+        <summary>Previous browser notes (unassigned)</summary>
+        <p>These may belong to another version or a deck with the same title. Check the original before copying notes by hand.</p>
+        <textarea id="previous" readonly aria-label="Previous browser notes"></textarea>
+      </details>
       <div class="start-row"><button id="start" type="button">Open slides</button></div>
     </section>
 
@@ -139,7 +144,7 @@ footer{max-width:1080px;margin:0 auto;padding:16px 22px 28px;border-top:1px soli
             <div class="notes">
               <p class="section-label">Your note on this slide</p>
               <textarea id="note" placeholder="Anything at all — a word, a rewrite, a disagreement."></textarea>
-              <div class="saved" id="saved"></div>
+              <div class="saved" id="saved" role="status"></div>
             </div>
           </div>
           <div class="dots" id="dots" aria-label="Slide picker"></div>
@@ -168,33 +173,35 @@ footer{max-width:1080px;margin:0 auto;padding:16px 22px 28px;border-top:1px soli
 
 <script>
 const ENC = {
-  salt: 'CBUiN1mQ6Q0aJzRBTltodQ==',
-  iv: 'BQoPFBkeIygtMjc8',
+  salt: '3T/Ub5tZi4rYtV5YVB2rpQ==',
+  iv: 'j03pdjZT2Hmq/EpK',
   ct: [
-  'Z8dUUIgmdC0nv5zoSj1Q5gwOvnUtskeVY6+63za/hXKKViDupKrDHFFaWxjz+FS3eJ41KogiS+Uo0FlGRhxr2TdRofLQgTWU',
-  'BCAaHsuulEgxB8DOqFWMJ9b+TR0xwFD8LgJJXYmFXkNgB7Dp7eUAuLWlDwMw48UaBjso346H7bBWlvlyqkNy60aO2EiKGNWW',
-  'ykhTzPiKCwvrJL6CNnuvYwZ1aQQVnRadkDz1SioUU6vAhiWocoCLRnkZR7xqLXAP0Ye4GKb839ZEk03v3stseKEwBGluvFRU',
-  'xE0bfauliyPsmZZ9zOzIsCqw1H9R3iKN3cWhfjx4xCs5bhmYi3jmUkoXJfdwcKOsB+/oN0R3AIW7KUDnvlZ4h655TtdkRLKo',
-  'QgALVgGbwSozD65eIzv3GnGbIDj/W6WI3x7kLA3avtbnoAzpdGqA0y5YVWwwxPXqgj5necAVEVDoAa1OHhN3TCel+MJgKg2i',
-  '3z0+3jY09JsaWSdnd5lLyW9KahF33y9w94YvmPX7dEHY4J2dauQu8/zrRO5U5wE4jNfUYlBLGL8HxOD0oqvy8nzApkK9etGd',
-  '/1WODqg6CIanQyCmoVRkxB73F1AVuOsNHXDkO/MdQDUVnwsiRLzbPr0y0HOxxlAOaDDdo94G1L4wbml632T1mZjS1R5FFuwG',
-  'nDUEMQ4EjboBC9kHoiLAuClB14ogcKTgi/ZMsV58QuCExjBrmebgqNAmWM3KqYZGh9KWzqroDl9kcPriMV2e7+bPRsPFBnXA',
-  'HbJTpx7MvRz+MQa9jyMyx/XfU2y6bb+3oqVzyKl6z8bjxDRZJgw7q19NdLvZV7lTSCkZ2Oz8tFXbCAGl53DpPzhWfBCkp4WL',
-  'ahv1d+zl+ImxXxY0YZb5qp1pmI4x6eJ/IK3fBR/Q5irbxF+VW48rExMPnH7XfHCQ9wX4uXLA+zjVeXEibkDe0Co5GWmtD4Ko',
-  '40wwhPddPveZeNAmGkvfUtevWpUoAmbn0Eq4soPc10SN2y6A8zV/EdO4ag3PWYUy7feKo6sEXlxw50lylHyr4dskk6LPtNrz',
-  '55UJPfO+cZeIxhnqny3QQJ2+ZAhYTqkSkXJHWbZFi8Bh4sGZI5rQ3LThvzBOSX9WfmjaIMM6K/Akb7U1orrKhJwmEUlBG4k2',
-  'G5Vjc+rCpyqj+wC3u3soEm6w5WEd/RoilspbvU0Cn/ObQFjF0WRqup+2NgGD+R5obXmIEMeJAiIcAXN9oXy60zklBATJUWKM',
-  'Z/LX+KhVWbqCpF3A+6RL3KNyc5EJWwSnjPetNuZzvmL/7ng03Ad3ay1leqaPpp6ocg4XT2uk4HgQVXayXkwqyZh8S8K58D/F',
-  'QRTpWGnJHkmgqVC7xoxkb0gfflWeShJr7l06kweMVKChuA5dbaTNRj5wS+Fd/QFNJ9u2dXHw9EObau2zky6r3MC1y+ic+XRd',
-  'vCAQwkewfbvxLyISifYPXDK9zbs1/b3eN4TTgSVarkc3qD1MR0E5H9W8NVA6xzaE9SGks5TzIkMwWVvi3A69ohZGROSUdZXU',
-  'lBiTu67ZWX2A/Vkeok58l1X5h4pY/OoFllrpjFtV1zeijcXp0bWJmy2tYLTdje6o7wIUfshHJX71pKPJPSfw+qh8Hbwa0w2M',
-  'eon7UNeiDV5iT8lLVroAaNVgOtrsJ6uhBQSeGagS2DPqL/tP7tlwM1gyt1YszLoEAfLoZPvcBjpA+Cyi139etZPo7/MI0avn',
-  '4IGIBFgbT6m/4TtLNd722ZSbOb3NFUjbpBT0NVW6dIp10S8nR/q5ljb3aGzy+adMfGfjO8G42STWEUyMFV5Vi84n6j41XA0p',
-  '9vDnTPddZfW2omaxY814zCleqFw/ENzsx2zsDTcXXRaT6xl1ym0kaiFwkIeLFPpqOZsxvx0xZubqAieNyhx/FZ/OBW6jmOcr',
-  'B5qvlIqgLpdu2l/g2uSyjz63Cj6GffsfMLdl1SNLnh0Z4hVuaU66j5eUJf4E6p0iTqsuOcenkU+0iUCDVgXDX05BlE/jIlF8',
-  'UYc9FIA3sDkZ5p3GR7QnNlGEZ3C5/cwiN0zujjpMXr6MEWA5LDaC7XJop7FwBfXUq91OKtUH1hqN8iwn896B/M2WnNRcBRWH',
-  'JYP5bZJqBaDlQWwkcYNSQQVfLrGiPafDPVNowpQXE7fDH9Bwx75nzM7vpyikKTNzAh8ph/rWSrAx1bdLzLID3WNziS0dARm6',
-  'x7UOnnkZoqA72mr4z5D7tb6qPZKx6JQtpdxNA64ypygbw+UAEdEW0/pFU/mEOyaOYoyZsnRWwjt3Ie0J',
+  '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',
+  '5w==',
   ].join(''),
   iters: 200000
 };
@@ -202,7 +209,7 @@ const $ = (id) => document.getElementById(id);
 const writeClipboard = (text) => navigator.clipboard?.writeText
   ? navigator.clipboard.writeText(text)
   : Promise.reject(new Error('clipboard unavailable'));
-const SKEY = 'render-as-html.deck-review.demo.pass';
+const SKEY = 'render-as-html.deck-review.review-demo-7f43.pass';
 let DATA = null;
 let slides = [];
 let view = 0;
@@ -223,17 +230,49 @@ async function decrypt(pass) {
   const plain = await crypto.subtle.decrypt({ name:'AES-GCM', iv:b64d(ENC.iv) }, key, b64d(ENC.ct));
   return JSON.parse(new TextDecoder().decode(plain));
 }
+const notesPrefix = 'render-as-html.deck-review.notes.';
+const notes = Object.create(null);
+const sessionOnly = 'Session only. Copy before closing. Previous browser notes may remain.';
+let writable = false;
+let saveStatus = '';
 function storeKey() {
-  return 'render-as-html.deck-review.notes.' + (DATA?.deck?.title || 'demo').toLowerCase().replace(/[^a-z0-9]+/g, '-');
+  return notesPrefix + 'v2.' + DATA.deck.id;
 }
 function loadNotes() {
-  try { return JSON.parse(localStorage.getItem(storeKey()) || '{}'); } catch (err) { return {}; }
+  let raw;
+  try {
+    const legacy = localStorage.getItem(notesPrefix + DATA.deck.title.toLowerCase().replace(/[^a-z0-9]+/g, '-'));
+    if (legacy && legacy !== '{}') {
+      $('previous').value = legacy;
+      $('recovery').hidden = false;
+    }
+    raw = localStorage.getItem(storeKey());
+    const parsed = raw === null ? {} : JSON.parse(raw);
+    if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed) ||
+        Object.values(parsed).some(note => typeof note !== 'string')) throw new Error('Invalid notes');
+    Object.assign(notes, parsed);
+    writable = true;
+  } catch {
+    // Never replace an unreadable record with an empty one.
+    saveStatus = sessionOnly;
+    if (raw != null) {
+      $('previous').value += '\n' + raw;
+      $('recovery').hidden = false;
+    }
+  }
 }
-function saveNotes(notes) {
-  try { localStorage.setItem(storeKey(), JSON.stringify(notes)); } catch (err) {}
+function saveNotes() {
+  saveStatus = sessionOnly;
+  if (writable) {
+    try {
+      localStorage.setItem(storeKey(), JSON.stringify(notes));
+      saveStatus = 'Saved in this browser';
+    } catch { /* Keep this session authoritative; retry the full snapshot on the next edit. */ }
+  }
+  $('saved').textContent = saveStatus;
 }
 function noteCount() {
-  return Object.values(loadNotes()).filter(v => String(v || '').trim()).length;
+  return slides.filter(s => notes[s.id]?.trim()).length;
 }
 function setBadge() {
   const n = noteCount();
@@ -241,7 +280,7 @@ function setBadge() {
 }
 function slideSVG(s) {
   const accent = s.accent || '#8a3a1a';
-  return `<svg viewBox="0 0 1600 900" role="img" aria-label="Slide ${s.n}: ${s.title}">
+  return `<svg viewBox="0 0 1600 900" role="img" aria-label="Slide ${view}: ${s.title}">
     <rect width="1600" height="900" fill="#fffefd"></rect>
     <rect x="0" y="0" width="1600" height="900" fill="#f7f2e8"></rect>
     <rect x="84" y="84" width="1432" height="732" rx="24" fill="#fffefd" stroke="#d9d1c2" stroke-width="3"></rect>
@@ -255,10 +294,9 @@ function slideSVG(s) {
   </svg>`;
 }
 function renderDots() {
-  const notes = loadNotes();
   $('dots').innerHTML = slides.map((s, i) => {
     const current = i + 1 === view;
-    const has = String(notes['n' + (i + 1)] || '').trim();
+    const has = notes[s.id]?.trim();
     return `<button class="dot${has ? ' has' : ''}" type="button" data-slide="${i + 1}" aria-current="${current ? 'true' : 'false'}" aria-label="Go to slide ${i + 1}">${i + 1}</button>`;
   }).join('');
 }
@@ -266,19 +304,19 @@ function renderSlide() {
   const s = slides[view - 1];
   if (!s) return;
   $('preview').innerHTML = slideSVG(s);
-  $('slide-kicker').textContent = 'Slide ' + String(s.n).padStart(2, '0') + ' of ' + slides.length;
+  $('slide-kicker').textContent = 'Slide ' + String(view).padStart(2, '0') + ' of ' + slides.length;
   $('slide-title').textContent = s.title;
   $('duration').textContent = s.time ? s.time + ' spoken' : '';
   $('track').innerHTML = s.lines.map(line => '<p>' + line + '</p>').join('');
-  $('note').value = loadNotes()['n' + view] || '';
-  $('saved').textContent = '';
+  $('note').dataset.slideId = s.id;
+  $('note').value = notes[s.id] || '';
+  $('saved').textContent = saveStatus;
   renderDots();
 }
 function buildExport() {
-  const notes = loadNotes();
   const parts = slides.map((s, ix) => {
-    const note = String(notes['n' + (ix + 1)] || '').trim();
-    return note ? 'Slide ' + String(ix + 1).padStart(2, '0') + ' — ' + s.title + '\n' + note : '';
+    const note = notes[s.id];
+    return note?.trim() ? 'Slide ' + String(ix + 1).padStart(2, '0') + ' — ' + s.title + '\n' + note : '';
   }).filter(Boolean);
   const head = DATA.deck.title + '\n' + DATA.deck.subtitle + '\nNotes on ' + parts.length + ' of ' + slides.length + ' slides\n';
   $('exportbox').value = parts.length ? head + '\n' + parts.join('\n\n') : head + '\nNo notes were left on any slide.';
@@ -323,10 +361,8 @@ function boot() {
     if (btn) go(Number(btn.dataset.slide));
   });
   $('note').addEventListener('input', e => {
-    const notes = loadNotes();
-    notes['n' + view] = e.target.value;
-    saveNotes(notes);
-    $('saved').textContent = e.target.value.trim() ? 'Saved in this browser' : '';
+    notes[slides[view - 1].id] = e.target.value;
+    saveNotes();
     setBadge();
     renderDots();
   });
@@ -344,11 +380,13 @@ function boot() {
   $('mail').addEventListener('click', e => { if (noteCount() === 0) e.preventDefault(); });
   $('clearall').addEventListener('click', () => {
     if (!confirm('Delete every note you have written on this page? This cannot be undone.')) return;
-    saveNotes({});
+    for (const slide of slides) delete notes[slide.id];
+    $('note').value = '';
+    saveNotes();
     buildExport();
     renderDots();
     setBadge();
-    $('hint').textContent = 'Cleared.';
+    $('hint').textContent = saveStatus === sessionOnly ? 'Cleared for this session. ' + sessionOnly : 'Cleared.';
   });
   document.addEventListener('keydown', e => {
     const tag = (e.target.tagName || '').toLowerCase();
@@ -361,12 +399,23 @@ async function unlock(pass, quiet=false) {
   const button = $('unlock');
   if (!quiet) { button.disabled = true; button.textContent = 'Unlocking...'; $('gateerr').textContent = ''; }
   try {
-    DATA = await decrypt(pass);
+    const payload = await decrypt(pass);
+    if (booted) return;
+    DATA = payload;
     slides = DATA.slides;
+    const ids = slides.map(s => s.id);
+    if (![DATA.deck.id, ...ids].every(id => typeof id === 'string' && id.trim()) ||
+        new Set(ids).size !== ids.length) {
+      $('gateerr').textContent = 'Missing or duplicate review IDs. Ask the owner for a corrected file.';
+      button.disabled = false;
+      button.textContent = 'Unlock';
+      return;
+    }
+    loadNotes();
     $('brand').textContent = DATA.deck.title;
     $('status-kicker').textContent = DATA.deck.version + ' · for ' + DATA.deck.recipient;
     $('status-body').innerHTML = DATA.statusHtml;
-    try { sessionStorage.setItem(SKEY, pass); } catch (err) {}
+    try { sessionStorage.setItem(SKEY, pass); } catch { /* Unlock again on reload. */ }
     document.body.classList.remove('locked');
     boot();
     go(0);

@@ -10,6 +10,7 @@ Run from the repo root:
 from __future__ import annotations
 
 import json
+import os
 import shutil
 import subprocess
 from pathlib import Path
@@ -18,8 +19,10 @@ import pytest
 
 REPO = Path(__file__).resolve().parent.parent
 NODE = shutil.which("node")
-REAL_CHROME = Path("/Applications/Google Chrome.app/Contents/MacOS/Google Chrome")
+REAL_CHROME = Path(os.environ.get("PHONE_CHECK_CHROME") or
+                   "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome")
 SCRIPT = str(REPO / "scripts" / "phone-check.mjs")
+BATCH = REPO / "scripts" / "browser-tasks.mjs"
 
 pytestmark = pytest.mark.skipif(NODE is None, reason="node not available")
 needs_chrome = pytest.mark.skipif(not REAL_CHROME.exists(), reason="real Chrome not installed")
@@ -31,8 +34,6 @@ _HEAD = (
 
 
 def _run(*args: str, env: dict | None = None) -> subprocess.CompletedProcess:
-    import os
-
     return subprocess.run(
         [NODE, SCRIPT, *args], cwd=REPO, capture_output=True, text=True,
         env={**os.environ, **(env or {})},
@@ -83,3 +84,55 @@ def test_missing_browser_exits_2(tmp_path):
     r = _run(str(page), env={"PHONE_CHECK_CHROME": "/nonexistent/browser"})
     assert r.returncode == 2
     assert "no Chrome/Chromium found" in r.stderr
+
+    batch = subprocess.run([NODE, BATCH], cwd=REPO, capture_output=True, text=True,
+                           env={**os.environ, "PHONE_CHECK_CHROME": "/nonexistent/browser"})
+    assert batch.returncode == 2
+    assert "no Chrome/Chromium found" in batch.stderr
+
+
+@needs_chrome
+def test_explicit_viewport(tmp_path):
+    page = tmp_path / "height.html"
+    page.write_text(_HEAD + "</body></html>")
+    r = _run(str(page), "--width", "951", "--height", "585", "--json")
+    assert r.returncode == 0, r.stdout + r.stderr
+    report = json.loads(r.stdout)
+    assert (report["viewport"], report["height"]) == (951, 585)
+
+
+@needs_chrome
+def test_batch_geometry_and_events(tmp_path):
+    scripts = tmp_path / "scripts"
+    scripts.mkdir()
+    for script in (SCRIPT, BATCH):
+        shutil.copy(script, scripts)
+    (tmp_path / "examples/primitives").mkdir(parents=True)
+    fixtures = {
+        "index.html": '<div style="overflow:auto"><table style="width:1500px">'
+                      '<tr><td align="right"><button>scroll</button></td></tr></table></div>',
+        "examples/hidden.html": '<div style="width:20px;overflow:hidden"><button>hidden</button></div>',
+        "examples/covered.html": '<button>covered</button><div style="position:fixed;inset:0"></div>',
+        "examples/primitives/error.html": '<div style="height:2000px"></div>'
+                                          '<script>onscroll=()=>{throw Error("fixture")}</script>',
+    }
+    for name, html in fixtures.items():
+        (tmp_path / name).write_text(_HEAD + html + "</body></html>")
+    cmd = [NODE, scripts / BATCH.name, "--fixtures", "--round-trip", "--json"]
+    r = subprocess.run(cmd, cwd=tmp_path, capture_output=True, text=True)
+    assert r.returncode == 2 and "Required module missing" in r.stderr
+    (scripts / "round-trip-tasks.mjs").write_text(
+        "export async function roundTripTasks(open, check) {"
+        "const win = await open('index.html', 382, 580);"
+        "check(win.document.querySelector('button').textContent === 'scroll', 'fixture loaded');}"
+    )
+    r = subprocess.run(cmd, cwd=tmp_path, capture_output=True, text=True)
+    assert r.returncode == 1, r.stdout + r.stderr
+    report = json.loads(r.stdout)
+    assert report["roundTripChecks"] == 1
+    assert report["cases"] == len(fixtures) * len(report["sizes"])
+    failures = report["failures"]
+    assert {f["file"] for f in failures} == fixtures.keys() - {"index.html"}
+    for file, action in [("hidden", "clipped"), ("covered", "hit"), ("error", "JavaScript error")]:
+        assert any(file in f["file"] and action in f["action"] for f in failures), failures
+    assert all({"size", "actual", "expected"} <= f.keys() for f in failures)
