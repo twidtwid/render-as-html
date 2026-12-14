@@ -59,6 +59,7 @@
 
   body {
     background: var(--paper);
+    overflow-wrap: anywhere;
     color: var(--ink);
     font-family: var(--font-serif);
     font-size: 17px;
@@ -952,13 +953,13 @@
     .doc-header { padding: 2rem 0 1.5rem; }
     .doc-title { font-size: 1.6rem; }
     body { font-size: 16px; }
-    .copy-section-btn { display: none; }
   }
 
   /* ── iOS / Mobile hardening ──────────────────────────────────────── */
 
   /* 2. Prevent iOS focus-zoom */
-  @media (max-width: 768px) {
+  @media (max-width: 960px), (any-pointer: coarse) {
+    .copy-section-btn { position: static; opacity: 1; margin-top: 0.5rem; }
     input, textarea, select, [contenteditable] {
       font-size: 16px !important;
     }

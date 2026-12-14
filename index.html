@@ -49,7 +49,7 @@ body { margin: 0; background: var(--bg); color: var(--text); font-size: 17px; li
 /* ─── Doc layout ──────────────────────────────────────────────── */
 .doc { display: grid; grid-template-columns: 220px minmax(0, 900px); gap: 48px; max-width: 1200px; margin: 0 auto; padding: 48px 28px 100px; }
 @media (max-width: 900px) { .doc { grid-template-columns: 1fr; gap: 16px; padding: 24px 18px 60px; } .toc { display: none; } }
-@media (max-width: 700px) { input, textarea, select { font-size: 16px !important; } }
+@media (max-width: 960px), (any-pointer: coarse) { input, textarea, select { font-size: 16px !important; } }
 
 /* ─── TOC ─────────────────────────────────────────────────────── */
 .toc { position: sticky; top: 24px; max-height: calc(100vh - 48px); overflow-y: auto; font-size: 0.84rem; align-self: start; }
@@ -139,6 +139,7 @@ pre { background: var(--surface-2); padding: 12px 14px; border-radius: 6px; over
 .callout p:first-child { margin-top: 0; } .callout p:last-child { margin-bottom: 0; }
 
 /* ─── Tables ─────────────────────────────────────────────────── */
+.sample:has(> table) { overflow-x: auto; }
 table { width: 100%; border-collapse: collapse; font-size: 0.86rem; font-variant-numeric: tabular-nums; margin: 12px 0; }
 th { text-align: left; font-weight: 600; font-size: 0.66rem; text-transform: uppercase; letter-spacing: 0.06em; color: var(--muted); padding: 6px 10px 6px 0; border-bottom: 1px solid var(--border-strong); }
 td { padding: 6px 10px 6px 0; border-bottom: 1px solid var(--border); }
@@ -266,7 +267,7 @@ tr:last-child td { border-bottom: none; }
 .ed-prose mark { background: var(--accent-2-soft); color: inherit; padding: 0 2px; border-radius: 2px; }
 .ed-prose mark.current { background: var(--accent); color: white; }
 .ed-find { display: flex; gap: 8px; align-items: center; margin: 0 0 14px; }
-.ed-find input { background: var(--bg); border: 1px solid var(--border-strong); padding: 5px 11px; border-radius: 999px; font: inherit; font-size: 0.82rem; color: var(--text); flex: 1; max-width: 260px; }
+.ed-find input { min-width: 0; background: var(--bg); border: 1px solid var(--border-strong); padding: 5px 11px; border-radius: 999px; font: inherit; font-size: 0.82rem; color: var(--text); flex: 1; max-width: 260px; }
 .ed-find input:focus { outline: none; border-color: var(--accent); }
 .ed-find .fcount { font-family: var(--font-mono); font-size: 0.72rem; color: var(--muted); }
 .ed-find .search-step { border: 1px solid var(--border); background: var(--bg); color: var(--text); border-radius: 999px; width: 26px; height: 26px; cursor: pointer; }

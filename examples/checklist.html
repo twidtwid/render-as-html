@@ -428,7 +428,7 @@ h1 {
 /* ── iOS mobile hardening ── */
 
 /* Prevent iOS focus-zoom: note textareas and prompt textarea must be ≥16px */
-@media (max-width: 768px) {
+@media (max-width: 960px), (any-pointer: coarse) {
   input, textarea, select, [contenteditable] { font-size: 16px !important; }
   .note-textarea { font-size: 16px !important; }
   .prompt-textarea { font-size: 16px !important; }

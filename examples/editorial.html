@@ -280,6 +280,7 @@ mark.current {
 
 /* ── CENTER PROSE ────────────────────────────────────────── */
 .center {
+  min-width: 0;
   grid-area: center;
   padding: 1.5rem 1.25rem 3rem;
 }
@@ -471,6 +472,7 @@ code {
 /* ── RIGHT INSPECTOR ─────────────────────────────────────── */
 /* ── RIGHT INSPECTOR (base: plain in-flow block) ─────────── */
 .rail-right {
+  min-width: 0;
   grid-area: right;
   padding: 1.5rem 1.25rem;
   border-top: 1px solid var(--rule);
@@ -943,7 +945,7 @@ body.flattened mark { background: transparent; color: inherit; padding: 0; }
 }
 
 /* 2. Prevent iOS focus-zoom */
-@media (max-width: 768px) {
+@media (max-width: 960px), (any-pointer: coarse) {
   input, textarea, select, [contenteditable] {
     font-size: 16px !important;
   }

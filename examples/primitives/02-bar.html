@@ -52,11 +52,16 @@
   .rank-row .delta { font-family: var(--font-mono); font-size: 11px; color: var(--muted); font-variant-numeric: tabular-nums; text-align: right; min-width: 56px; }
   .rank-row .delta.up { color: var(--ok); }
   .rank-row .delta.down { color: var(--accent); }
+  @media (max-width: 960px), (any-pointer: coarse) {
+    .toolbar select { font-size: 16px; }
+  }
   @media (max-width: 560px) {
     body { padding: 18px 12px; }
     .tile { padding: 16px 14px; }
     .toolbar { flex-wrap: wrap; }
-    .toolbar select { font-size: 16px; }
+    .rank { column-gap: 5px; }
+    .rank .name { white-space: normal; overflow-wrap: anywhere; }
+    .rank-row { padding-inline: 0; }
   }
 </style>
 </head>

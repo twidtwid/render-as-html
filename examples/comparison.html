@@ -454,10 +454,12 @@ td.agg-winner {
 
 /* ── iOS / mobile hardening ─────────────────────────────────────── */
 /* 2. Prevent iOS focus-zoom: keep form controls ≥16px on phones */
-@media (max-width: 768px) {
+@media (max-width: 960px), (any-pointer: coarse) {
   input, textarea, select, .weight-input {
     font-size: 16px !important;
   }
+}
+@media (max-width: 768px) {
   /* 5. Tap targets: buttons and sort controls */
   .btn {
     padding: 10px 14px;

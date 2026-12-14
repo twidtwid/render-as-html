@@ -386,7 +386,7 @@ def render_transcript(package_path: Path, pkg: dict | None = None, style_block: 
 /* Phone: cap the in-flow chapter rail so it doesn't eat half the viewport
    before the transcript starts; scroll within the rail for the rest. */
 @media (max-width: 820px) { .chapter-rail { max-height: 12rem; overflow-y: auto; } }
-body.inspector-hidden .chapter-rail { display: none; }
+@media (min-width: 821px) { body.inspector-hidden .chapter-rail { display: none; } }
 @media (min-width: 821px) { body.inspector-hidden .transcript-shell { grid-template-columns: 1fr; } }
 .chapter-rail .rail-title { font-family: var(--font-serif); font-size: 1rem; line-height: 1.2; font-weight: 700; color: var(--ink); margin: 0 0 0.55rem; }
 .chapter-rail ol { list-style: none; padding: 0; margin: 0; counter-reset: ch; }
@@ -547,7 +547,10 @@ def render_briefing(package_path: Path, pkg: dict | None = None, style_block: st
     #   the renderer just adds the toggle button + its CSS/JS.
     # Briefing-only: inspector column appears at ≥1181px, so the toggle is dead
     # UI from 821–1180px too. (COMMON_OVERRIDES already hides it ≤820 for both views.)
-    briefing_overrides = COMMON_OVERRIDES + "\n@media (max-width: 1180px) { #inspector-toggle { display: none; } }\n"
+    briefing_overrides = COMMON_OVERRIDES + """
+@media (max-width: 1180px) { #inspector-toggle { display: none; } }
+@media (max-width: 1180px) { body.inspector-hidden .col-inspector { display: flex; } }
+"""
     style_block = transform_style_block(style_block, briefing_overrides)
 
     title = ep.get("short_title") or ep.get("title") or "Untitled episode"

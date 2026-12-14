@@ -1,0 +1,382 @@
+#!/usr/bin/env node
+// Trusted repository examples only. --serve [port] runs the same wrapper in
+// simulator Safari; individual pages are also available at their repo paths.
+// --generated includes the uv-rendered podcast fixture. --round-trip requires
+// the integration module (otherwise auto-detected) and at least one assertion.
+import fs from 'node:fs';
+import http from 'node:http';
+import os from 'node:os';
+import path from 'node:path';
+import { execFileSync, spawn } from 'node:child_process';
+import { once } from 'node:events';
+import { fileURLToPath } from 'node:url';
+import { findChrome, measure } from './phone-check.mjs';
+
+const root = fileURLToPath(new URL('../', import.meta.url));
+const sizes = [
+  [320, 568], [375, 812], [390, 844], [382, 580], [382, 618],
+  [594, 368], [594, 406], [669, 867], [669, 902], [951, 585],
+  [951, 620], [385, 571], [385, 609], [820, 1180], [834, 1124], [1180, 820], [1440, 900],
+];
+
+// Runs in the parent page. Each case starts with a new window; resize tasks
+// deliberately keep that window and its document alive.
+async function suite(files, sizes, measure, fixtures, roundTripTasks) {
+  const report = { files, sizes, cases: 0, checks: 0, roundTripChecks: 0, failures: [], measurements: [] };
+  const frame = document.querySelector('iframe');
+  const out = document.querySelector('pre');
+  let file, size;
+  function check(condition, action, actual = condition, expected = true) {
+    report.checks++;
+    if (!condition) report.failures.push({ file, size, action, actual, expected });
+  }
+  window.recordError = message => check(false, 'JavaScript error', message, 'none');
+  const layout = () => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+  async function waitFor(test, action) {
+    const deadline = performance.now() + 3000;
+    while (!test()) {
+      if (performance.now() > deadline) throw Error('Timeout: ' + action);
+      await layout();
+    }
+  }
+  function dimensions(width, height) {
+    size = width + 'x' + height;
+    frame.width = width;
+    frame.height = height;
+    out.textContent = file + ' ' + size;
+  }
+  async function open(name, width, height) {
+    if (!files.includes(name)) throw Error('Unknown example: ' + name);
+    file = name;
+    dimensions(width, height);
+    await new Promise(resolve => {
+      frame.onload = resolve;
+      frame.src = '/' + file;
+    });
+    const win = frame.contentWindow;
+    if (!win.document.querySelector('meta[name=task-page]')) throw Error('Failed to load ' + name);
+    await win.document.fonts.ready;
+    await layout();
+    if (file === 'examples/network-map.html') {
+      await waitFor(() => win.document.querySelector('.node-group'), 'initial graph');
+    }
+    check(win.innerWidth === width && win.innerHeight === height, 'load viewport',
+      win.innerWidth + 'x' + win.innerHeight, size);
+    return win;
+  }
+  async function resize(win, width, height) {
+    const doc = win.document;
+    dimensions(width, height);
+    await layout();
+    check(win.document === doc, 'resize without reload');
+    check(win.innerWidth === width && win.innerHeight === height, 'resize viewport',
+      win.innerWidth + 'x' + win.innerHeight, size);
+  }
+  const center = el => el.scrollIntoView({ block: 'center', inline: 'center', behavior: 'instant' });
+  function hit(el) {
+    const r = el.getBoundingClientRect();
+    const target = el.ownerDocument.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2);
+    return el.contains(target) ? null : target?.outerHTML.slice(0, 85) || 'offscreen';
+  }
+  function geometry(win) {
+    const { scrollWidth, viewport, wide, smallControls } = measure(win);
+    check(scrollWidth <= viewport, 'page width', { scrollWidth, wide }, viewport);
+    if (viewport <= 951) check(!smallControls.length, 'field sizes', smallControls, '>=16px');
+    const controls = win.document.querySelectorAll('button,input,select,textarea,summary,[role=button],a[href]');
+    for (const el of controls) {
+      const style = win.getComputedStyle(el);
+      const rect = el.getBoundingClientRect();
+      if (!rect.width || !rect.height || el.matches(':disabled') || style.visibility !== 'visible' ||
+          style.pointerEvents === 'none' || style.opacity === '0') continue;
+      const label = el.id || el.className || el.tagName;
+      // Outside a scrollport only the scrollport itself needs to fit.
+      const bounds = rect.toJSON();
+      for (let p = el.parentElement; p; p = p.parentElement) {
+        const css = win.getComputedStyle(p);
+        const box = p.getBoundingClientRect();
+        for (const [overflow, start, end] of [[css.overflowX, 'left', 'right'], [css.overflowY, 'top', 'bottom']]) {
+          if (overflow === 'auto' || overflow === 'scroll') {
+            bounds[start] = box[start];
+            bounds[end] = box[end];
+          } else if (overflow === 'hidden' || overflow === 'clip') {
+            check(bounds[start] >= box[start] - 1 && bounds[end] <= box[end] + 1,
+              'clipped ' + label, [bounds[start], bounds[end]], [box[start], box[end]]);
+          }
+        }
+      }
+    }
+  }
+  async function target(el) {
+    center(el);
+    await layout();
+    const covered = hit(el);
+    check(!covered, 'hit ' + (el.id || el.className || el.tagName), covered, 'unobscured');
+  }
+
+  async function shortScreens() {
+    const win = await open('examples/triage-board.html', 594, 368);
+    const query = selector => win.document.querySelector(selector);
+    const move = query('.card-move-select');
+    async function space(action) {
+      await target(move);
+      check(win.scrollY > 0, 'scroll to card', win.scrollY, '>0');
+      const pinned = selector => {
+        const el = query(selector);
+        return ['sticky', 'fixed'].includes(win.getComputedStyle(el).position)
+          ? el.getBoundingClientRect().height : 0;
+      };
+      const actual = Math.round(win.innerHeight - pinned('.topbar') - pinned('.export-bar'));
+      const expected = '>= ' + win.innerHeight / 2;
+      report.measurements.push({ file, size, action, actual, expected });
+      check(actual >= win.innerHeight / 2, action, actual, expected);
+    }
+    await space('free height after scroll');
+    const copy = query('.export-btn');
+    await target(copy);
+    Object.defineProperty(win.navigator, 'clipboard', { configurable: true,
+      value: { writeText: () => Promise.reject(new Error('denied')) } });
+    copy.click();
+    await layout();
+    const fallback = query('#prompt-out');
+    check(fallback.value.length && fallback.selectionStart === 0 &&
+      fallback.selectionEnd === fallback.value.length, 'fallback selected');
+    await target(fallback);
+    geometry(win);
+    await space('free height with fallback');
+
+    for (const [name, selector] of [['timeline', '.controls-bar'], ['dashboard', '.control-bar']]) {
+      const page = await open('examples/' + name + '.html', 594, 368);
+      page.scrollTo({ top: 500, behavior: 'instant' });
+      await layout();
+      const bar = page.document.querySelector(selector).getBoundingClientRect();
+      check(bar.bottom <= page.innerHeight / 2, 'pinned bar bottom', bar.bottom, '<=184px');
+    }
+    const doc = await open('examples/document.html', 320, 568);
+    const button = doc.document.querySelector('.copy-section-btn');
+    check(button.offsetWidth > 0 && doc.getComputedStyle(button).opacity !== '0',
+      'visible section copy', doc.getComputedStyle(button).display, 'visible');
+    await target(button);
+    const briefing = await open('examples/document.html', 951, 585);
+    for (const note of briefing.document.querySelectorAll('.fn-item')) note.open = true;
+    await layout();
+    await resize(briefing, 385, 571);
+    geometry(briefing);
+    const spark = await open('examples/primitives/03-sparkline.html', 320, 568);
+    const cluster = spark.document.querySelector('.cluster');
+    check(cluster.scrollWidth <= cluster.clientWidth, 'sparkline cluster width',
+      cluster.scrollWidth, cluster.clientWidth);
+  }
+
+  async function graph() {
+    const win = await open('examples/network-map.html', 951, 585);
+    const query = selector => win.document.querySelector(selector);
+    const node = () => query('.node-group[data-id="s-document"]');
+    const selected = action => check(node().classList.contains('focused') &&
+      query('#rail-detail').offsetWidth && query('#rail-name').textContent === 'document',
+      action, query('.node-group.focused')?.dataset.id || 'none', 's-document');
+    const original = node();
+    await target(original.querySelector('circle'));
+    original.dispatchEvent(new win.MouseEvent('click', { bubbles: true }));
+    await layout();
+    selected('select document');
+    await resize(win, 382, 580);
+    await waitFor(() => node() && node() !== original, 'rebuilt graph');
+    selected('selection after resize');
+    const search = query('#search-input');
+    const shapes = query('[data-cluster="Shapes"]');
+    const type = async term => {
+      search.value = term;
+      search.dispatchEvent(new win.Event('input', { bubbles: true }));
+      await layout();
+    };
+    const enabled = id => win.getComputedStyle(query('[data-id="' + id + '"]')).pointerEvents !== 'none';
+    await type('document');
+    selected('selection still matches query');
+    shapes.click();
+    await layout();
+    selected('selection still matches cluster');
+    check(!enabled('s-dashboard'), 'cluster preserves search');
+    await type('lineage');
+    check(!enabled('l-article') && !enabled('s-document'), 'search intersects cluster');
+    check(!query('.node-group.focused') && !query('#rail-detail').offsetWidth, 'ineligible selection removed');
+    await type('');
+    check(!enabled('l-article') && enabled('s-document'), 'clearing search preserves cluster');
+  }
+
+  async function podcast(name, selector, width = 951) {
+    const win = await open(name, width, 585);
+    const toggle = win.document.querySelector('#inspector-toggle');
+    const rail = win.document.querySelector(selector);
+    await target(toggle);
+    toggle.click();
+    await layout();
+    check(!rail.offsetWidth, 'hide rail', rail.offsetWidth, 0);
+    if (width > 951) {
+      await resize(win, 951, 585);
+      check(rail.offsetWidth > 0, 'rail accessible without toggle at 951', rail.offsetWidth, '>0');
+    }
+    await resize(win, 669, 867);
+    check(rail.offsetWidth > 0, 'rail accessible without toggle at 669', rail.offsetWidth, '>0');
+    await resize(win, width, 585);
+    check(!rail.offsetWidth && toggle.getAttribute('aria-pressed') === 'true',
+      'restore desktop preference', rail.offsetWidth, 0);
+    await target(toggle);
+    toggle.click();
+    await layout();
+    check(rail.offsetWidth > 0, 'show rail again', rail.offsetWidth, '>0');
+  }
+
+  try {
+    for (const name of files) {
+      for (const [width, height] of sizes) {
+        const win = await open(name, width, height);
+        geometry(win);
+        report.cases++;
+      }
+    }
+    // Targeted interactions follow the complete geometry sweep.
+    for (const name of files) {
+      const win = await open(name, 594, 368);
+      win.scrollTo({ top: 500, behavior: 'instant' });
+      await layout();
+      for (const el of win.document.querySelectorAll('button,input,select,textarea')) {
+        const css = win.getComputedStyle(el);
+        if (el.getBoundingClientRect().width && !el.disabled && css.visibility === 'visible' &&
+            css.opacity !== '0' && css.pointerEvents !== 'none') await target(el);
+      }
+      await resize(win, 382, 580);
+    }
+    if (!fixtures) {
+      await shortScreens();
+      await graph();
+      await podcast('examples/podcast.html', '.col-inspector');
+      await podcast('examples/podcast-transcript.html', '.chapter-rail');
+      if (files.includes('podcast-at-a-glance.html')) {
+        await podcast('podcast-at-a-glance.html', '.col-inspector', 1181);
+        await podcast('annotated-transcript.html', '.chapter-rail');
+      }
+    }
+    if (roundTripTasks) {
+      await roundTripTasks(open, (...args) => {
+        report.roundTripChecks++;
+        check(...args);
+      });
+      check(report.roundTripChecks > 0, 'round-trip assertions', report.roundTripChecks, '>0');
+    }
+  } catch (error) {
+    window.recordError(String(error));
+  }
+  report.pass = !report.failures.length && report.cases === files.length * sizes.length;
+  out.textContent = JSON.stringify(report, null, 2);
+  frame.remove();
+  await fetch('/result', { method: 'POST', body: JSON.stringify(report) });
+}
+
+function pages() {
+  const files = ['index.html'];
+  for (const dir of ['examples', 'examples/primitives']) {
+    const names = fs.readdirSync(path.join(root, dir)).filter(n => n.endsWith('.html')).sort();
+    if (!names.length) throw Error('No examples in ' + dir);
+    files.push(...names.map(n => dir + '/' + n));
+  }
+  const pages = new Map();
+  function add(file, dir) {
+    const src = path.join(dir, file);
+    if (!fs.lstatSync(src).isFile()) throw Error('Expected regular file: ' + file);
+    // Install error listeners before the page's first script, not on load.
+    const hook = `<meta name="task-page"><script>
+      addEventListener('error', e => parent.recordError?.(e.message));
+      addEventListener('unhandledrejection', e => parent.recordError?.(String(e.reason)));
+    </script>`;
+    pages.set('/' + file, fs.readFileSync(src, 'utf8').replace(/<head\b[^>]*>/i, '$&' + hook));
+  }
+  for (const file of files) add(file, root);
+  if (process.argv.includes('--generated')) {
+    const temp = fs.mkdtempSync(path.join(os.tmpdir(), 'podcast-tasks-'));
+    try {
+      execFileSync('uv', ['run', 'python', 'bin/render-podcast', 'tests/fixtures/episode.package.json',
+        '-o', temp], { cwd: root, env: { ...process.env, RENDER_AS_HTML_REPO: root } });
+      for (const file of ['podcast-at-a-glance.html', 'annotated-transcript.html']) {
+        add(file, temp);
+        files.push(file);
+      }
+    } finally {
+      fs.rmSync(temp, { recursive: true, force: true });
+    }
+  }
+  const extra = 'scripts/round-trip-tasks.mjs';
+  const present = fs.existsSync(path.join(root, extra));
+  if (!present && process.argv.includes('--round-trip')) throw Error('Required module missing: ' + extra);
+  if (present) pages.set('/' + extra, fs.readFileSync(path.join(root, extra)));
+  pages.set('/', `<!doctype html><meta name="viewport" content="width=device-width">
+    <style>body{margin:0}iframe{border:none}pre{white-space:pre-wrap}</style>
+    <pre></pre><iframe></iframe><script type="module">
+    ${present ? "import { roundTripTasks } from '/" + extra + "';" : 'const roundTripTasks = null;'}
+    (${suite})(${JSON.stringify(files)}, ${JSON.stringify(sizes)}, ${measure},
+      ${process.argv.includes('--fixtures')}, roundTripTasks);
+    </script>`);
+  return pages;
+}
+
+async function main() {
+  const args = process.argv.slice(2);
+  const serve = args[0] === '--serve';
+  const chrome = findChrome();
+  if (!serve && !chrome) throw Error('no Chrome/Chromium found; set PHONE_CHECK_CHROME');
+  const routes = pages();
+  const server = http.createServer((req, res) => {
+    if (req.method === 'POST' && req.url === '/result') {
+      let body = '';
+      req.on('data', chunk => { body += chunk; });
+      req.on('end', () => {
+        res.end();
+        server.emit('result', body);
+      });
+    } else if (routes.has(req.url)) {
+      res.setHeader('Content-Type', (req.url.endsWith('.mjs') ? 'text/javascript' : 'text/html') + '; charset=utf-8');
+      res.end(routes.get(req.url));
+    } else res.writeHead(404).end();
+  });
+  server.listen(serve ? Number(args[1] || 8765) : 0, '127.0.0.1');
+  await once(server, 'listening');
+  const url = 'http://127.0.0.1:' + server.address().port + '/';
+  if (serve) {
+    console.log(url);
+    server.on('result', body => console.log(body));
+    return;
+  }
+  const profile = fs.mkdtempSync(path.join(os.tmpdir(), 'browser-tasks-'));
+  const child = spawn(chrome, ['--headless=new', '--disable-gpu', '--hide-scrollbars',
+    '--no-first-run', '--user-data-dir=' + profile, '--window-size=1500,1300', url], { stdio: 'ignore' });
+  let timer;
+  try {
+    const [body] = await Promise.race([
+      once(server, 'result'),
+      once(child, 'exit').then(() => { throw Error('Chrome exited before reporting'); }),
+      new Promise((_, reject) => { timer = setTimeout(() => reject(Error('Browser timed out')), 180000); }),
+    ]);
+    const report = JSON.parse(body);
+    if (args.includes('--json')) console.log(body);
+    else {
+      console.log(report.files.length + ' pages x ' + report.sizes.length + ' sizes; ' +
+        report.cases + ' cases; ' + report.checks + ' checks (' + report.roundTripChecks +
+        ' round-trip); ' + report.failures.length + ' failures');
+      for (const row of [...report.measurements, ...report.failures]) console.log(JSON.stringify(row));
+    }
+    if (!report.pass) process.exitCode = 1;
+  } finally {
+    clearTimeout(timer);
+    server.close();
+    server.closeAllConnections();
+    if (child.pid && child.exitCode === null && !child.signalCode) {
+      child.kill();
+      await once(child, 'exit');
+    }
+    fs.rmSync(profile, { recursive: true, force: true, maxRetries: 3 });
+  }
+}
+
+main().catch(error => {
+  console.error('browser-tasks: ' + error.message);
+  process.exitCode = 2;
+});
