@@ -99,6 +99,15 @@
       "example": "examples/podcast.html",
       "href": "podcast.html",
       "reference": "references/shapes/podcast.md"
+    },
+    {
+      "id": "last30days",
+      "pickWhen": "A finished /last30days research run rendered as a brief — stories with pulled quotes, source filter, odds, evidence table",
+      "register": "reading",
+      "requiredFeatures": ["filtering", "copy_as_prompt", "toggle"],
+      "example": "examples/last30days.html",
+      "href": "last30days.html",
+      "reference": "references/shapes/last30days.md"
     }
   ]
 }

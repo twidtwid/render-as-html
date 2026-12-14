@@ -2,6 +2,10 @@
 
 Newest first. Format loosely follows [Keep a Changelog](https://keepachangelog.com/).
 
+## Unreleased
+
+- **Added `last30days` shape** for a finished `/last30days` research run. It is built from a spec JSON by `scripts/build-last30days.py` (stdlib only), never hand-written. Layout is mobile-first: a sticky top bar with a Contents menu and an Auto/Light/Dark theme toggle (saved in `localStorage`), a scroll-spy contents rail from 980px, and an at-a-glance rail from 1280px. Features: a short-version box, a one-tap source filter, numbered stories with source chips and copy-as-prompt, pulled quotes, a claims scorecard, prediction-market odds, a sortable per-source bar chart, a filterable and sortable evidence table that becomes cards on a phone, a watch list with batch copy-as-prompt, follow-up prompts, and the engine footer. Gold file `examples/last30days.html` is built from `examples/last30days.spec.json`; contract in `references/shapes/last30days.md`.
+
 ## 2.8.1 — 2026-12-03
 
 Phone fixes and podcast-renderer agreement with podcastify (2026-12).

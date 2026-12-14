@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // Trusted repository examples only. --serve [port] runs the same wrapper in
 // simulator Safari; individual pages are also available at their repo paths.
-// --generated includes the uv-rendered podcast fixture. --round-trip requires
+// --generated includes the podcast and research fixtures. --round-trip requires
 // the integration module (otherwise auto-detected) and at least one assertion.
 import fs from 'node:fs';
 import http from 'node:http';
@@ -178,6 +178,45 @@ async function suite(files, sizes, measure, fixtures, roundTripTasks) {
       cluster.scrollWidth, cluster.clientWidth);
   }
 
+  async function researchBrief() {
+    const win = await open('examples/last30days.html', 382, 580);
+    const query = selector => win.document.querySelector(selector);
+    const menu = query('#mobile-toc');
+    menu.querySelector('summary').click();
+    for (const [w, h] of [[382, 580], [385, 571], [320, 568], [594, 368]]) {
+      await resize(win, w, h);
+      const box = query('.toc-pop').getBoundingClientRect();
+      check(box.width > 0 && box.left >= 0 && box.right <= w && box.bottom <= h,
+        'open contents fits', box.toJSON(), size);
+    }
+    query('.toc-pop a').click();
+    await layout();
+    check(!menu.open, 'contents closes on selection');
+    query('[data-filter="x"]').click();
+    const rows = [...win.document.querySelectorAll('#evidence-table tbody tr')];
+    check(rows.some(r => r.offsetHeight) && rows.some(r => !r.offsetHeight) &&
+      rows.every(r => Boolean(r.offsetHeight) === (r.dataset.src === 'x')), 'source filter');
+    query('#filter-clear').click();
+    check(rows.every(r => r.offsetHeight), 'clear source filter');
+
+    if (!files.includes('empty-brief.html')) return;
+    const empty = await open('empty-brief.html', 375, 812);
+    const get = selector => empty.document.querySelector(selector);
+    check(get('#bars').textContent.includes('No source counts') && get('#bar-sort').disabled,
+      'missing source counts');
+    check(get('#t-count').textContent === '0 of 0 items', 'empty evidence');
+    const href = get('.toc-pop a').getAttribute('href');
+    check(empty.document.getElementById(decodeURIComponent(href.slice(1))) === get('.story'),
+      'punctuated fragment resolves');
+    Object.defineProperty(empty.navigator, 'clipboard', { value: undefined });
+    get('.story .copy-btn').click();
+    await layout();
+    const out = get('.story .prompt-fallback');
+    const payload = out.value.split('\nBEGIN ARTIFACT STATE DATA\n')[1].split('\nEND ARTIFACT STATE DATA\n')[0];
+    check(out.offsetWidth && JSON.parse(payload).id === get('.story').id &&
+      out.value.startsWith('In empty-brief.html,'), 'punctuated story fallback');
+  }
+
   async function graph() {
     const win = await open('examples/network-map.html', 951, 585);
     const query = selector => win.document.querySelector(selector);
@@ -259,6 +298,7 @@ async function suite(files, sizes, measure, fixtures, roundTripTasks) {
     }
     if (!fixtures) {
       await shortScreens();
+      await researchBrief();
       await graph();
       await podcast('examples/podcast.html', '.col-inspector');
       await podcast('examples/podcast-transcript.html', '.chapter-rail');
@@ -303,11 +343,19 @@ function pages() {
   }
   for (const file of files) add(file, root);
   if (process.argv.includes('--generated')) {
-    const temp = fs.mkdtempSync(path.join(os.tmpdir(), 'podcast-tasks-'));
+    const temp = fs.mkdtempSync(path.join(os.tmpdir(), 'render-tasks-'));
     try {
       execFileSync('uv', ['run', 'python', 'bin/render-podcast', 'tests/fixtures/episode.package.json',
         '-o', temp], { cwd: root, env: { ...process.env, RENDER_AS_HTML_REPO: root } });
-      for (const file of ['podcast-at-a-glance.html', 'annotated-transcript.html']) {
+      const spec = {
+        topic: 'How does </script> work?', title: 'No sources this month', window: {from:'Oct', to:'Nov'},
+        sources: [], evidence: [], stories: [{id:"today's-news", headline:'One\nheadline', html:'<p>No data.</p>'}]
+      };
+      const input = path.join(temp, 'brief.json');
+      fs.writeFileSync(input, JSON.stringify(spec));
+      execFileSync('uv', ['run', 'python', 'scripts/build-last30days.py', input,
+        path.join(temp, 'empty-brief.html')], { cwd: root });
+      for (const file of ['podcast-at-a-glance.html', 'annotated-transcript.html', 'empty-brief.html']) {
         add(file, temp);
         files.push(file);
       }

@@ -1,0 +1,372 @@
+{
+  "topic": "Midjourney body scanner",
+  "window": {
+    "from": "Nov 14",
+    "to": "Dec 14, 2026"
+  },
+  "badge": "🌐 last30days · Midjourney body scanner · Nov 14 to Dec 14, 2026 · v4.10.0",
+  "title": "Midjourney’s Body Scanner, Six Months In: Big Teases, No New Proof",
+  "dek": "What X, YouTube, Reddit and the web said about Midjourney Medical’s ultrasound scanner this month.",
+  "description": "last30days brief (Nov 14 to Dec 14, 2026): no new scanner proof, more hardware teased, Butterfly promotes, critics question claims, spa due late 2027.",
+  "byline": "Research brief",
+  "generated": "Dec 14, 2026",
+  "engine": "last30days v4.10.0 (Reddit, X, YouTube, TikTok, Instagram, HN, Bluesky, Polymarket, web)",
+  "total_items": 46,
+  "freshness": "Recent evidence is thin: 21 of 46 dated items are from the last 7 days.",
+  "top_voices": [
+    "@nickfloats",
+    "@ButterflyNetInc",
+    "@koltregaskes"
+  ],
+  "glance_odds": [
+    {
+      "value": "16%",
+      "label": "Midjourney defaults before 2028",
+      "detail": "Polymarket, Dec 14"
+    }
+  ],
+  "sources": [
+    {
+      "id": "x",
+      "items": 13,
+      "engagement": 285,
+      "unit": "likes"
+    },
+    {
+      "id": "reddit",
+      "items": 9,
+      "engagement": 262,
+      "unit": "upvotes"
+    },
+    {
+      "id": "youtube",
+      "items": 8,
+      "engagement": 69,
+      "unit": "likes"
+    },
+    {
+      "id": "tiktok",
+      "items": 2,
+      "engagement": 332,
+      "unit": "likes"
+    },
+    {
+      "id": "instagram",
+      "items": 1,
+      "engagement": 23,
+      "unit": "likes"
+    },
+    {
+      "id": "hackernews",
+      "items": 2,
+      "engagement": 17,
+      "unit": "points"
+    },
+    {
+      "id": "bluesky",
+      "items": 1,
+      "engagement": 0,
+      "unit": "likes"
+    },
+    {
+      "id": "polymarket",
+      "items": 1,
+      "engagement": 0,
+      "unit": ""
+    },
+    {
+      "id": "web",
+      "items": 9,
+      "engagement": 0,
+      "unit": ""
+    }
+  ],
+  "tldr": [
+    "No new scanner demo, results or FDA news this month. The next update is teased as “coming soon.”",
+    "Midjourney’s hardware plans are growing: two consumer devices, a “way cooler” next scanner, and a patent for an ultrasound speech wearable.",
+    "Butterfly Network, whose chips power the scanner, did most of the promotion.",
+    "The crowd mostly joked about the silence. Critics focus on the 20-minute vs. 60-second gap, no FDA clearance, and doubts about AI reconstruction.",
+    "The Union Square spa is still due in late 2027. Polymarket gives Midjourney a 16% chance of defaulting before 2028."
+  ],
+  "stories": [
+    {
+      "id": "hardware",
+      "headline": "More hardware is coming, and the scanner update is “soon”",
+      "sources": [
+        "x",
+        "web"
+      ],
+      "html": "<p>The month’s biggest post came from <a href=\"https://x.com/nickfloats/status/2128244609851543844\">@nickfloats</a>, a creator close to the Midjourney community. He says Midjourney has two consumer devices in development, one of them tied to image creation. He also says a medical scanner update is coming soon, the next scanner is “way cooler,” and a third scanner is in the works.</p><p>That matches earlier reporting. <a href=\"https://latent.space/p/ainews-midjourney-medical-scan-your/\">Latent Space</a> reported a Gen 2 scanner targeted for the end of 2026, built by a team of about nine people. In July, <a href=\"https://x.com/AndrewCurran_/status/2078201477995413620\">@AndrewCurran_</a> reported that David Holz said one of three coming devices is “a machine you go inside.”</p>",
+      "quotes": [
+        {
+          "platform": "x",
+          "author": "@nickfloats",
+          "url": "https://x.com/nickfloats/status/2128244609851543844",
+          "meta": "Dec 2 · 204 likes",
+          "text": "Midjourney has two consumer hardware devices in development, and one is related to image creation. ... Medical scanner update coming soon. New scanner described as ‘way cooler’; a third scanner also in development."
+        }
+      ]
+    },
+    {
+      "id": "butterfly",
+      "headline": "Butterfly Network is the scanner’s loudest promoter",
+      "sources": [
+        "x",
+        "instagram",
+        "web"
+      ],
+      "html": "<p>The scanner runs on Butterfly Network’s ultrasound-on-chip technology. Midjourney licensed it in November 2025 under an exclusive deal for this use. This month, <a href=\"https://x.com/ButterflyNetInc/status/2128192850072354893\">@ButterflyNetInc</a> pointed followers to a new <a href=\"https://www.midjourney.com/medical/blog\">Midjourney Medical blog post</a> on the science. <a href=\"https://x.com/BetTheDecadeTV/status/2131329155841024272\">@BetTheDecadeTV</a> described the prototype as a ring of 40 Butterfly chip modules. Butterfly is a public company, so a Midjourney win is also part of Butterfly’s investment story.</p>",
+      "quotes": [
+        {
+          "platform": "x",
+          "author": "@ButterflyNetInc",
+          "url": "https://x.com/ButterflyNetInc/status/2128192850072354893",
+          "meta": "Dec 2 · 29 likes",
+          "text": "This year, @midjourney Medical unveiled a full-body ultrasound scanner - explore the science behind it. Read their latest blog."
+        }
+      ]
+    },
+    {
+      "id": "patent",
+      "headline": "A patent hints at an ultrasound wearable that reads speech",
+      "sources": [
+        "x",
+        "web"
+      ],
+      "html": "<p><a href=\"https://x.com/koltregaskes/status/2132037064527163530\">@koltregaskes</a> linked a Midjourney patent application to the rumored “Lips” hardware. The filing covers a device that uses ultrasound to sense small vibrations in the throat. <a href=\"https://runtimewire.com/article/runtimewire-discovers-midjourney-patent-for-an-ultrasound-collar-that-reads\">RuntimeWire</a> describes it as an open collar that recovers speech from skin vibrations and passes it to a language model. The filing names David Holz and Jackson Oswalt. It is a pending application, not a product. The “Lips” name comes from the X post, not the filing.</p>",
+      "quotes": [
+        {
+          "platform": "x",
+          "author": "@koltregaskes",
+          "url": "https://x.com/koltregaskes/status/2132037064527163530",
+          "meta": "Dec 13 · 15 likes",
+          "text": "Is this Midjourney’s mystery ‘Lips’ hardware? Midjourney filed a patent application for a wearable device that uses ultrasound to detect tiny vibrations in your throat..."
+        }
+      ]
+    },
+    {
+      "id": "silence",
+      "headline": "Six months after launch, the crowd is getting impatient",
+      "sources": [
+        "x",
+        "reddit"
+      ],
+      "html": "<p>Most X chatter this month was about the silence since the June launch. <a href=\"https://x.com/skibidiquasar/status/2129132526660894740\">@skibidiquasar</a> asked whether the scanner was “Another victim of the GPU shortage?” <a href=\"https://x.com/BosonJoe/status/2129755153246953832\">@BosonJoe</a> joked that Midjourney “released their full body scanner 10 years ago today.” <a href=\"https://x.com/Nicolas_Stanley/status/2131922231034806646\">@Nicolas_Stanley</a> asked, “Anyone remember the Midjourney body scanner?”</p>",
+      "quotes": [
+        {
+          "platform": "x",
+          "author": "@mati_h",
+          "url": "https://x.com/mati_h/status/2132186023102968286",
+          "meta": "Dec 13 · 14 likes",
+          "translated": "Hebrew",
+          "text": "Back then there was Midjourney, which had the best image model, but today you barely hear from them, and the founder went off to the medical world and set up Midjourney Medical, a division for scanning the whole body in 60 seconds."
+        }
+      ]
+    },
+    {
+      "id": "claims",
+      "headline": "The pitch is ahead of the evidence",
+      "sources": [
+        "youtube",
+        "web"
+      ],
+      "html": "<p>Critics this month focus on three gaps. The <a href=\"https://www.youtube.com/watch?v=wlgAZvuSl_4\">Dr. Yuling Yun</a> video questions whether AI can rebuild reliable images from scattered ultrasound signals. <a href=\"https://www.youtube.com/watch?v=wuc0hpgxcZo\">Pulse &amp; Particle</a> frames the scanner as “breakthrough or hype.” On December 9, <a href=\"https://www.fastcompany.com/91632398/health-scan-startups-neko-midjourney\">Fast Company</a> put Midjourney’s ultrasound bath next to Neko and other body-scan startups.</p>",
+      "scorecard": [
+        {
+          "k": "Speed",
+          "pitch": "60-second whole-body scan",
+          "now_html": "Prototype scans take about 20 minutes (<a href=\"https://latent.space/p/ainews-midjourney-medical-scan-your/\">Latent Space</a>).",
+          "status": "gap"
+        },
+        {
+          "k": "Medical use",
+          "pitch": "Rivals MRI at a fraction of the cost",
+          "now_html": "Body-composition maps only; no FDA diagnostic clearance (<a href=\"https://www.mobihealthnews.com/news/midjourney-enters-healthcare-60-second-full-body-imaging-system\">MobiHealthNews</a>).",
+          "status": "gap"
+        },
+        {
+          "k": "AI",
+          "pitch": "Deep learning rebuilds the image",
+          "now": "Holz said at launch there was no AI in it yet; critics doubt future AI reconstruction.",
+          "status": "open"
+        },
+        {
+          "k": "Next scanner",
+          "pitch": "Gen 2 by end of 2026",
+          "now": "Teased as “way cooler” and coming soon; not shown as of Dec 14.",
+          "status": "open"
+        }
+      ],
+      "quotes": [
+        {
+          "platform": "youtube",
+          "author": "Dr. Yuling Yun",
+          "url": "https://www.youtube.com/watch?v=wlgAZvuSl_4",
+          "meta": "Nov 29 · said in the video",
+          "text": "If you take a physically limited scanner and pair it with an AI that might literally invent healthy tissue to cover up a problem, how can they possibly sell this?"
+        }
+      ]
+    },
+    {
+      "id": "spa",
+      "headline": "The spa is real estate, not yet a product",
+      "sources": [
+        "web",
+        "polymarket"
+      ],
+      "html": "<p>The first Midjourney Spa is set for 300 Grant Avenue, near Union Square in San Francisco, under a 10-year lease. It is due at the end of 2027 with about 10 scanners, hot pools, saunas and cold plunges, open 24 hours (<a href=\"https://www.oftmw.com/post/midjourney-is-opening-its-first-spa-in-san-francisco-with-10-full-body-ultrasound-scanners/\">Markets of Tomorrow</a>, <a href=\"https://sfstandard.com/2026/06/19/midjourney-spa-union-square-body-scanner/\">SF Standard</a>). The stated long-term goal is 50,000 scanners worldwide. Scan prices have not been disclosed.</p><p>Polymarket’s <a href=\"https://polymarket.com/event/which-ai-companies-default-before-2028\">AI-company default market</a> lists Midjourney as an outcome.</p>",
+      "odds": [
+        {
+          "value": "16%",
+          "label": "Midjourney defaults before 2028",
+          "detail": "Polymarket, Dec 14 · for scale: Nscale 42%, CoreWeave 26% ·",
+          "url": "https://polymarket.com/event/which-ai-companies-default-before-2028"
+        }
+      ]
+    }
+  ],
+  "patterns": [
+    {
+      "text": "Quiet month: no new scanner demo, results or FDA news; the next update is teased as “coming soon.”",
+      "cite": "@nickfloats",
+      "url": "https://x.com/nickfloats/status/2128244609851543844"
+    },
+    {
+      "text": "Hardware is widening beyond medicine: two consumer devices plus a possible ultrasound speech wearable.",
+      "cite": "@koltregaskes",
+      "url": "https://x.com/koltregaskes/status/2132037064527163530"
+    },
+    {
+      "text": "Butterfly Network promotes the scanner most, because the scanner runs on its chips.",
+      "cite": "@ButterflyNetInc",
+      "url": "https://x.com/ButterflyNetInc/status/2128192850072354893"
+    },
+    {
+      "text": "Doubts center on AI reconstruction, the 20-minute vs. 60-second gap, and no FDA clearance.",
+      "cite": "Dr. Yuling Yun",
+      "url": "https://www.youtube.com/watch?v=wlgAZvuSl_4"
+    }
+  ],
+  "where_headline": "X carried the talk; two TikToks got the most likes",
+  "where_text": "X had the most items about the scanner. The two TikTok videos got more total likes, but they only mention the scanner in passing.",
+  "evidence": [
+    {
+      "platform": "x",
+      "date": "2026-12-02",
+      "voice": "@nickfloats",
+      "url": "https://x.com/nickfloats/status/2128244609851543844",
+      "text": "Two consumer devices in development; scanner update soon; “way cooler” next scanner",
+      "engagement": 204
+    },
+    {
+      "platform": "x",
+      "date": "2026-12-02",
+      "voice": "@ButterflyNetInc",
+      "url": "https://x.com/ButterflyNetInc/status/2128192850072354893",
+      "text": "Points to Midjourney Medical’s science blog post",
+      "engagement": 29
+    },
+    {
+      "platform": "x",
+      "date": "2026-12-13",
+      "voice": "@koltregaskes",
+      "url": "https://x.com/koltregaskes/status/2132037064527163530",
+      "text": "Patent application for an ultrasound throat-vibration wearable",
+      "engagement": 15
+    },
+    {
+      "platform": "x",
+      "date": "2026-12-13",
+      "voice": "@mati_h",
+      "url": "https://x.com/mati_h/status/2132186023102968286",
+      "text": "Midjourney has gone quiet since the founder moved into medicine (Hebrew)",
+      "engagement": 14
+    },
+    {
+      "platform": "x",
+      "date": "2026-12-05",
+      "voice": "@skibidiquasar",
+      "url": "https://x.com/skibidiquasar/status/2129132526660894740",
+      "text": "“Another victim of the GPU shortage?”",
+      "engagement": 7
+    },
+    {
+      "platform": "x",
+      "date": "2026-12-11",
+      "voice": "@BetTheDecadeTV",
+      "url": "https://x.com/BetTheDecadeTV/status/2131329155841024272",
+      "text": "Prototype uses 40 Butterfly chip modules",
+      "engagement": 5
+    },
+    {
+      "platform": "x",
+      "date": "2026-12-07",
+      "voice": "@BosonJoe",
+      "url": "https://x.com/BosonJoe/status/2129755153246953832",
+      "text": "“Released their full body scanner 10 years ago today”",
+      "engagement": 1
+    },
+    {
+      "platform": "youtube",
+      "date": "2026-11-26",
+      "voice": "Pulse & Particle",
+      "url": "https://www.youtube.com/watch?v=wuc0hpgxcZo",
+      "text": "60-second scanner: breakthrough or hype?",
+      "engagement": 4
+    },
+    {
+      "platform": "youtube",
+      "date": "2026-11-29",
+      "voice": "Dr. Yuling Yun",
+      "url": "https://www.youtube.com/watch?v=wlgAZvuSl_4",
+      "text": "Capital logic of the medical pivot; doubts about AI reconstruction",
+      "engagement": 4
+    },
+    {
+      "platform": "web",
+      "date": "2026-11-17",
+      "voice": "Midjourney Medical",
+      "url": "https://www.midjourney.com/medical/blog",
+      "text": "First-party blog: Ultrasonic CT and the Midjourney Spa",
+      "engagement": null
+    },
+    {
+      "platform": "web",
+      "date": "2026-11-29",
+      "voice": "Markets of Tomorrow",
+      "url": "https://www.oftmw.com/post/midjourney-is-opening-its-first-spa-in-san-francisco-with-10-full-body-ultrasound-scanners/",
+      "text": "Spa at 300 Grant Ave with 10 full-body ultrasound scanners",
+      "engagement": null
+    },
+    {
+      "platform": "web",
+      "date": "2026-12-09",
+      "voice": "Fast Company",
+      "url": "https://www.fastcompany.com/91632398/health-scan-startups-neko-midjourney",
+      "text": "Body-scan startups compared, incl. Neko and Midjourney",
+      "engagement": null
+    },
+    {
+      "platform": "polymarket",
+      "date": "2026-12-14",
+      "voice": "Polymarket",
+      "url": "https://polymarket.com/event/which-ai-companies-default-before-2028",
+      "text": "Which AI companies default before 2028: Midjourney 16%",
+      "engagement": null
+    }
+  ],
+  "watch_title": "What would change the story",
+  "watch": [
+    "Gen 2 scanner shown publicly (targeted for end of 2026)",
+    "A real scan time near 60 seconds, measured by someone outside Midjourney",
+    "Any FDA filing or clearance for diagnostic use",
+    "The two consumer devices revealed, or the throat-vibration wearable confirmed",
+    "Spa scan price or a membership model announced"
+  ],
+  "followups": [
+    "What are the “way cooler” Gen 2 scanner and the two consumer devices likely to be?",
+    "How does Midjourney’s ultrasound approach compare with Prenuvo, Ezra and Neko body scans?",
+    "Does the ultrasound speech-collar patent connect to the scanner technology?"
+  ],
+  "engine_footer": "✅ All agents reported back!\n├─ 🟠 Reddit: 9 threads │ 262 upvotes │ 1 comments\n├─ 🔵 X: 13 posts │ 285 likes │ 16 reposts\n├─ 🔴 YouTube: 8 videos │ 6,629 views │ 4/8 with transcripts\n├─ 🎵 TikTok: 2 videos │ 3,004 views │ 332 likes\n├─ 📸 Instagram: 1 reel │ 243 views │ 23 likes\n├─ 🟡 HN: 2 stories │ 17 points │ 9 comments\n├─ 🦋 Bluesky: 1 post\n├─ 📊 Polymarket: 1 market │ Midjourney default before 2028 16%\n├─ 🌐 Web: 9 pages - x.com, en.wikipedia.org, oftmw.com, agihunt.info, revenuememo.com, fastcompany.com, midjourney.com, adipod.ai\n├─ 🗣️ Top voices: @lucid.dreaming.444, @nickfloats, @ButterflyNetInc │ r/STEW_ScTecEngWorld\n└─ 🕒 Recent evidence is thin: only 21 of 46 dated items are from the last 7 days."
+}

@@ -19,7 +19,7 @@ const FEATURE_KEYS = new Set([
   "hide_sidebar",
 ]);
 const NOT_SHAPES = new Set(["checklist", "podcast-transcript"]);
-const THICK_SHAPES = new Set(["editorial", "podcast", "execution-log", "deck-review"]);
+const THICK_SHAPES = new Set(["editorial", "podcast", "execution-log", "deck-review", "last30days"]);
 const STALE_COUNTS = [
   "Nine page shapes",
   "nine chart and table primitives",
@@ -62,7 +62,7 @@ if (!Array.isArray(shapes) || !Array.isArray(primitives)) {
 
 console.log(`${shapes.length} shapes · ${primitives.length} primitives`);
 
-if (shapes.length !== 12) note(`expected 12 shapes, found ${shapes.length}`);
+if (shapes.length !== 13) note(`expected 13 shapes, found ${shapes.length}`);
 if (primitives.length !== 10) note(`expected 10 primitives, found ${primitives.length}`);
 
 const shapeIds = new Set();
@@ -184,5 +184,5 @@ if (fails.length) {
   process.exit(1);
 }
 
-console.log("check-contracts: 12 shapes and 10 primitives match the tree.");
+console.log("check-contracts: 13 shapes and 10 primitives match the tree.");
 process.exit(0);

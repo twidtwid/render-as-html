@@ -82,7 +82,7 @@ def test_shapes_have_gallery_files_references_and_contracts():
     h = _load_harness()
     audit = h.analyze_shapes()
     assert audit["clean"], "shape audit violations: " + "; ".join(audit["violations"])
-    assert len(audit["shapes"]) == 12
+    assert len(audit["shapes"]) == 13
     assert any(s["name"] == "execution-log" and s["has_example"] and s["has_reference"]
                and s["has_gallery_link"] and s["has_contract"] for s in audit["shapes"])
     assert any(s["name"] == "deck-review" and s["has_example"] and s["has_reference"]
