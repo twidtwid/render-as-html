@@ -80,8 +80,8 @@ for (const [i, {id,href,gallery:g}] of primitives.entries()) {
 
 block(example('dashboard'), 'blocks', shapes.map(({id,register,sample:s}) =>
   `  { name:'${id}', kind:'shape', reg:'${register}', prim:${s.prim}, feat:${s.feat}, dims:${s.dims}, kb:${s.kb}, bar:'pass' },`));
-block(example('network-map'), 'nodes', shapes.map(({id,sample:s,gallery:g}) =>
-  `  { id: '${s.node}', label: '${id}', cluster: 'Shapes', r: ${s.r}, note: ${JSON.stringify(g.desc).replaceAll('<','\\u003c')} },`));
+block(example('network-map'), 'nodes', shapes.map(({id,sample:s,pickWhen}) =>
+  `  { id: '${s.node}', label: '${id}', cluster: 'Shapes', r: ${s.r}, note: ${JSON.stringify(pickWhen).replaceAll('<','\\u003c')} },`));
 
 const colors = {reading:'read', instrument:'instr', hybrid:'hybrid'};
 const ordered = Object.keys(colors).flatMap(reg => shapes.filter(s => s.register === reg));

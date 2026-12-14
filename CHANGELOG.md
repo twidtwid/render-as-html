@@ -4,6 +4,9 @@ Newest first. Format loosely follows [Keep a Changelog](https://keepachangelog.c
 
 ## Unreleased
 
+- Share clipboard, prompt-state, search and podcast-theme logic at build time. Generate picker tables, galleries and worked shape inventories from the contracts.
+- Shorten always-loaded instructions and add matched, opt-in model-to-artifact trials. The first comparison used fewer input tokens but did not show an overall speedup.
+
 ## 2.8.2 — 2026-12-14
 
 - Preserve unvoted editorial notes and stable feedback IDs. Check example shape inventories against the registry and verify public podcast fields, companion links and image signatures.

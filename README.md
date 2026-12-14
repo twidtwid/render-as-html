@@ -133,6 +133,10 @@ Run `node scripts/validate.mjs candidate/review.html` on **trusted local HTML on
 
 Check installation drift without writing: run `node scripts/check-versions.mjs` here, then compare `rg '^version:' SKILL.md ~/.codex/skills/render-as-html/SKILL.md ~/.claude/skills/render-as-html/SKILL.md` for existing copies. In each skill directory check `pwd -P`, `git rev-parse --show-toplevel HEAD`, and `git status --short -- .`. After a release verify the intended target and revision, start a fresh agent session and inspect a newly generated comparison with zero weights. Do not overwrite a dirty or ambiguous install.
 
+Edit the picker and example metadata in `contracts/{shapes,primitives}.json` and reusable JavaScript in `scripts/shared/`. Run `make sync` and commit the generated sections with their sources. Only marked sections are rewritten; the HTML stays directly editable and needs no runtime imports. `make generated` checks drift without writing.
+
+For opt-in model timing and results, see [controlled trials](plans/README.md#controlled-trials). These calls consume model usage and never run in CI.
+
 Run `make check` before changing the skill contract, examples, primitives, or `bin/render-podcast` — it runs the pytest suite, the perf harness, and the three Node linters; CI runs the same command on every push. The harness times the podcast renderer on the small fixture, a scaled fixture, and a complex synthetic Lenny's Podcast fixture based on public episode metadata from ["How to build a company that withstands any era"](https://www.lennysnewsletter.com/p/how-to-build-a-company-that-withstands). It also audits shape/primitive registration and the "HTML is the source document" contract.
 
 Compare `uv run python scripts/perf_harness.py --route document` with `--route document --fast` for approximate authoring context. `--fast` skips reading full examples for document, podcast and last30days first renders. These estimates exclude the user’s source material and do not measure elapsed model time.
