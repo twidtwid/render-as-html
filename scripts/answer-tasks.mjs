@@ -63,6 +63,10 @@ export const actions = {
       win.closeStuck();
       q('#cb-1').click();
     }
+    for (const id of [2,3,4,5,6,7,9,10]) q('#cb-' + id).click();
+    win.openStuck();
+    check(q('#stuck-textarea').value.includes('Current step: Step 10:') &&
+      q('#stuck-textarea').value.includes('Step 7, Step 8, Step 9'), 'displayed numbers after optional step');
   },
   'execution-log'({win, q, check}) {
     const label = q('#progress-label').textContent;
@@ -120,7 +124,7 @@ export const actions = {
   'comparison-matrix'({q, all, input, check}) {
     const fields = all('.weight-input');
     fields.forEach(el => input(el,'0'));
-    check(!q('.agg-val.winner') && all('.rank').every(r => r.textContent === 'Unranked'), 'undefined rank');
+    check(!q('.winner') && all('.rank').every(r => r.textContent === 'Unranked'), 'undefined rank');
     input(fields[0],'1.5');
     check(all('.agg-val.winner').length === 2 && q('#recName').textContent.startsWith('Tie:'), 'equal scores');
     input(fields[1],'2');
@@ -137,7 +141,10 @@ export const actions = {
     check(!q('.anno .copied') && q('.anno textarea.show')?.value.includes('line:'), 'blocked finding copy');
   },
   'log-stream'({q, win, input, check}) {
+    win.eval('events[0].payload = {message:"<b>literal</b>", count:2}; render()');
     const row = q('.log-row');
+    check(!row.querySelector('.payload b') && row.querySelector('.payload .s')?.textContent.includes('<b>') &&
+      row.querySelector('.payload .n')?.textContent === '2', 'literal payload and syntax colors');
     row.click();
     win.pushTail();
     const retained = () => q('.log-row.expanded')?.dataset.id === row.dataset.id;

@@ -505,9 +505,7 @@ td.agg-winner {
     <h1>Where should the artifact live?</h1>
     <p class="tldr">
       <strong>HTML vs PDF vs Notion vs Google Doc vs Markdown.</strong>
-      Self-contained HTML wins on raw aggregate — it keeps interactivity, round-trips to a prompt,
-      design control, and version-control friendliness in one file. PDF leads only on longevity.
-      Tune weights below to check if that changes for your use case.
+      The result ranks eligible formats by their weighted scores. A zero weight removes that criterion from the total.
     </p>
   </div>
 
@@ -726,7 +724,6 @@ function renderHeader() {
 
 // ── Render body ───────────────────────────────────────────────────────────────
 function renderBody() {
-  const agg = computeAggregates();
   const eliminated = getEliminated();
   const orderedItems = getOrderedItems();
   const tbody = document.getElementById("table-body");
@@ -738,7 +735,6 @@ function renderBody() {
     while (tr.cells.length > 2) tr.deleteCell(-1);
     tr.classList.toggle("must-have-row", c.isMustHave && mustHaveActive);
 
-
     // Criterion cell
     const tdCrit = document.createElement("td");
     tdCrit.className = "col-criterion";
@@ -748,12 +744,13 @@ function renderBody() {
     else tr.appendChild(tdCrit);
 
     // Weight cell
-    const tdW = document.createElement("td");
-    tdW.className = "col-weight";
-    tdW.innerHTML = `<input class="weight-input" type="number" min="0" max="10" step="0.5"
+    if (tr.cells.length === 1) {
+      const tdW = tr.insertCell();
+      tdW.className = "col-weight";
+      tdW.innerHTML = `<input class="weight-input" type="number" min="0" max="10" step="0.5"
       value="${weights[c.id]}" data-crit="${c.id}" oninput="onWeightChange(this)" onchange="this.value=weights[this.dataset.crit]"
       aria-label="Weight for ${c.label}">`;
-    if (tr.cells.length === 1) tr.appendChild(tdW);
+    }
 
     // Score cells
     orderedItems.forEach(item => {

@@ -114,7 +114,7 @@
           </svg>
           <div class="tip"></div>
         </div>
-        <div class="axis-labels"><span>−24h</span><span>now</span></div>`;
+        <div class="axis-labels"><span>−${m.hours.length - 1}h</span><span>now</span></div>`;
       root.appendChild(tile);
       const sparkEl = tile.querySelector('.spark');
       const guide = sparkEl.querySelector('.guide');

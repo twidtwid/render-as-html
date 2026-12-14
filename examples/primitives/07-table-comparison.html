@@ -61,6 +61,7 @@
   .cell .val { font-family: var(--font-mono); font-size: 13px; color: var(--ink); display: block; }
   .cell .bar { display: block; margin: 4px auto 0; width: 70%; height: 4px; background: var(--rule-soft); border-radius: 2px; overflow: hidden; }
   .cell .bar-fill { display: block; height: 100%; border-radius: 2px; transition: width 0.2s, background-color 0.2s; }
+  .cell:not(.winner) .star { display: none; }
   .cell .star { position: absolute; top: 4px; right: 4px; color: var(--accent-2); font-size: 12px; }
   tfoot td { background: var(--paper-tint); border-top: 2px solid var(--rule); font-family: var(--font-mono); font-variant-numeric: tabular-nums; padding: 12px 10px; }
   tfoot .agg-label { text-align: right; color: var(--muted); font-size: 11px; text-transform: uppercase; letter-spacing: 0.06em; font-weight: 600; }
@@ -164,7 +165,7 @@ const writeClipboard = (t) => navigator.clipboard?.writeText
     tbody.innerHTML = '';
     criteria.forEach((c, ci) => {
       const scores = normalize(c);
-      const winIdx = scores.indexOf(Math.max(...scores));
+      const best = Math.max(...scores);
       const tr = document.createElement('tr');
       const wzero = c.weight === 0 ? ' zero' : '';
       tr.innerHTML = `
@@ -178,8 +179,8 @@ const writeClipboard = (t) => navigator.clipboard?.writeText
         <td><span class="crit-name">${c.name}<span class="dir">${c.dir==='higher'?'↑ better':'↓ better'}</span></span></td>
         ${items.map((_, i) => {
           const s = scores[i];
-          const isWin = i === winIdx;
-          return `<td class="cell${isWin?' winner':''}">${isWin?'<span class="star">★</span>':''}<span class="val">${formatRaw(c.raw[i],c.unit)}</span><span class="bar"><span class="bar-fill" style="width:${s*10}%; background:${scoreColor(s)}"></span></span></td>`;
+          const isWin = s === best;
+          return `<td class="cell${isWin && c.weight?' winner':''}">${isWin?'<span class="star">★</span>':''}<span class="val">${formatRaw(c.raw[i],c.unit)}</span><span class="bar"><span class="bar-fill" style="width:${s*10}%; background:${scoreColor(s)}"></span></span></td>`;
         }).join('')}`;
       tbody.appendChild(tr);
     });
@@ -203,6 +204,7 @@ const writeClipboard = (t) => navigator.clipboard?.writeText
     const inp = document.querySelector(`.weight-input[data-ci="${ci}"]`);
     if (!editing) inp.value = v;
     inp.classList.toggle('zero', v===0);
+    inp.closest('tr').querySelectorAll('.star').forEach(star => star.parentElement.classList.toggle('winner', v > 0));
     document.querySelectorAll(`.step-btn[data-ci="${ci}"]`).forEach(b => {
       const dir = +b.dataset.dir;
       b.disabled = (dir===-1 && v===0) || (dir===1 && v===5);

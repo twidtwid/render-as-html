@@ -346,7 +346,21 @@
         ['msg', e.msg], ['chev', '▸'], ['payload', JSON.stringify(e.payload, null, 2)]]) {
         const field = document.createElement('div');
         field.className = cls;
-        field.textContent = value;
+        if (cls !== 'payload') field.textContent = value;
+        else {
+          // Highlight tokens without interpreting any log text as markup.
+          const tokens = /"(?:[^"\\]|\\.)*"|-?\d+(?:\.\d+)?(?:e[+-]?\d+)?/gi;
+          let start = 0;
+          for (const match of value.matchAll(tokens)) {
+            field.append(value.slice(start, match.index));
+            const span = document.createElement('span');
+            start = match.index + match[0].length;
+            span.className = match[0][0] !== '"' ? 'n' : value[start] === ':' ? 'k' : 's';
+            span.textContent = match[0];
+            field.append(span);
+          }
+          field.append(value.slice(start));
+        }
         row.append(field);
       }
       row.tabIndex = 0;
