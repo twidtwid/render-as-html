@@ -74,7 +74,7 @@ The two non-obvious moves: the per-shape and per-primitive contracts load **on d
 
 ## Page shapes
 
-Pick the shape from content signals. Twelve shapes, each with a contract — layout, required primitives, density, what to avoid:
+Pick the shape from content signals. Thirteen shapes, each with a contract — layout, required primitives, density, what to avoid:
 
 | Shape | For | Distinct because |
 |---|---|---|

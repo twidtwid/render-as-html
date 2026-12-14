@@ -155,6 +155,7 @@ Different content wants different bones. Pick the shape first from content signa
 - Source is a long-running build, CI run, agent workflow, or repo observation with phases plus event lines → `execution-log`
 - Source is a slide deck, Keynote/PPT export, presenter script, approval link, or reviewer notes workflow → `deck-review`
 - Source is an `episode.package.json` with `schema_version` starting `podcast-transformer/` → `podcast`
+- Source is a finished `/last30days` run (engine output + synthesis) → `last30days` (build it with `scripts/build-last30days.py`)
 - Ambiguous? Ask.
 
 Explicit user override always wins.
@@ -175,6 +176,7 @@ The picker table is generated from `contracts/shapes.json`. Checklist and podcas
 | `execution-log` | Live or snapshot execution telemetry — branch status, plan progress, event stream, observed state | instrument | `examples/execution-log.html` | `references/shapes/execution-log.md` then the example |
 | `deck-review` | Slide deck review/approval surfaces — status memo, slide preview, per-slide notes, send-back workflow | hybrid | `examples/deck-review.html` | `references/shapes/deck-review.md` then the example |
 | `podcast` | A podcast episode rendered as a briefing alongside a transcript browser | hybrid | `examples/podcast.html` | `references/shapes/podcast.md` then the example |
+| `last30days` | A finished /last30days research run rendered as a brief — stories with pulled quotes, source filter, odds, evidence table | reading | `examples/last30days.html` | `references/shapes/last30days.md`, then write a spec and run `scripts/build-last30days.py` |
 
 Do not invent a shape. Copy the gold HTML for a stub shape. Load the thick reference before building `editorial`, `podcast`, `execution-log`, or `deck-review`.
 
@@ -350,7 +352,7 @@ Dark (via prefers-color-scheme):
    - **A build script never slices an example by line number.** It gets the CSS and base JS from `node <this-skill-dir>/scripts/extract-scaffold.mjs <shape> --part css|js-head|js-foot` (`--json` for all parts), which reads the `/* scaffold:<part>:begin|end */` comments in `examples/<shape>.html`. Only `document` has markers today.
 5. **Pre-save checklist — hard fail, not a vibe check.** Run every item; if any answer is "no" or "I don't know", do not save yet. This is the load-bearing self-review that catches the "styled prose with a link button" failure mode before it ships.
 
-   - **Shape**: I picked one from the contract list (`dashboard` / `document` / `editorial` / `timeline` / `runbook` / `comparison` / `network-map` / `triage-board` / `developer` / `execution-log` / `deck-review` / `podcast`). I did not invent a shape. `<html>` must set `data-shape` to that `contracts/shapes.json` id.
+   - **Shape**: I picked one from the contract list (`dashboard` / `document` / `editorial` / `timeline` / `runbook` / `comparison` / `network-map` / `triage-board` / `developer` / `execution-log` / `deck-review` / `podcast` / `last30days`). I did not invent a shape. `<html>` must set `data-shape` to that `contracts/shapes.json` id.
    - **HTML-native features ≥3**: I can name at least three, specifically, in this artifact. *Not* "it has nice CSS" — concrete interactions: search-with-nav, click-entity-to-highlight, copy-as-prompt, sortable headers, scroll-spy, drag-to-bucket, etc.
    - **Information dimensions ≥4** out of the 8 listed in §The 8 information dimensions.
    - **Flatten test (author self-check, NOT a shipped control)**: I mentally stripped all JS and SVG. What disappeared? If only a hover state changed, this is styled prose, not an artifact — redesign. Do NOT ship a "flatten test" toggle in the delivered artifact — it's a meta-gimmick, not a reader feature.
