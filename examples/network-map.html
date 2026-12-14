@@ -405,10 +405,12 @@ footer {
 
 /* ── iOS / mobile hardening ─────────────────────────────────────── */
 /* 2. Prevent iOS focus-zoom: keep form controls ≥16px on phones */
-@media (max-width: 768px) {
+@media (max-width: 960px), (any-pointer: coarse) {
   input, textarea, select, .search-wrap input {
     font-size: 16px !important;
   }
+}
+@media (max-width: 768px) {
   /* 5. Tap targets: filter chips */
   .chip {
     padding: 8px 14px;
@@ -503,7 +505,7 @@ footer {
 
 <!-- ─── Footer ─────────────────────────────────────── -->
 <footer aria-label="Artifact metadata">
-  <span id="footer-path">examples/network-map.html</span>
+  <span id="footer-path">network-map.html</span>
   <span id="footer-ts"></span>
   <span>23 concepts · 4 clusters · hand-positioned layout</span>
 </footer>
@@ -516,7 +518,7 @@ const writeClipboard = (t) => navigator.clipboard?.writeText
   ? navigator.clipboard.writeText(t)
   : Promise.reject(new Error('clipboard unavailable'));
 // ─── DATA ─────────────────────────────────────────────
-const ARTIFACT_PATH = 'examples/network-map.html';
+const ARTIFACT_PATH = 'network-map.html';
 const DATA_BEGIN = 'BEGIN ARTIFACT STATE DATA';
 const DATA_END = 'END ARTIFACT STATE DATA';
 
@@ -814,6 +816,7 @@ function buildGraph() {
 
 // ─── FOCUS LOGIC ─────────────────────────────────────
 function handleNodeClick(id) {
+  if (!eligible(nodeEls[id].node)) return;
   if (focusedId === id) {
     clearFocus();
     return;
@@ -846,6 +849,7 @@ function applyFocusState() {
 
   EDGES.forEach((e, i) => {
     const key = `${e.s}→${e.t}→${i}`;
+    if (!eligible(nodeEls[e.s].node) || !eligible(nodeEls[e.t].node)) return;
     if (e.s === focusedId || e.t === focusedId) {
       connectedEdges.add(key);
       connectedNodes.add(e.s);
@@ -906,7 +910,9 @@ function updateRail(id) {
       const item = document.createElement('div');
       item.className = 'edge-item';
       item.setAttribute('role', 'button');
-      item.setAttribute('tabindex', '0');
+      const available = eligible(other);
+      item.setAttribute('tabindex', available ? '0' : '-1');
+      item.setAttribute('aria-disabled', String(!available));
       item.setAttribute('aria-label', (isOut ? 'Outgoing' : 'Incoming') + ' connection to ' + (other ? other.label : otherId));
       const rel = document.createElement('span');
       rel.className = 'edge-rel';
@@ -936,7 +942,7 @@ document.querySelectorAll('.chip[data-cluster]').forEach(chip => {
       chip.setAttribute('aria-pressed', 'true');
     }
     byId('chip-clear').classList.toggle('visible', activeChips.size > 0);
-    applyClusterFilter();
+    applyFilters();
   });
 });
 
@@ -947,26 +953,42 @@ byId('chip-clear').addEventListener('click', () => {
     c.setAttribute('aria-pressed', 'false');
   });
   byId('chip-clear').classList.remove('visible');
-  applyClusterFilter();
+  applyFilters();
 });
 
-function applyClusterFilter() {
-  clearFocus();
-  Object.entries(nodeEls).forEach(([id, { g, node }]) => {
-    const hide = activeChips.size > 0 && !activeChips.has(node.cluster);
-    g.style.opacity = hide ? '0.1' : '';
-    g.style.pointerEvents = hide ? 'none' : '';
+function eligible(node) {
+  return (!activeChips.size || activeChips.has(node.cluster)) &&
+    (!searchTerm || [node.label, node.note, clusterLabel(node.cluster)]
+      .some(text => text.toLowerCase().includes(searchTerm)));
+}
+
+// Reapply both filters to the new SVG before restoring focus and the rail.
+function applyFilters() {
+  let firstMatch = null;
+  Object.entries(nodeEls).forEach(([id, { g, circle, node }]) => {
+    const show = eligible(node);
+    const match = show && searchTerm;
+    if (match && !firstMatch) firstMatch = id;
+    g.style.opacity = show ? '' : '0.1';
+    g.style.pointerEvents = show ? '' : 'none';
+    g.setAttribute('tabindex', show ? '0' : '-1');
+    g.setAttribute('aria-disabled', String(!show));
+    circle.setAttribute('stroke', match ? 'var(--accent-2)' : 'var(--paper)');
+    circle.setAttribute('stroke-width', match ? '3' : '2');
   });
-  EDGES.forEach((e, i) => {
-    const key = `${e.s}→${e.t}→${i}`;
-    const { path, label } = edgeEls[key] || {};
-    if (!path) return;
-    const srcHidden = activeChips.size > 0 && !activeChips.has(NODES.find(n=>n.id===e.s)?.cluster);
-    const tgtHidden = activeChips.size > 0 && !activeChips.has(NODES.find(n=>n.id===e.t)?.cluster);
-    const hide = srcHidden || tgtHidden;
-    path.style.opacity  = hide ? '0.05' : '';
-    label.style.opacity = hide ? '0' : '';
+  Object.values(edgeEls).forEach(({ path, label, edge }) => {
+    const show = eligible(nodeEls[edge.s].node) && eligible(nodeEls[edge.t].node);
+    path.style.opacity = show ? '' : '0.05';
+    path.style.pointerEvents = show ? '' : 'none';
+    label.style.opacity = show ? '' : '0';
   });
+  if (focusedId && eligible(nodeEls[focusedId].node)) {
+    applyFocusState();
+    updateRail(focusedId);
+  } else {
+    clearFocus();
+    if (firstMatch) updateRail(firstMatch);
+  }
 }
 
 // ─── SEARCH ──────────────────────────────────────────
@@ -976,51 +998,16 @@ const searchClear = byId('search-clear');
 searchInput.addEventListener('input', () => {
   searchTerm = searchInput.value.trim().toLowerCase();
   searchClear.classList.toggle('visible', searchTerm.length > 0);
-  applySearch();
+  applyFilters();
 });
 
 searchClear.addEventListener('click', () => {
   searchInput.value = '';
   searchTerm = '';
   searchClear.classList.remove('visible');
-  applySearch();
+  applyFilters();
 });
 
-function applySearch() {
-  if (!searchTerm) {
-    Object.values(nodeEls).forEach(({ g, circle, node }) => {
-      g.style.opacity = '';
-      g.style.pointerEvents = '';
-      circle.setAttribute('stroke', 'var(--paper)');
-      circle.setAttribute('stroke-width', '2');
-    });
-    return;
-  }
-  clearFocus();
-  let firstMatch = null;
-  Object.entries(nodeEls).forEach(([id, { g, circle, node }]) => {
-    const match = node.label.toLowerCase().includes(searchTerm)
-      || node.note.toLowerCase().includes(searchTerm)
-      || clusterLabel(node.cluster).toLowerCase().includes(searchTerm);
-    if (match) {
-      if (!firstMatch) firstMatch = id;
-      g.style.opacity = '1';
-      g.style.pointerEvents = '';
-      circle.setAttribute('stroke', 'var(--accent-2)');
-      circle.setAttribute('stroke-width', '3');
-    } else {
-      g.style.opacity = '0.12';
-      g.style.pointerEvents = 'none';
-      circle.setAttribute('stroke', 'var(--paper)');
-      circle.setAttribute('stroke-width', '2');
-    }
-  });
-  if (firstMatch) {
-    updateRail(firstMatch);
-    byId('rail-empty').style.display = 'none';
-    byId('rail-detail').style.display = '';
-  }
-}
 
 // ─── COPY AS PROMPT ──────────────────────────────────
 byId('copy-btn').addEventListener('click', () => {
@@ -1058,11 +1045,7 @@ window.addEventListener('resize', () => {
   clearTimeout(resizeTimer);
   resizeTimer = setTimeout(() => {
     buildGraph();
-    if (focusedId) {
-      applyFocusState();
-      updateRail(focusedId);
-    }
-    applyClusterFilter();
+    applyFilters();
   }, 120);
 });
 
@@ -1076,6 +1059,7 @@ byId('footer-ts').textContent = 'generated ' + new Date().toLocaleString('en-US'
 requestAnimationFrame(() => {
   requestAnimationFrame(() => {
     buildGraph();
+    applyFilters();
   });
 });
 </script>

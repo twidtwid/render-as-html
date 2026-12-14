@@ -54,6 +54,11 @@
   .spark:hover .guide, .spark:hover .guide-dot { opacity: 1; }
   .spark:hover .tip { opacity: 1; }
   .axis-labels { display: flex; justify-content: space-between; font-family: var(--font-mono); font-size: 10px; color: var(--muted); margin-top: 2px; }
+  @media (max-width: 560px) {
+    .cluster { grid-template-columns: minmax(0, 1fr); }
+    .stat { border-right: 0; }
+    .stat + .stat { border-top: 1px solid var(--rule-soft); }
+  }
 </style>
 </head>
 <body>

@@ -614,7 +614,10 @@
   /* ── iOS mobile hardening ── */
 
   /* Prevent iOS focus-zoom: inputs must be ≥16px on phones */
-  @media (max-width: 768px) {
+  @media (max-height: 640px) {
+    .controls-bar { position: static; }
+  }
+  @media (max-width: 960px), (any-pointer: coarse) {
     input, textarea, select, [contenteditable] { font-size: 16px !important; }
     #search-input { font-size: 16px !important; }
     .copy-fallback-textarea { font-size: 16px !important; }

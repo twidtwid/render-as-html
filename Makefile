@@ -2,7 +2,7 @@
 # "does the repo pass?" — CI runs exactly this.
 SHELL := /bin/bash
 
-.PHONY: check test perf tokens versions contracts lint-examples phone
+.PHONY: check test perf tokens versions contracts lint-examples phone browser-tasks
 
 check: test perf tokens versions contracts lint-examples
 	@echo "make check: all gates green"
@@ -35,3 +35,7 @@ lint-examples:
 # zoom iOS). Needs a local Chrome, so it is not part of `check`/CI.
 phone:
 	@fail=0; for f in index.html examples/*.html; do node scripts/phone-check.mjs $$f || fail=1; done; exit $$fail
+
+BROWSER_TASK_FLAGS ?=
+browser-tasks:
+	node scripts/browser-tasks.mjs $(BROWSER_TASK_FLAGS)

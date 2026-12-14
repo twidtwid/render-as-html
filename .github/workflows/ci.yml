@@ -16,3 +16,19 @@ jobs:
         with:
           python-version: "3.12"
       - run: make check
+
+  browser:
+    runs-on: ubuntu-latest
+    env:
+      PHONE_CHECK_CHROME: /usr/bin/google-chrome
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - uses: astral-sh/setup-uv@v5
+        with:
+          python-version: "3.12"
+      - run: test -x "$PHONE_CHECK_CHROME"
+      - run: uv run --with pytest==9.2.0 pytest tests/test_phone_check.py -q
+      - run: make browser-tasks BROWSER_TASK_FLAGS="--generated --round-trip"
