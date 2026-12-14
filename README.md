@@ -37,7 +37,7 @@ My contribution is the opinionated design system and page-shape contracts around
 
 ## Scope
 
-`render-as-html` is a design system and skill for writing and updating standalone HTML artifacts. It does not fetch URLs, parse arbitrary exports, or crawl repos. The one packaged renderer — `bin/render-podcast` — converts podcastextract's `episode.package.json` into the podcast shape's two-file output, and exists only because that workflow is fully deterministic. Every other shape is produced by the skill agent, not a CLI.
+`render-as-html` is a design system and skill for writing and updating standalone HTML artifacts. It does not fetch URLs, parse arbitrary exports, or crawl repos. Two deterministic builders handle structured inputs: `bin/render-podcast` for podcast packages and `scripts/build-last30days.py` for a finished research run. The skill agent authors the other eleven shapes.
 
 ## Architecture
 
@@ -49,21 +49,24 @@ flowchart LR
     SK -->|"load on demand"| REF["references/<br/>shape + primitive contracts"]
     SK --> R{"render path"}
     R -->|"11 agent-authored shapes"| AG["agent writes HTML"]
-    R -->|"podcast (deterministic)"| CLI["bin/render-podcast"]
+    R -->|"podcast package"| CLI["bin/render-podcast"]
+    R -->|"research spec"| BRIEF["scripts/build-last30days.py"]
+    BRIEF --> OUT
     AG --> OUT["self-contained .html<br/>~/Reports/"]
     CLI --> OUT
     OUT -->|"copy-as-prompt round-trip"| SK
 ```
 
-The two non-obvious moves: the per-shape and per-primitive contracts load **on demand** from `references/` (the always-loaded `SKILL.md` stays a routing index), and the **podcast path is the one deterministic CLI** — every other shape is agent-authored against the design-system contracts.
+Contracts load **on demand** from `references/`. The delivered HTML remains the source of truth, including when a builder created the initial file.
 
 ## What's in here
 
 - `SKILL.md` — read this first. Page shapes, design system, canonical primitives, copy-as-prompt, the "would this die outside HTML?" bar. Each shape and primitive carries a compact inline stub; the full contract loads on demand from `references/`.
 - `DESIGN.md` — the canonical design tokens in the [design.md](https://github.com/google-labs-code/design.md) format. The single source of truth for the palette/type that `SKILL.md` and `index.html` derive from. Internal build input, not a user-tunable knob.
 - `index.html` — the design system as a single file (the live link above).
-- `examples/` — fifteen self-contained artifacts: one per page shape (with `podcast-transcript.html` as the podcast sibling view), plus the checklist sub-pattern and canonical-primitives reference. Browse the [example gallery](https://twidtwid.github.io/render-as-html/examples/).
+- `examples/` — sixteen self-contained artifacts: one per page shape (with `podcast-transcript.html` as the podcast sibling view), plus the checklist sub-pattern and canonical-primitives reference. Browse the [example gallery](https://twidtwid.github.io/render-as-html/examples/).
 - `bin/render-podcast` — Python CLI that consumes podcastify's `episode.package.json` and writes a `podcast-at-a-glance.html` + `annotated-transcript.html` pair matching the canonical examples. Usage: `bin/render-podcast <package.json> [-o OUT_DIR]`.
+- `scripts/build-last30days.py` builds a [research brief](references/shapes/last30days.md) at a new path. Usage: `uv run python scripts/build-last30days.py spec.json brief.html`.
 - `bin/og-card.mjs` — renders a 1200×630 social-card PNG from an artifact's own title/description/design tokens via headless Chrome, and with `--inject` writes `og:image`/`twitter:image` into the artifact `<head>` (`node bin/og-card.mjs <artifact.html> --inject`). Required by the publish flow in `SKILL.md` step 8.
 - `tests/` — pytest suite (`uv run --with pytest pytest tests/ -v`) plus the fixture both canonical podcast examples render from.
 - `scripts/perf_harness.py` — optimization harness for skill-token load, renderer speed, primitive coverage, and HTML source-document invariants (`uv run python scripts/perf_harness.py --check`).
@@ -89,6 +92,7 @@ Pick the shape from content signals. Thirteen shapes, each with a contract — l
 | `editorial` | Deep essays, research synthesis, analytical memos | Sustained argument front-to-back, italic thesis, entity inspector rail |
 | <code>execution&#8209;log</code> | Builds, CI runs, repo sweeps, agent workflows | Phase strip + progress + timestamped event stream with filters |
 | <code>deck&#8209;review</code> | Slide deck review and approval workflows | Status memo + slide preview + per-slide notes + send-back export |
+| `last30days` | A completed research run and synthesis | Stories, quotes, source filters, odds, sortable evidence and a watch list |
 | `podcast` | Podcast episodes from the podcastextract pipeline | Briefing + transcript pair, episode hero + thesis + takeaways + claims + term inspector, hide-sidebar focus mode |
 
 ## Canonical primitives

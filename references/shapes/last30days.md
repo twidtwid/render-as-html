@@ -8,7 +8,7 @@ A finished `/last30days` run: the engine's compact output plus the host's synthe
 
 ## How to build
 
-Never hand-write the HTML. Write a spec JSON from the run, then:
+For a first render, write a spec JSON from the finished run and choose a **new** output path. The builder refuses to overwrite existing files.
 
 ```bash
 uv run --python 3.12 scripts/build-last30days.py <spec.json> ~/Reports/<YYYY-MM-DD>-<slug>.html
@@ -16,7 +16,9 @@ node scripts/lint-artifact.mjs ~/Reports/<file>.html
 node scripts/phone-check.mjs ~/Reports/<file>.html --screenshot /tmp/<slug>-phone.png
 ```
 
-To publish, add `"og_image": "<stem>.og.png"` to the spec, rebuild, then run `bin/og-card.mjs <file> --inject` and report-portal `add` + `publish`.
+**After delivery the HTML is the source of truth.** Update a candidate copy of that HTML with the same basename. Keep an unchanged prior copy, preserve story and watch IDs (including through moves), then lint with `--against prior/brief.html candidate/brief.html` and reopen before replacing. A new research run may seed a separate candidate, but reconcile hand edits and review notes before adopting it. The checked-in example is a reproducible fixture, not a user report.
+
+To publish, inject the image into the reviewed HTML with `node bin/og-card.mjs <file> --inject` and run published lint and the sensitivity scan in SKILL.md. Do not rebuild from the spec to add metadata.
 
 ## Layout (mobile-first)
 
@@ -37,7 +39,7 @@ The theme toggle cycles Auto → Light → Dark and is saved in `localStorage` (
 | `tldr[]` | 3–5 sentences, the short version. |
 | `sources[]` | `{id, items, engagement, unit}` from the engine footer. ids: reddit, x, youtube, tiktok, instagram, hackernews, bluesky, threads, polymarket, podcasts, github, web. Drives the bar chart and the glance card. |
 | `total_items`, `freshness`, `top_voices[]`, `glance_odds[]` | At-a-glance card. `freshness` is the engine's thin-evidence warning, if any. |
-| `stories[]` | `{id, headline, sources[], html, quotes[], odds[], scorecard[]}`. One per synthesis paragraph. `html` is trusted `<p>` + `<a>` markup. `sources` drives the source filter. |
+| `stories[]` | `{id, headline, sources[], html, quotes[], odds[], scorecard[]}`. Use unique, stable, whitespace-free IDs distinct from fixed page controls and the `fb-` prefix. Both `html` and `now_html` support only text, `<p>` and `<a href>` without other attributes. All citations require absolute HTTP(S) URLs. `sources` drives the source filter. |
 | `quotes[]` | `{platform, author, url, meta, text, translated?}`. The six best pulled quotes in the whole brief, at most. |
 | `odds[]` | `{value, label, detail, url}`. Percentages only, never dollar volume. |
 | `scorecard[]` | `{k, pitch, now|now_html, status: gap|open|ok}`. Only for a company/product with a fetched pitch. |

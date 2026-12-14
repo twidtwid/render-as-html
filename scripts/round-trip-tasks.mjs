@@ -36,7 +36,10 @@ export async function roundTripTasks(open, check) {
   function state(text, filename) {
     equal('prompt filename', text.startsWith('In ' + filename + ','), true);
     for (const marker of [begin, end]) equal('single ' + marker, text.split(marker).length, 2);
-    const data = text.split('\n' + begin + '\n')[1].split('\n' + end + '\n')[0];
+    const lines = text.split('\n');
+    const start = lines.indexOf(begin);
+    equal('standalone delimiters around one data line', start > 0 && lines.indexOf(end) === start + 2, true);
+    const data = lines[start + 1];
     equal('escaped data lines', data.includes('\n'), false);
     return JSON.parse(data);
   }
@@ -159,6 +162,16 @@ export async function roundTripTasks(open, check) {
   click('#cl-clear');
   equal('live clear', state(preview.value, 'index.html').items, cleared);
   equal('copied clear', state(await denied('#cl-copy', '#cl-export'), 'index.html').items, cleared);
+
+  frame = await open('examples/last30days.html', 382, 580);
+  const watch = get('#watch-list li');
+  input(watch.querySelector('textarea'), tricky);
+  const research = state(await denied('#watch-copy', '#watch-out'), 'last30days.html');
+  equal('unmarked watch note', research.items[0], {
+    id: watch.dataset.id, item: watch.querySelector('label span').textContent, checked: false, note: tricky
+  });
+  const followup = state(await denied('.ask button', '#ask-out'), 'last30days.html');
+  equal('question as data', followup.question, get('.ask span').textContent.trim());
 
   frame = await open('examples/triage-board.html', 375, 800);
   const cols = ['now', 'next', 'later', 'cut'];

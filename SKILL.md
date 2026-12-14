@@ -179,7 +179,7 @@ The picker table is generated from `contracts/shapes.json`. Checklist and podcas
 | `podcast` | A podcast episode rendered as a briefing alongside a transcript browser | hybrid | `examples/podcast.html` | `references/shapes/podcast.md` then the example |
 | `last30days` | A finished /last30days research run rendered as a brief — stories with pulled quotes, source filter, odds, evidence table | reading | `examples/last30days.html` | `references/shapes/last30days.md`, then write a spec and run `scripts/build-last30days.py` |
 
-Do not invent a shape. Copy the gold HTML for a stub shape. Load the thick reference before building `editorial`, `podcast`, `execution-log`, or `deck-review`.
+Do not invent a shape. Copy the gold HTML for a stub shape. Load the thick reference before building `editorial`, `podcast`, `execution-log`, `deck-review`, or `last30days`. Use the research builder only for a first render. Edit the delivered HTML directly via a candidate.
 
 ## Sub-patterns (within shapes, not standalone shapes)
 
@@ -278,7 +278,7 @@ Application is determined by the shape's register, never chosen by the user or s
 
 | Register | Shapes | Display | Body | Size / line-height | Mono usage |
 |---|---|---|---|---|---|
-| **Reading** | `document`, `editorial`, `timeline` | serif, 700, tight tracking | serif | 17–18px / 1.6 | metadata, timestamps, numerals |
+| **Reading** | `document`, `editorial`, `timeline`, `last30days` | serif, 700, tight tracking | serif | 17–18px / 1.6 | metadata, timestamps, numerals |
 | **Instrument** | `dashboard`, `comparison`, `developer`, `execution-log`, `runbook`, `triage-board`, `network-map` | sans, 700 | sans | 14–15px / 1.5 | numerics, code, IDs |
 | **Hybrid** | `deck-review`, `podcast` | serif thesis/display inside compact sans frame | sans + serif prose blocks | 14–17px mixed | transcript turns, terms, episode metadata, review notes |
 
@@ -337,12 +337,12 @@ Dark (via prefers-color-scheme):
    REJECTED:     <1-2 shapes considered but wrong, with one-word reasons>
    PRIMITIVES:   <3-5 primitives this shape needs from §Canonical primitives>
    DIMENSIONS:   <which of the 8 dimensions, aiming for ≥4>
-   READ:         <examples/<shape>.html always; references/shapes/<shape>.md only for editorial, podcast, execution-log, deck-review; references/primitives/<name>.md for each chosen primitive; references/design.md for any multi-zone/sticky-rail/search-heavy build>
+   READ:         <examples/<shape>.html always; references/shapes/<shape>.md only for editorial, podcast, execution-log, deck-review, last30days; references/primitives/<name>.md for each chosen primitive; references/design.md for any multi-zone/sticky-rail/search-heavy build>
    ```
 
    Run the auto-pick rules against the real content first; do not invent a shape; do not pick `editorial` for tabular data with filterable categories (that is `dashboard`).
 
-   **Then actually Read the files named in `READ:` before step 3 — this is not optional.** The gold HTML is the contract for stub shapes. Thick references stay for `editorial`, `podcast`, `execution-log`, and `deck-review`. Building from this picker table alone reintroduces the omega-3 / Magnifica failure modes.
+   **Then actually Read the files named in `READ:` before step 3 — this is not optional.** The gold HTML is the contract for stub shapes. Read the reference when the picker lists one. Building from this picker table alone reintroduces the omega-3 / Magnifica failure modes.
 
 3. **Plan the instrument:**
    - What's the central interaction? (filter? compare? execute? explore?)

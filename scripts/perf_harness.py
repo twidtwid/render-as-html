@@ -64,7 +64,7 @@ SHAPE_FILES = [
     "dashboard.html", "document.html", "editorial.html", "timeline.html",
     "runbook.html", "comparison.html", "network-map.html", "triage-board.html",
     "developer.html", "execution-log.html", "deck-review.html", "podcast.html",
-    "podcast-transcript.html", "checklist.html",
+    "podcast-transcript.html", "checklist.html", "last30days.html",
 ]
 
 def _load_contract_json(rel: str) -> dict:
@@ -482,7 +482,7 @@ def analyze_self_contained() -> dict:
 # 6. Shape registry coverage
 # ---------------------------------------------------------------------------
 
-THICK_SHAPES = {"editorial", "podcast", "execution-log", "deck-review"}
+THICK_SHAPES = {"editorial", "podcast", "execution-log", "deck-review", "last30days"}
 
 
 def analyze_shapes() -> dict:

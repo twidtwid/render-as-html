@@ -19,7 +19,7 @@ const FEATURE_KEYS = new Set([
   "hide_sidebar",
 ]);
 const NOT_SHAPES = new Set(["checklist", "podcast-transcript"]);
-const THICK_SHAPES = new Set(["editorial", "podcast", "execution-log", "deck-review"]);
+const THICK_SHAPES = new Set(["editorial", "podcast", "execution-log", "deck-review", "last30days"]);
 const STALE_COUNTS = [
   "Nine page shapes",
   "nine chart and table primitives",
