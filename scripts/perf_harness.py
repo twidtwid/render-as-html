@@ -455,6 +455,7 @@ def analyze_cli(extra_fixture: Path | None = None) -> dict:
 # Resource-LOADING external refs are violations. Anchor href="https://..." is
 # navigation, not a request, so it is allowed and not matched here.
 _EXTERNAL_RESOURCE_RES = [
+    re.compile(r"""<(?:iframe|img|source)\b[^>]*\s(?:src|srcset)\s*=\s*(?:["'][^"']*?)?(?:https?:)?//""", re.I),
     re.compile(r"<script[^>]+src=['\"]https?:", re.I),
     re.compile(r"<link[^>]+href=['\"]https?:", re.I),
     re.compile(r"<img[^>]+src=['\"]https?:", re.I),

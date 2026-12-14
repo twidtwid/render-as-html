@@ -16,6 +16,8 @@ import html
 import json
 import os
 import sys
+import re
+import tempfile
 from pathlib import Path
 
 # Must match SKILL.md frontmatter — enforced by scripts/check-versions.mjs
@@ -45,6 +47,59 @@ def load_template_style() -> str:
     if style_start == -1 or style_end == -1:
         raise RuntimeError(f"template has no <style> block: {TEMPLATE_PATH}")
     return template[style_start:style_end + len("</style>")]
+
+
+def public_package(pkg):
+    """Project before rendering, not just before serializing the data island."""
+    def fields(row, keys):
+        result = {}
+        for key in keys.split():
+            if key not in row:
+                continue
+            value = row[key]
+            if key in ("hosts", "guests"):
+                if not isinstance(value, list) or not all(isinstance(v, str) for v in value):
+                    raise ValueError("Invalid speaker list")
+            elif isinstance(value, (dict, list)):
+                raise ValueError("Unexpected nested field")
+            result[key] = value
+        return result
+
+    out = fields(pkg, "schema schema_version bottom_line")
+    out["episode"] = fields(pkg["episode"], "title short_title podcast_title episode_number duration_seconds "
+                            "published_at description bottom_line episode_url hosts guests")
+    for key, names in {
+        "takeaways": "takeaway text", "claims": "topic title claim text evidence",
+        "terms": "term name category confidence notes url", "links": "label note url",
+        "read_next": "label note url", "chapters": "title timestamp anchor_id turn_index turn_id",
+        "turns": "id speaker text timestamp word_count",
+    }.items():
+        out[key] = [row if key == "takeaways" and isinstance(row, str) else fields(row, names)
+                    for row in pkg.get(key) or []]
+    if re.search(r"(?:/Users/|/home/|~/|file://|[A-Za-z]:\\\\Users\\\\)", json.dumps(out), re.I):
+        raise ValueError("Local path in public data")
+    return out
+
+
+def chapter_map(pkg):
+    turns = pkg.get("turns") or []
+    indices = {t["id"]: i for i, t in enumerate(turns) if t.get("id")}
+    used = {"episode-data", "theme-toggle", "inspector-toggle"}
+    chapters = []
+    for pos, chapter in enumerate(pkg.get("chapters") or [], 1):
+        index = chapter.get("turn_index")
+        if type(index) is not int or not 0 <= index < len(turns):
+            index = indices.get(chapter.get("turn_id"))
+        if index is None:
+            continue  # No known turn: do not invent a position.
+        anchor = chapter.get("anchor_id") or ""
+        if not re.fullmatch(r"[A-Za-z][A-Za-z0-9_-]*", anchor) or anchor in used:
+            anchor = f"chapter-{pos}"
+            while anchor in used:
+                anchor += "-alt"
+        used.add(anchor)
+        chapters.append((index, anchor, chapter))
+    return chapters
 
 
 def episode_data_island(pkg: dict) -> str:
@@ -426,18 +481,10 @@ def render_transcript(package_path: Path, pkg: dict | None = None, style_block: 
     if episode_url:
         source_tab = f'<a class="folder-tab external listen" href="{esc(episode_url)}" target="_blank" rel="noopener noreferrer">Source <span class="ext" aria-hidden="true">↗</span></a>'
 
-    # Index chapters by their turn_index so we know where to insert chapter breaks.
-    chapters = pkg.get("chapters") or []
-    turn_index_to_chapter: dict[int, dict] = {}
-    for c in chapters:
-        ti = c.get("turn_index")
-        if isinstance(ti, int):
-            turn_index_to_chapter[ti] = c
-
-    # Chapter rail
+    by_turn = {}
     rail_items: list[str] = []
-    for c in chapters:
-        anchor = esc(c.get("anchor_id") or "")
+    for index, anchor, c in chapter_map(pkg):
+        by_turn.setdefault(index, []).append((anchor, c))
         ts = esc(c.get("timestamp") or "")
         ctitle = esc(c.get("title") or "")
         rail_items.append(f'<li><a href="#{anchor}"><time>{ts}</time><span class="ch-title">{ctitle}</span></a></li>')
@@ -446,9 +493,7 @@ def render_transcript(package_path: Path, pkg: dict | None = None, style_block: 
     body_parts: list[str] = []
     prev_speaker: str | None = None
     for i, turn in enumerate(pkg.get("turns") or []):
-        if i in turn_index_to_chapter:
-            c = turn_index_to_chapter[i]
-            anchor = esc(c.get("anchor_id") or f"chapter-{i}")
+        for anchor, c in by_turn.get(i, []):
             ts = esc(c.get("timestamp") or "")
             ctitle = esc(c.get("title") or "")
             body_parts.append(
@@ -579,7 +624,7 @@ def render_briefing(package_path: Path, pkg: dict | None = None, style_block: st
     if published_at:
         meta_parts.append(esc(published_at))
     if hosts:
-        meta_parts.append(f"{esc(hosts[0])} (host)")
+        meta_parts.extend(f"{esc(host)} (host)" for host in hosts)
     if guests:
         label = "guest" if len(guests) == 1 else "guests"
         meta_parts.append(f"{esc(', '.join(str(g) for g in guests))} ({label})")
@@ -607,10 +652,11 @@ def render_briefing(package_path: Path, pkg: dict | None = None, style_block: st
     host_card = ""
     if hosts:
         host_fallback = f"Host of <em>{esc(podcast_title)}</em>." if podcast_title else ""
+        host_rows = "\n".join(profile(host, host_fallback) for host in hosts)
         host_card = f'''
     <section class="card profile-card">
-      <div class="label">About the host</div>
-{profile(hosts[0], host_fallback)}
+      <div class="label">About the host{"s" if len(hosts) > 1 else ""}</div>
+{host_rows}
     </section>'''
 
     guest_card = ""
@@ -631,8 +677,11 @@ def render_briefing(package_path: Path, pkg: dict | None = None, style_block: st
     # Episode URL is already on the topbar Listen tab; don't duplicate here.
     next_items: list[str] = []
     next_items.append(
-        '<li><a href="annotated-transcript.html"><span class="label">Full annotated transcript<span class="next-note">Side-by-side chapter rail and search.</span></span><span class="arrow">→</span></a></li>'
+        '<li><a href="annotated-transcript.html"><span class="label">Full annotated transcript<span class="next-note">Jump to a chapter or use browser Find.</span></span><span class="arrow">→</span></a></li>'
     )
+    for _, anchor, chapter in chapter_map(pkg):
+        label = esc(chapter.get("title") or anchor)
+        next_items.append(f'<li><a href="annotated-transcript.html#{anchor}"><span class="label">{label}</span></a></li>')
     for link in (pkg.get("links") or pkg.get("read_next") or [])[:4]:
         label = esc(link.get("label") or link.get("url"))
         note = esc(link.get("note") or "")
@@ -765,6 +814,55 @@ inspectorToggle.addEventListener('click', () => {{
     return html_out
 
 
+def write_pair(out_dir, pages, replace=False):
+    """Stage together and roll back completed swaps on failure. Not crash-atomic."""
+    out_dir.mkdir(parents=True, exist_ok=True)
+    with tempfile.TemporaryDirectory(dir=out_dir, prefix=".podcast-") as tmp:
+        stage = Path(tmp)
+        changes = []
+        for name, content in pages.items():
+            dest = out_dir / name
+            if dest.is_symlink() or (dest.exists() and not dest.is_file()):
+                raise ValueError("Unsafe destination")
+            if not content.rstrip().endswith("</html>") or 'id="episode-data"' not in content:
+                raise ValueError("Incomplete page")
+            candidate = stage / name
+            candidate.write_text(content, encoding="utf-8")
+            backup = None
+            if dest.exists():
+                if dest.read_bytes() == candidate.read_bytes():
+                    continue
+                if not replace:
+                    raise FileExistsError(name)
+                backup = stage / (name + ".prior")
+                os.link(dest, backup)
+            changes.append((candidate, dest, backup))
+        installed = []
+        try:
+            for candidate, dest, backup in changes:
+                if backup is None:
+                    os.link(candidate, dest)  # never overwrite a concurrent creator
+                else:
+                    if not os.path.samestat(backup.stat(), dest.lstat()):
+                        raise FileExistsError(dest.name)
+                    os.replace(candidate, dest)
+                installed.append((dest, backup))
+        except BaseException:
+            for dest, backup in reversed(installed):
+                if backup is None:
+                    dest.unlink()
+                else:
+                    try:
+                        os.replace(backup, dest)
+                    except OSError:
+                        # Keep a recovery copy outside the temporary directory.
+                        recovery = out_dir / (stage.name + "-" + backup.name)
+                        os.link(backup, recovery)
+                        print(f"Restore failed; prior page retained as {recovery.name}", file=sys.stderr)
+                        raise
+            raise
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(
         prog="render-podcast",
@@ -775,6 +873,8 @@ def main(argv: list[str] | None = None) -> int:
         "-o", "--output-dir", type=Path, default=None,
         help="output directory (default: alongside the package file)",
     )
+    parser.add_argument("--replace", action="store_true", help="Explicitly replace changed pages, including hand edits")
+    parser.add_argument("--public", action="store_true", help="Render only reviewed package fields in a separate directory")
     args = parser.parse_args(argv)
 
     package_path = args.package.resolve()
@@ -787,22 +887,40 @@ def main(argv: list[str] | None = None) -> int:
         return 1
 
     out_dir = (args.output_dir or package_path.parent).resolve()
-    out_dir.mkdir(parents=True, exist_ok=True)
+    if args.public and out_dir == package_path.parent:
+        parser.error("--public requires a separate output directory")
 
     try:
         pkg = load_package(package_path)
     except json.JSONDecodeError as e:
         print(f"invalid JSON in {package_path}: {e}", file=sys.stderr)
         return 1
-    if not isinstance(pkg, dict) or "episode" not in pkg:
+    if not isinstance(pkg, dict) or not isinstance(pkg.get("episode"), dict):
         print(f"package missing top-level 'episode' object: {package_path}", file=sys.stderr)
         return 1
 
     style_block = load_template_style()
     briefing_path = out_dir / "podcast-at-a-glance.html"
     transcript_path = out_dir / "annotated-transcript.html"
-    briefing_path.write_text(render_briefing(package_path, pkg, style_block), encoding="utf-8")
-    transcript_path.write_text(render_transcript(package_path, pkg, style_block), encoding="utf-8")
+    try:
+        if package_path in (briefing_path, transcript_path):
+            raise ValueError("Cannot replace source")
+        if args.public:
+            pkg = public_package(pkg)
+        pages = {
+            briefing_path.name: render_briefing(package_path, pkg, style_block),
+            transcript_path.name: render_transcript(package_path, pkg, style_block),
+        }
+        if args.public:
+            pages = {name: page.replace('id="episode-data"', 'id="episode-data" data-scope="public-v1"', 1)
+                     for name, page in pages.items()}
+        write_pair(out_dir, pages, args.replace)
+    except FileExistsError:
+        print("Output differs. Edit the HTML directly, use a fresh directory, or explicitly --replace.", file=sys.stderr)
+        return 1
+    except (OSError, ValueError, TypeError, KeyError, AttributeError) as exc:
+        print(f"Cannot build podcast pair ({type(exc).__name__}); check input fields and output directory.", file=sys.stderr)
+        return 1
     print(briefing_path)
     print(transcript_path)
     return 0

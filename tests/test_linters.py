@@ -672,3 +672,12 @@ def test_review_contracts_copy_prompt_trigger_is_per_button(tmp_path):
     assert "copy-as-prompt output must delimit" not in (r.stdout + r.stderr), (
         "a prose mention after an unrelated button must not trigger the delimiter rule"
     )
+
+
+@pytest.mark.parametrize("element", ['<iframe src="//example.invalid/view"></iframe>',
+                                    '<img srcset="small.png 1x, https://example.invalid/large.png 2x">'])
+def test_external_embeds(tmp_path, element):
+    page = tmp_path / "embedded.html"
+    page.write_text((REPO / "examples/document.html").read_text().replace("</body>", element + "</body>"))
+    result = _run("scripts/lint-artifact.mjs", str(page))
+    assert result.returncode == 1 and "external resource" in result.stdout + result.stderr

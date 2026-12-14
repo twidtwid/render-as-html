@@ -47,7 +47,7 @@ Never render off a WebFetch summary. Magnifica (2026-05-25) shipped a TOC plus q
 
 ### Sharing and publish scan
 
-Serve the file however you want. Before a public publish, list credential strings, LAN IPs, `/Users/` paths, and personal info to the user.
+Publish: scan text and JSON for secrets, LAN IPs, paths and PII. Block and report types/locations only. Review `--public` podcast copies.
 
 ## The bar (read this every time)
 

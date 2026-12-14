@@ -37,6 +37,7 @@ export const SHAPE_FEATURES = {
 
 // Resource-LOADING external refs only. Anchor href="https://" is navigation, allowed.
 export const EXTERNAL_RESOURCE = [
+  /<(?:iframe|img|source)\b[^>]*\s(?:src|srcset)\s*=\s*(?:["'][^"']*?)?(?:https?:)?\/\//i,
   /<script[^>]+src=['"]https?:/i,
   /<link[^>]+href=['"]https?:/i,
   /<img[^>]+src=['"]https?:/i,
@@ -52,7 +53,7 @@ export function hasMeta(html, attr, value) {
 }
 
 export function attrValue(tag, attr) {
-  return tag.match(new RegExp(`\\b${attr}=["']([^"']*)["']`, "i"))?.[1] || "";
+  return tag.match(new RegExp('\\s' + attr + '\\s*=\\s*(["\\x27])([\\s\\S]*?)\\1', 'i'))?.[2] || "";
 }
 
 export function hasAccessibleName(html, tag) {

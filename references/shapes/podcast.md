@@ -25,8 +25,12 @@ Unknown future fields must be ignored. They must never break rendering.
 
 The podcast shape always produces two sibling files in the same directory:
 
-- `podcast-at-a-glance.html` or `outputs.summary_html`
-- `annotated-transcript.html` or `outputs.annotated_transcript_html`
+- `podcast-at-a-glance.html`
+- `annotated-transcript.html`
+
+Use `uv run python bin/render-podcast episode.package.json -o draft/`. Identical reruns are harmless. Once handed off, edit the HTML directly. Regenerate into a fresh directory and compare; only use `--replace` if discarding the destination edits is explicitly intended. Both pages are staged first; a failed second replacement rolls back the first. This does not make two filesystem operations crash-atomic.
+
+Keep the original package and local pages private. For publication use `--public -o shared/` in a separate, empty directory. This projects known display fields before rendering both the visible document and its embedded source. It cannot redact personal information inside approved prose. Review both pages including JSON, reconcile any local HTML edits, inject cards and run `--published` lint on each. The scope marker identifies the projection, not proof of a human review.
 
 Both files must be standalone source documents:
 
@@ -34,7 +38,7 @@ Both files must be standalone source documents:
 - They include `<link rel="icon" href="data:,">`.
 - They emit the required summary-card metadata from the global Output contract.
 - They do not emit `og:image`, `twitter:image`, or `summary_large_image` unless a real hosted sibling thumbnail exists.
-- They embed the same package JSON as `<script type="application/json" id="episode-data">...</script>`, escaping `<`, `>`, and `&` so `</script>` cannot terminate the data island.
+- They embed the same local package JSON (episode_dir reduced to its basename) or the same public projection as `<script type="application/json" id="episode-data">...</script>`, escaping `<`, `>`, and `&` so `</script>` cannot terminate the data island.
 - The colophon footer is outside the main grid container.
 
 ## Briefing Layout

@@ -74,7 +74,7 @@ function lintOne(file) {
   // --- self-containment (publish + file:// invariant) ---
   for (const rx of EXTERNAL_RESOURCE) {
     const m = html.match(rx);
-    if (m) fails.push(`loads an external resource (no CDN/fonts/analytics by default): ${m[0].slice(0, 60)}`);
+    if (m) fails.push(`loads an external resource (no CDN/fonts/analytics by default)`);
   }
 
   // --- head hygiene ---
@@ -92,8 +92,27 @@ function lintOne(file) {
   // Otherwise it's optional but flagged (a bare file:// has no hosted sibling).
   const hasImageCard = /\bog:image\b|\btwitter:image\b|summary_large_image/i.test(html);
   if (opts.published) {
-    if (!/property=["']og:image["']/i.test(html))
-      fails.push("published artifact missing og:image — run bin/og-card.mjs <file> --inject to make the social card <stem>.og.png (+og:image/twitter:image naming it, twitter:card=summary_large_image)");
+    const head = html.match(/<head\b[^>]*>([\s\S]*?)<\/head>/i)?.[1] || '';
+    const tags = head.match(/<meta\b[^>]*>/gi) || [];
+    for (const key of ['og:image','twitter:image','twitter:card']) {
+      const matches = tags.filter(t => attrValue(t, key === 'og:image' ? 'property' : 'name').toLowerCase() === key);
+      const value = attrValue(matches[0] || '', 'content').trim();
+      if (matches.length !== 1 || !value) fails.push('Expected one nonempty ' + key);
+      else if (key === 'twitter:card') {
+        if (value !== 'summary_large_image') fails.push('Expected summary_large_image');
+      } else if (!/^https?:\/\/[^/ ]+/i.test(value)) {
+        try {
+          const name = decodeURIComponent(value);
+          if (!name || name !== path.basename(name) || !/\.(?:png|jpeg|jpg|webp)$/i.test(name)) throw Error();
+          const asset = fs.lstatSync(path.join(path.dirname(file), name));
+          if (!asset.isFile() || !asset.size) throw Error();
+        } catch { fails.push(key + ': missing or invalid sibling image'); }
+      }
+    }
+    for (const tag of html.match(/<script\b[^>]*>/gi) || []) {
+      if (attrValue(tag, 'id') === 'episode-data' && attrValue(tag, 'data-scope') !== 'public-v1')
+        fails.push('Private podcast data: render --public in a separate directory before publishing.');
+    }
   } else if (hasImageCard) {
     warns.push("image-card metadata present — valid only if the sibling card image (<stem>.og.png) is hosted beside the page (publish path); breaks file:// self-containment otherwise. Lint with --published once hosted.");
   }

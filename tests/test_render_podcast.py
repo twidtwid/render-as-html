@@ -347,3 +347,70 @@ def test_every_guest_gets_a_card_row_with_their_own_bio(tmp_path):
     assert "Ada Park" in cards and "Sam Rivera" in cards
     assert "Chief designer at Example Co." in cards
     assert "EPISODE-DESCRIPTION-MARKER" not in cards
+
+
+def test_pair_repeats_edits_and_rollback(tmp_path, monkeypatch):
+    rp = _load_renderer()
+    args = [str(FIXTURE), "-o", str(tmp_path)]
+    paths = [tmp_path / name for name in ("podcast-at-a-glance.html", "annotated-transcript.html")]
+    paths[1].write_text("transcript draft")
+    assert rp.main(args) == 1 and not paths[0].exists()
+    assert paths[1].read_text() == "transcript draft"
+    assert rp.main(args + ["--replace"]) == 0
+    assert rp.main(args) == 0
+    for i, path in enumerate(paths):
+        path.write_text(f"edited page {i}")
+    before = [p.read_bytes() for p in paths]
+    assert rp.main(args) == 1
+    assert before == [p.read_bytes() for p in paths]
+    replace = rp.os.replace
+
+    def fail_second(src, dest):
+        if dest == paths[1]:
+            raise OSError("synthetic second swap failure")
+        replace(src, dest)
+
+    monkeypatch.setattr(rp.os, "replace", fail_second)
+    assert rp.main(args + ["--replace"]) == 1
+    assert before == [p.read_bytes() for p in paths]
+
+
+def test_pair_chapter_projection_and_navigation(tmp_path):
+    import re
+    rp = _load_renderer()
+    pkg = json.loads(FIXTURE.read_text())
+    pkg["episode"]["hosts"].append("Second Host")
+    pkg["private"] = "NOT-FOR-PUBLICATION"
+    pkg["turns"][0]["notes"] = {"path": "/Users/synthetic/archive"}
+    pkg["chapters"].extend([
+        {"turn_index": 1, "title": "Café #1", "anchor_id": "ch-thesis"},
+        {"turn_index": 1, "title": "Café #1", "anchor_id": "é / ?"},
+        {"turn_index": 3, "title": "No timestamp"},
+        {"turn_index": 500, "title": "Unmapped"},
+    ])
+    source = tmp_path / "episode.json"
+    source.write_text(json.dumps(pkg))
+    public = tmp_path / "shared"
+    assert rp.main([str(source), "-o", str(tmp_path)]) == 0
+    assert rp.main([str(source), "--public", "-o", str(public)]) == 0
+    for path in public.glob("*.html"):
+        page = path.read_text()
+        private = (tmp_path / path.name).read_text()
+        assert "NOT-FOR-PUBLICATION" in private and "/Users/synthetic/archive" in private
+        island = json.loads(re.search(r'id="episode-data" data-scope="public-v1">(.*?)</script>', page)[1])
+        assert "private" not in island and "notes" not in island["turns"][0]
+        assert "NOT-FOR-PUBLICATION" not in page and "/Users/" not in page
+    briefing = (public / "podcast-at-a-glance.html").read_text()
+    assert "Second Host (host)" in briefing and ">Second Host</div>" in briefing
+    assert "rail and search" not in briefing
+    for directory, first, second in [(public, "podcast-at-a-glance.html", "annotated-transcript.html"),
+                                     (REPO / "examples", "podcast.html", "podcast-transcript.html")]:
+        page, transcript = [(directory / name).read_text() for name in (first, second)]
+        assert f'href="{second}"' in page and f'href="{first}"' in transcript
+        ids = re.findall(r'\bid="([^"]+)"', transcript)
+        assert len(ids) == len(set(ids))
+        targets = re.findall(r'href="#([^"]+)"', transcript)
+        assert targets and all(t in ids for t in targets)
+        if directory == public:
+            assert len(targets) == len(pkg["chapters"]) - 1
+            assert re.findall(r'href="annotated-transcript.html#([^"]+)"', page) == targets
