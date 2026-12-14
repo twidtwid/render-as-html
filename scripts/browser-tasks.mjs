@@ -9,6 +9,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { execFileSync, spawn } from 'node:child_process';
 import { once } from 'node:events';
+import { setTimeout as delay } from 'node:timers/promises';
 import { fileURLToPath } from 'node:url';
 import { findChrome, measure } from './phone-check.mjs';
 
@@ -114,6 +115,16 @@ async function suite(files, sizes, measure, fixtures, roundTripTasks) {
   }
 
   async function shortScreens() {
+    const phone = await open('examples/triage-board.html', 320, 568);
+    const search = phone.document.querySelector('#search');
+    search.value = 'linter';
+    search.dispatchEvent(new phone.Event('input', { bubbles: true }));
+    await layout();
+    geometry(phone);
+    const clear = phone.document.querySelector('#search-clear');
+    check(clear.offsetWidth > 0, 'clear search visible', clear.offsetWidth, '>0');
+    await target(clear);
+
     const win = await open('examples/triage-board.html', 594, 368);
     const query = selector => win.document.querySelector(selector);
     const move = query('.card-move-select');
@@ -318,6 +329,20 @@ function pages() {
   return pages;
 }
 
+async function removeProfile(profile) {
+  // Chrome helpers can recreate files during traversal. Restart at the root
+  // so each attempt sees late writes, including new files under Default/.
+  for (let attempt = 0; ; attempt++) {
+    try {
+      await fs.promises.rm(profile, { recursive: true, force: true });
+      return;
+    } catch (error) {
+      if (attempt >= 6 || !['ENOTEMPTY', 'EBUSY', 'EPERM'].includes(error.code)) throw error;
+      await delay(100 * (attempt + 1));
+    }
+  }
+}
+
 async function main() {
   const args = process.argv.slice(2);
   const serve = args[0] === '--serve';
@@ -348,11 +373,12 @@ async function main() {
   const profile = fs.mkdtempSync(path.join(os.tmpdir(), 'browser-tasks-'));
   const child = spawn(chrome, ['--headless=new', '--disable-gpu', '--hide-scrollbars',
     '--no-first-run', '--user-data-dir=' + profile, '--window-size=1500,1300', url], { stdio: 'ignore' });
+  const closed = once(child, 'close');
   let timer;
   try {
     const [body] = await Promise.race([
       once(server, 'result'),
-      once(child, 'exit').then(() => { throw Error('Chrome exited before reporting'); }),
+      closed.then(() => { throw Error('Chrome exited before reporting'); }),
       new Promise((_, reject) => { timer = setTimeout(() => reject(Error('Browser timed out')), 180000); }),
     ]);
     const report = JSON.parse(body);
@@ -368,11 +394,15 @@ async function main() {
     clearTimeout(timer);
     server.close();
     server.closeAllConnections();
-    if (child.pid && child.exitCode === null && !child.signalCode) {
-      child.kill();
-      await once(child, 'exit');
+    try {
+      if (child.pid && child.exitCode === null && !child.signalCode) {
+        child.kill('SIGTERM');
+        const force = setTimeout(() => child.kill('SIGKILL'), 5000);
+        try { await closed; } finally { clearTimeout(force); }
+      }
+    } finally {
+      await removeProfile(profile);
     }
-    fs.rmSync(profile, { recursive: true, force: true, maxRetries: 3 });
   }
 }
 

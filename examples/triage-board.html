@@ -500,8 +500,11 @@ body {
     min-height: auto;
   }
   .topbar-inner { flex-direction: column; gap: 8px; align-items: flex-start; }
+  .topbar-inner > * { min-width: 0; max-width: 100%; overflow-wrap: anywhere; }
+  .topbar h1 { white-space: normal; }
   .search-wrap { margin-left: 0; width: 100%; }
-  #search { width: 100%; }
+  #search { flex: 1; min-width: 0; }
+  #search-clear { flex: none; }
   .export-bar-inner { flex-direction: column; align-items: flex-start; gap: 8px; }
   /* Always show move controls on small screens regardless of hover capability */
   .card-move-wrap { display: flex; }
