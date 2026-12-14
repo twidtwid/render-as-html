@@ -439,6 +439,9 @@ def test_js_python_vocabulary_parity():
 
     assert [list(x) for x in h._REQUIRED_META] == js["meta"]
     assert set(h._HTML_NATIVE_FEATURES) == set(js["features"])
+    import re
+    for snippet in ["btn.classList.toggle('active')", "el.classList.add('copied')"]:
+        assert not re.search(js["features"]["cross_highlight"], snippet, re.I)
 
     # Normalization: Python's raw strings are delimited with `"`, so any `"`
     # inside a character class must be written `\"` to satisfy the tokenizer

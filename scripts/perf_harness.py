@@ -583,7 +583,7 @@ _HTML_NATIVE_FEATURES = {
     "drag": r"\bdraggable\b|dragstart|dragover|drop\(",
     "toggle": r"aria-pressed|type=[\"']checkbox[\"']",
     "textarea": r"<textarea\b",
-    "cross_highlight": r"scrollIntoView|IntersectionObserver|classList\.(?:add|toggle)\(",
+    "cross_highlight": r"scrollIntoView|IntersectionObserver|addEventListener\(['\x22]scroll['\x22][\s\S]{0,250}onScroll\(\)|classList\.(?:add|toggle)\(\s*['\x22](?:focused|highlight|lit|dim)['\x22]",
 }
 
 

@@ -73,7 +73,7 @@
   <div class="tile">
     <div class="tile-head">
       <div class="tile-title">Auth events by outcome</div>
-      <div class="tile-meta">last 14 days · 18,420 total</div>
+      <div class="tile-meta">Last 14 days</div>
     </div>
     <div class="legend-chips" id="chips"></div>
     <div class="chart-wrap">
@@ -94,7 +94,7 @@
 <script>
   const today = new Date('2026-05-20');
   const days = [];
-  for (let i = 13; i >= 0; i--) { const d = new Date(today); d.setDate(today.getDate() - i); days.push(d); }
+  for (let i = 13; i >= 0; i--) { const d = new Date(today); d.setUTCDate(today.getUTCDate() - i); days.push(d); }
   const data = [
     { success:980,  rateLimited:45,  denied:22, error:8  },
     { success:1020, rateLimited:38,  denied:18, error:12 },
@@ -125,12 +125,15 @@
   function renderChips() {
     const root = document.getElementById('chips');
     const totals = totalsByCategory();
+    const visible = [...active].reduce((sum, key) => sum + totals[key], 0);
+    document.querySelector('.tile-meta').textContent = 'Last 14 days · ' + visible.toLocaleString('en-US') + ' total';
     root.innerHTML = '';
     categories.forEach(c => {
       const btn = document.createElement('button');
+      btn.setAttribute('aria-pressed', active.has(c.key));
       btn.className = 'chip' + (active.has(c.key) ? '' : ' dim');
       btn.innerHTML = `<span class="swatch" style="background:${c.color}"></span><span>${c.label}</span><span class="ct">${totals[c.key].toLocaleString()}</span>`;
-      btn.addEventListener('click', () => { if (active.has(c.key)) { if (active.size>1) active.delete(c.key); } else active.add(c.key); renderAll(); });
+      btn.addEventListener('click', () => { if (active.has(c.key)) { if (active.size>1) active.delete(c.key); } else active.add(c.key); renderAll(); root.children[categories.indexOf(c)].focus(); });
       root.appendChild(btn);
     });
   }
@@ -139,7 +142,7 @@
     const steps = 5;
     for (let i=0; i<steps; i++) { const v = max*(1-i/(steps-1)); const s=document.createElement('span'); s.textContent = v>=1000 ? (v/1000).toFixed(1)+'k' : Math.round(v); ya.appendChild(s); }
     const xa = document.getElementById('xAxis'); xa.innerHTML = '';
-    days.forEach((d,i) => { const s=document.createElement('span'); s.textContent = (i%2===0) ? `${d.getDate()}` : ''; xa.appendChild(s); });
+    days.forEach((d,i) => { const s=document.createElement('span'); s.textContent = (i%2===0) ? `${d.getUTCDate()}` : ''; xa.appendChild(s); });
   }
   function renderBars(max) {
     const root = document.getElementById('bars'); root.innerHTML = '';
@@ -157,7 +160,7 @@
       col.addEventListener('mouseenter', () => {
         document.querySelectorAll('.bar-col').forEach(b => b.classList.remove('focused'));
         col.classList.add('focused');
-        const dayLabel = `${days[i].toLocaleDateString('en-US',{weekday:'short'})} ${monthFmt[days[i].getMonth()]} ${days[i].getDate()}`;
+        const dayLabel = `${days[i].toLocaleDateString('en-US',{weekday:'short',timeZone:'UTC'})} ${monthFmt[days[i].getUTCMonth()]} ${days[i].getUTCDate()}`;
         let rows = ''; let total = 0;
         categories.forEach(c => { if (!active.has(c.key)) return; total += d[c.key]; rows += `<div class="tip-row"><span class="tip-sw" style="background:${c.color}"></span><span>${c.label}</span><span>${d[c.key].toLocaleString()}</span></div>`; });
         tip.innerHTML = `<div class="tip-head">${dayLabel}</div>${rows}<div class="tip-total"><span>total</span><span>${total.toLocaleString()}</span></div>`;

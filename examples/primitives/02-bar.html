@@ -104,7 +104,7 @@
     el.innerHTML = '';
     rows.forEach((d, i) => {
       const pct = (d.value / max) * 100;
-      const altClass = i === 0 ? ' alt' : '';
+      const altClass = d.value === max ? ' alt' : '';
       const deltaClass = d.delta > 0 ? 'up' : d.delta < 0 ? 'down' : '';
       const deltaTxt = d.delta === 0 ? '·' : (d.delta > 0 ? '▲' : '▼') + Math.abs(d.delta) + '%';
       const row = document.createElement('div');

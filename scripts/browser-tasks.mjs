@@ -27,6 +27,11 @@ async function suite(files, sizes, measure, fixtures, roundTripTasks) {
   const frame = document.querySelector('iframe');
   const out = document.querySelector('pre');
   let file, size;
+  const covered = new Set();
+  function taskCheck(...args) {
+    covered.add(file);
+    check(...args);
+  }
   function check(condition, action, actual = condition, expected = true) {
     report.checks++;
     if (!condition) report.failures.push({ file, size, action, actual, expected });
@@ -221,7 +226,7 @@ async function suite(files, sizes, measure, fixtures, roundTripTasks) {
     const win = await open('examples/network-map.html', 951, 585);
     const query = selector => win.document.querySelector(selector);
     const node = () => query('.node-group[data-id="s-document"]');
-    const selected = action => check(node().classList.contains('focused') &&
+    const selected = action => taskCheck(node().classList.contains('focused') &&
       query('#rail-detail').offsetWidth && query('#rail-name').textContent === 'document',
       action, query('.node-group.focused')?.dataset.id || 'none', 's-document');
     const original = node();
@@ -300,6 +305,23 @@ async function suite(files, sizes, measure, fixtures, roundTripTasks) {
       await shortScreens();
       await researchBrief();
       await graph();
+      const { actions } = await import('/scripts/answer-tasks.mjs');
+      for (const [id, action] of Object.entries(actions)) {
+        try {
+          const win = await open(tasks[id], 1180, 820);
+          Object.defineProperty(win.navigator, 'clipboard', {value: undefined});
+          await action({
+            win, layout, check: taskCheck,
+            q: s => win.document.querySelector(s),
+            all: s => [...win.document.querySelectorAll(s)],
+            input(el, value, type = 'input') {
+              el.value = value;
+              el.dispatchEvent(new win.Event(type, { bubbles:true }));
+            },
+            key: (el, key) => el.dispatchEvent(new win.KeyboardEvent('keydown', {key, bubbles:true})),
+          });
+        } catch (error) { check(false, id, String(error)); }
+      }
       await podcast('examples/podcast.html', '.col-inspector');
       await podcast('examples/podcast-transcript.html', '.chapter-rail');
       if (files.includes('podcast-at-a-glance.html')) {
@@ -310,10 +332,11 @@ async function suite(files, sizes, measure, fixtures, roundTripTasks) {
     if (roundTripTasks) {
       await roundTripTasks(open, (...args) => {
         report.roundTripChecks++;
-        check(...args);
+        taskCheck(...args);
       });
       check(report.roundTripChecks > 0, 'round-trip assertions', report.roundTripChecks, '>0');
     }
+    for (const [id, page] of Object.entries(tasks)) check(covered.has(page), 'missing assertion: ' + id);
   } catch (error) {
     window.recordError(String(error));
   }
@@ -323,7 +346,13 @@ async function suite(files, sizes, measure, fixtures, roundTripTasks) {
   await fetch('/result', { method: 'POST', body: JSON.stringify(report) });
 }
 
-function pages() {
+async function pages() {
+  let tasks = {};
+  if (!process.argv.includes('--fixtures')) {
+    const { registry } = await import('./answer-tasks.mjs');
+    const read = name => JSON.parse(fs.readFileSync(path.join(root, 'contracts', name + '.json')))[name];
+    tasks = registry(read('shapes'), read('primitives'));
+  }
   const files = ['index.html'];
   for (const dir of ['examples', 'examples/primitives']) {
     const names = fs.readdirSync(path.join(root, dir)).filter(n => n.endsWith('.html')).sort();
@@ -363,6 +392,7 @@ function pages() {
       fs.rmSync(temp, { recursive: true, force: true });
     }
   }
+  if (Object.keys(tasks).length) pages.set('/scripts/answer-tasks.mjs', fs.readFileSync(path.join(root,'scripts/answer-tasks.mjs')));
   const extra = 'scripts/round-trip-tasks.mjs';
   const present = fs.existsSync(path.join(root, extra));
   if (!present && process.argv.includes('--round-trip')) throw Error('Required module missing: ' + extra);
@@ -371,6 +401,7 @@ function pages() {
     <style>body{margin:0}iframe{border:none}pre{white-space:pre-wrap}</style>
     <pre></pre><iframe></iframe><script type="module">
     ${present ? "import { roundTripTasks } from '/" + extra + "';" : 'const roundTripTasks = null;'}
+    const tasks = ${JSON.stringify(tasks)};
     (${suite})(${JSON.stringify(files)}, ${JSON.stringify(sizes)}, ${measure},
       ${process.argv.includes('--fixtures')}, roundTripTasks);
     </script>`);
@@ -396,7 +427,7 @@ async function main() {
   const serve = args[0] === '--serve';
   const chrome = findChrome();
   if (!serve && !chrome) throw Error('no Chrome/Chromium found; set PHONE_CHECK_CHROME');
-  const routes = pages();
+  const routes = await pages();
   const server = http.createServer((req, res) => {
     if (req.method === 'POST' && req.url === '/result') {
       let body = '';

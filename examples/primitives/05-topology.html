@@ -161,6 +161,12 @@
       <rect width="${NODE_W}" height="${NODE_H}" rx="3" ry="3"/>
       <circle class="nodedot" cx="10" cy="${NODE_H/2}" r="4" fill="${cluster[n.c].color}"/>
       <text x="22" y="${NODE_H/2 + 5}">${n.label}</text>`;
+    g.setAttribute('tabindex', '0');
+    g.setAttribute('role', 'button');
+    g.setAttribute('aria-label', n.label);
+    g.addEventListener('keydown', event => {
+      if (event.key === 'Enter' || event.key === ' ') { event.preventDefault(); focus(n.id); }
+    });
     g.addEventListener('click', () => focus(n.id));
     ng.appendChild(g);
   });
@@ -169,6 +175,7 @@
   function render() {
     const nodeEls = document.querySelectorAll('.node');
     const edgeEls = document.querySelectorAll('.edge');
+    nodeEls.forEach(el => el.setAttribute('aria-pressed', el.dataset.id === focused));
     nodeEls.forEach(el => el.classList.remove('dim','lit','focused'));
     edgeEls.forEach(el => el.classList.remove('dim','lit'));
     const insp = document.getElementById('inspector');

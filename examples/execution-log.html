@@ -5,9 +5,9 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <link rel="icon" href="data:,">
 <title>render-as-html — execution log shape</title>
-<meta name="description" content="A live-style execution telemetry shape with phase cards, progress, filters, and a log stream.">
+<meta name="description" content="A snapshot execution telemetry shape with phase cards, progress, filters, and a log stream.">
 <meta property="og:title" content="render-as-html — execution log shape">
-<meta property="og:description" content="A live-style execution telemetry shape with phase cards, progress, filters, and a log stream.">
+<meta property="og:description" content="A snapshot execution telemetry shape with phase cards, progress, filters, and a log stream.">
 <meta property="og:type" content="article">
 <meta property="og:site_name" content="render-as-html">
 <meta name="twitter:card" content="summary">
@@ -48,7 +48,7 @@ input[type=search]{width:100%;font:16px var(--sans);background:var(--card);borde
 button{font:800 12px var(--mono);letter-spacing:.05em;text-transform:uppercase;color:var(--ink);background:var(--card);border:1px solid var(--rule);border-radius:6px;padding:11px 14px;cursor:pointer;min-height:42px}
 button:hover,button:focus-visible,input:focus-visible{outline:2px solid var(--accent);outline-offset:1px;border-color:var(--accent)}
 .chips{display:flex;flex-wrap:wrap;gap:8px}
-.chip[aria-pressed=true],#pause[aria-pressed=true]{background:var(--accent-2);border-color:var(--accent-2);color:var(--ink)}
+.chip[aria-pressed=true]{background:var(--accent-2);border-color:var(--accent-2);color:var(--ink)}
 .table-wrap{border:1px solid var(--rule);border-radius:8px;overflow:auto;background:var(--card)}
 table{border-collapse:collapse;width:100%;min-width:760px}
 thead th{position:sticky;top:58px;background:var(--tint);z-index:3;text-align:left;font:800 12px var(--mono);letter-spacing:.08em;text-transform:uppercase;color:var(--muted);padding:12px 14px;border-bottom:1px solid var(--rule)}
@@ -77,8 +77,8 @@ footer{display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap;margin
 <body>
 <main class="shell">
   <div class="topbar">
-    <div class="brand"><span class="dot" aria-hidden="true"></span><span>Live · branch telemetry</span></div>
-    <div class="observed" id="observed">Observed 07:40 PDT · 5 changed files</div>
+    <div class="brand"><span class="dot" aria-hidden="true"></span><span id="mode"></span></div>
+    <div class="observed" id="observed"></div>
   </div>
 
   <section class="hero" aria-labelledby="title">
@@ -89,9 +89,9 @@ footer{display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap;margin
   <section class="summary" aria-label="Execution summary">
     <div class="phases" id="phases"></div>
     <aside class="progress" aria-label="Approved plans progress">
-      <svg id="donut" viewBox="0 0 110 110" role="img" aria-label="Three of four plans approved"></svg>
-      <strong id="pct">75%</strong>
-      <span id="progress-label">3 / 4 plans approved</span>
+      <svg id="donut" viewBox="0 0 110 110" role="img" aria-labelledby="progress-label"></svg>
+      <strong id="pct"></strong>
+      <span id="progress-label"></span>
     </aside>
   </section>
 
@@ -108,7 +108,6 @@ footer{display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap;margin
         <button class="chip" type="button" data-filter="FAIL" aria-pressed="false">FAIL</button>
       </div>
       <div class="chips">
-        <button id="pause" type="button" aria-pressed="false">pause tail</button>
         <button id="copy" type="button">copy snapshot</button>
       </div>
     </div>
@@ -140,7 +139,7 @@ const DATA_END = 'END ARTIFACT STATE DATA';
 
 const RUN = {
   branch: 'codex/shape-refresh-log-deck',
-  observedAt: '07:40 PDT',
+  observedAt: '07:41:22 PDT',
   changedFiles: 5,
   mode: 'snapshot'
 };
@@ -158,7 +157,7 @@ const LOGS = [
   { at:'07:38:20', level:'PASS', message:'Execution log reference added with phase strip, progress, filters, expandable rows, and copy snapshot contract.', detail:'references/shapes/execution-log.md' },
   { at:'07:39:12', level:'INFO', message:'Synthetic example data selected to avoid committing private hostnames, branch logs, or deck payloads.', detail:'public examples must stay self-contained and non-sensitive.' },
   { at:'07:40:01', level:'PASS', message:'Search and level chips keep a visible clear path and report exact visible-row count.', detail:'filter state never lies about source data.' },
-  { at:'07:40:17', level:'INFO', message:'Pause tail control demonstrates live-state affordance while this canonical example remains static.', detail:'live endpoints are optional and must label stale/error states.' },
+  { at:'07:40:17', level:'INFO', message:'Recorded a static snapshot; no live updates.', detail:'live endpoints are optional and must label stale/error states.' },
   { at:'07:40:33', level:'WARN', message:'Copy snapshot needs a visible fallback for hardened browsers and file:// contexts.', detail:'navigator.clipboard is guarded before use.' },
   { at:'07:40:49', level:'PASS', message:'Artifact clears the three-feature floor: search, filters, SVG progress, expandable rows, copy snapshot.', detail:'features die on flatten; styling alone is not the artifact.' },
   { at:'07:41:05', level:'INFO', message:'Remaining work: update docs, gallery, perf harness shape audit, and version surfaces.', detail:'make check is the hard gate before push.' },
@@ -227,7 +226,9 @@ function snapshotText() {
   return `${DATA_BEGIN}
 Run: execution-log shape example
 Branch: ${RUN.branch}
+Mode: ${RUN.mode}
 Observed: ${RUN.observedAt}
+Progress: ${document.getElementById('progress-label').textContent}
 Changed files: ${RUN.changedFiles}
 Visible filters: ${activeLevels().join(', ') || 'none'} / search "${search.value.trim() || 'none'}"
 Visible log rows:
@@ -237,6 +238,8 @@ ${DATA_END}
 Update ${ARTIFACT_PATH} to reflect this execution state.`;
 }
 
+document.getElementById('mode').textContent = RUN.mode + ' · branch telemetry';
+document.getElementById('observed').textContent = `Observed ${RUN.observedAt} · ${RUN.changedFiles} changed files`;
 renderPhases();
 renderDonut();
 renderRows();
@@ -246,13 +249,7 @@ chips.forEach(chip => chip.addEventListener('click', () => {
   chip.setAttribute('aria-pressed', chip.getAttribute('aria-pressed') === 'true' ? 'false' : 'true');
   renderRows();
 }));
-document.getElementById('pause').addEventListener('click', e => {
-  const pressed = e.currentTarget.getAttribute('aria-pressed') === 'true';
-  e.currentTarget.setAttribute('aria-pressed', pressed ? 'false' : 'true');
-  e.currentTarget.textContent = pressed ? 'pause tail' : 'tail paused';
-  RUN.mode = pressed ? 'snapshot' : 'paused';
-  renderRows();
-});
+
 tbody.addEventListener('click', e => {
   const btn = e.target.closest('[data-detail]');
   if (!btn) return;

@@ -25,7 +25,7 @@ export const FEATURES = {
   drag: /\bdraggable\b|dragstart|dragover|drop\(/i,
   toggle: /aria-pressed|type=["']checkbox["']/i,
   textarea: /<textarea\b/i,
-  cross_highlight: /scrollIntoView|IntersectionObserver|classList\.(?:add|toggle)\(/i,
+  cross_highlight: /scrollIntoView|IntersectionObserver|addEventListener\(['\x22]scroll['\x22][\s\S]{0,250}onScroll\(\)|classList\.(?:add|toggle)\(\s*['\x22](?:focused|highlight|lit|dim)['\x22]/i,
 };
 
 // Shape-only detectors. Not part of the ≥3 feature floor. A declared shape

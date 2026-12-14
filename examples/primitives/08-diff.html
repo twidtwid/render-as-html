@@ -196,6 +196,7 @@
     </div>
   </div>
 </div>
+<input id="line-ref" hidden readonly aria-label="Line reference" style="width:100%;box-sizing:border-box;font-size:16px">
 <script>
 // navigator.clipboard.writeText() throws synchronously when navigator.clipboard
 // is undefined (older browsers, some iframes, hardened sandboxes); a bare
@@ -207,15 +208,28 @@ const writeClipboard = (t) => navigator.clipboard?.writeText
   const DATA_BEGIN = 'BEGIN ARTIFACT STATE DATA';
   const DATA_END = 'END ARTIFACT STATE DATA';
   document.querySelectorAll('.diff-row .ln').forEach(el => {
-    el.addEventListener('click', () => {
-      const txt = el.textContent.trim();
-      if (!txt) return;
-      const ref = `src/auth/session.js:${txt}`;
-      writeClipboard(ref).catch(()=>{});
-      const orig = el.textContent;
-      el.style.color = 'var(--ok)';
-      el.textContent = '✓';
-      setTimeout(() => { el.textContent = orig; el.style.color = ''; }, 700);
+    const txt = el.textContent.trim();
+    if (!txt) return;
+    const ref = 'src/auth/session.js:' + txt;
+    el.tabIndex = 0;
+    el.setAttribute('role', 'button');
+    el.setAttribute('aria-label', 'Copy ' + ref);
+    el.addEventListener('keydown', event => {
+      if (event.key === 'Enter' || event.key === ' ') { event.preventDefault(); el.click(); }
+    });
+    el.addEventListener('click', async () => {
+      try {
+        await writeClipboard(ref);
+        el.textContent = '✓';
+        setTimeout(() => { el.textContent = txt; }, 700);
+      } catch {
+        el.textContent = txt;
+        const out = document.getElementById('line-ref');
+        out.hidden = false;
+        out.value = ref;
+        out.focus();
+        out.select();
+      }
     });
   });
   const promptText = {

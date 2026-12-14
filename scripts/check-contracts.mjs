@@ -53,6 +53,7 @@ try {
   process.exit(2);
 }
 
+import { registry } from './answer-tasks.mjs';
 const shapes = shapesDoc.shapes;
 const primitives = primitivesDoc.primitives;
 if (!Array.isArray(shapes) || !Array.isArray(primitives)) {
@@ -65,6 +66,7 @@ console.log(`${shapes.length} shapes · ${primitives.length} primitives`);
 if (shapes.length !== 13) note(`expected 13 shapes, found ${shapes.length}`);
 if (primitives.length !== 10) note(`expected 10 primitives, found ${primitives.length}`);
 
+try { registry(shapes, primitives); } catch (error) { note(error.message); }
 const shapeIds = new Set();
 for (const shape of shapes) {
   if (!shape.id) {

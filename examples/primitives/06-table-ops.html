@@ -110,7 +110,7 @@
       <tfoot>
         <tr>
           <td colspan="4" id="footLeft">14 rows · 4 open · 3 filtered · 6 closed · 1 error</td>
-          <td colspan="2" class="right">median 24ms</td>
+          <td colspan="2" class="right">Median</td>
         </tr>
       </tfoot>
     </table>
@@ -173,6 +173,7 @@
       tbody.appendChild(tr);
     }
     document.querySelectorAll('thead th').forEach(th => {
+      th.setAttribute('aria-sort', th.dataset.col !== sortCol ? 'none' : sortDir === 1 ? 'ascending' : 'descending');
       th.classList.remove('sorted-asc','sorted-desc');
       if (th.dataset.col === sortCol && sortDir !== 0) th.classList.add(sortDir===1?'sorted-asc':'sorted-desc');
     });
@@ -184,12 +185,17 @@
     document.getElementById('ctErr').textContent = ct.error;
     document.querySelectorAll('.pill-filter').forEach(b => b.classList.toggle('active', b.dataset.st === filterStatus));
     document.getElementById('footRight').textContent = `${visible.length} of ${rows.length} rows`;
-    const latencies = rows.filter(r => r.latency != null).map(r => r.latency).sort((a,b)=>a-b);
-    const median = latencies.length ? latencies[Math.floor(latencies.length/2)] : 0;
+    const latencies = visible.filter(r => r.latency != null).map(r => r.latency).sort((a,b)=>a-b);
+    const mid = Math.floor(latencies.length / 2);
+    const median = latencies.length % 2 ? latencies[mid] : (latencies[mid-1] + latencies[mid]) / 2;
     document.getElementById('footLeft').textContent = `${rows.length} rows · ${ct.open} open · ${ct.filtered} filtered · ${ct.closed} closed · ${ct.error} error`;
-    document.querySelector('tfoot .right').textContent = `median ${median} ms`;
+    document.querySelector('tfoot .right').textContent = latencies.length ? `median ${median} ms` : "No latency readings";
   }
   document.querySelectorAll('thead th').forEach(th => {
+    const button = document.createElement('button');
+    button.style.cssText = 'font:inherit;color:inherit;background:none;border:0;padding:0;cursor:pointer';
+    button.append(...th.childNodes);
+    th.append(button);
     th.addEventListener('click', () => {
       const col = th.dataset.col;
       if (sortCol !== col) { sortCol = col; sortDir = 1; }
