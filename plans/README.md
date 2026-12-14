@@ -10,10 +10,13 @@ Two failures on `ec1d69f` motivated these changes. A reader could lose notes eve
 | [011](011-round-trip.md) | Preserve notes, edits and the correct file target | P1 | L | 010 for browser gate | DONE (391a986, a3353e3) |
 | 012 | Check actual answers, interactions and exported state | P1 | L | 010 | Implemented; 13 shapes, two companions and ten primitives |
 | 013 | Protect podcast pairs and validate the public copy | P1 | L | Independent | Implemented; explicit replace and public projection |
-| 014 | Route by task and measure time to correct output | P2 | M | 011, 012 | Routing, cost estimates and both recipe loops implemented; matched model trial pending |
+| 014 | Route by task and measure time to correct output | P2 | M | 011, 012 | Routing, cost estimates and both recipe loops implemented; controlled trials below; unrestricted agent trial pending |
 | 015 | Preserve feedback identity and verify public companions and shape inventories | P1 | M | 012, 013 | Implemented |
 | 016 | Reduce first-render context with structured document, podcast and research paths | P2 | M | 014 | Implemented; compare route estimates with `--fast` |
+| 017 | Share inline controls and browser discovery | P1 | M | 015 | Implemented; standalone artifacts, checked by `make generated` |
+| 018 | Derive pickers, galleries and worked inventories from contracts | P2 | M | 015 | Implemented; `make sync` |
 | 019 | Validate a trusted candidate, updates and publication in one command | P1 | M | 015 | Implemented in `scripts/validate.mjs` |
+| 020 | Measure matched synthetic model-to-artifact workflows | P2 | M | 014 | Baseline and rerun complete; no overall speedup demonstrated |
 
 Use `make check` for the regular gates and `make browser-tasks` for interactive checks. The browser job exercises trusted repo examples in a fresh Chrome profile. The July update proposal below was partly implemented via `--against`. Plan 011 requires an independent prior copy for that comparison.
 
@@ -33,14 +36,34 @@ The 012–014 suite exercises 33 pages at 17 sizes with generated fixtures. The 
 
 The base skill went from roughly 7,789 to 7,407 tokens (characters / 4) relative to `ac20432`. Use `uv run python scripts/perf_harness.py --route comparison --primitive comparison-matrix --design` to include example and reference reads. `make perf` times deterministic rendering separately.
 
-| Matched agent trial | Before | After |
-|---|---|---|
-| Synthetic 220-turn episode to linked pair | Pending | Pending |
-| Structured article to searchable editorial | Pending | Pending |
-| Alternatives to weighted comparison | Pending | Pending |
-| Existing document edit retaining controls | Pending | Pending |
+### Validation for 017, 018 and 020
 
-No controlled model/cache baseline was available. To measure, run `uv run python scripts/perf_harness.py --trials /tmp/rah-trials.csv` to create a blank local sheet. Alternate revisions in the given order, fresh sessions with the same model and cache policy and identical prompt/fixture hashes per task. Record seconds spent preparing source, synthesizing, reading references, generating and validating, repair count, elapsed time from request to first validated and task-correct output (or failure cutoff), and passed (1/0). Include failures. Rerun the command for medians, ranges and completion counts. Do not infer generation speed from the CLI or context estimates.
+135 tests and 18 phone checks passed. Chrome and simulator Safari (iPhone Duo 27.2, iPhone 18 Pro 27.0 and iPad Pro 11-inch on 26.5 and 27.0) each passed 34 pages × 17 CSS sizes with 211 round-trip checks. The first run caught an unintended graph search match from gallery prose; using routing descriptions fixed it without changing the test. These are frame-based checks, not physical fold or rotation tests.
+
+### Controlled trials
+
+2026-12-14, baseline `c58ff4f`, optimized `0df8510`. Five serial attempts per workload per revision, rotating task order. All 40 passed on the first attempt. Seconds from input preparation through validation and a Chrome task probe. Ranges are min to max. Stage medians need not add to the total median.
+
+| Workload | Before median (range) | After median (range) | Synthesis median | Validation median |
+|---|---:|---:|---:|---:|
+| 220-turn episode to linked pair | 6.514 (6.194–9.478) | 7.521 (6.479–11.678) | 4.681 → 5.973 | 1.973 → 1.405 |
+| Searchable article and feedback | 7.654 (7.098–9.528) | 7.280 (6.976–11.592) | 6.242 → 6.205 | 1.334 → 1.225 |
+| Weighted file-format comparison | 5.644 (4.846–7.445) | 5.648 (5.159–8.306) | 4.184 → 4.712 | 1.239 → 0.999 |
+| Existing document section edit | 5.562 (5.255–6.352) | 5.726 (5.304–6.267) | 4.394 → 4.494 | 1.135 → 1.008 |
+
+Always-loaded skill: ~6,874 → ~4,005 tokens (characters / 4, −41.7%). Reported model input: 959,081 → 904,817 tokens (−5.7%). Total elapsed: 132.47 → 141.36 seconds (+6.7%). No demonstrated overall speedup. Validation medians fell but synthesis dominated. Runs were sequential batches, not interleaved; provider-managed cached input differed (181,888 → 364,416 tokens). Small samples and service variability limit attribution.
+
+**Reproduce.** Use a full clone containing `eb1352b` (fixed prior), a clean tracked checkout, Chrome, Node, uv and a signed-in Codex CLI. Live runs send synthetic inputs and public skill material to the model and consume usage. Run the first command on the baseline, the second on the candidate, and compare the two local reports. Choose new filenames for repeats.
+
+```sh
+uv run --managed-python python scripts/benchmark.py --model gpt-6.1-sol --output perf/reports/before.jsonl
+uv run --managed-python python scripts/benchmark.py --model gpt-6.1-sol --output perf/reports/after.jsonl
+uv run --managed-python python scripts/benchmark.py --compare perf/reports/before.jsonl perf/reports/after.jsonl
+```
+
+Each fresh, read-only CLI session returns constrained JSON. The runner supplies the route and fixed reference reads, assembles trusted HTML, then tests chapter targets, search and notes, weight changes or the section prompt. It does not execute model-generated code or assess prose quality, routing judgment, research, or autonomous file editing. No retries; each subprocess has a 120-second timeout. Failures count against completion and are excluded from successful timings. Compare requires matched workload, trial, model, cache policy and source/task digest.
+
+For unrestricted agent trials, run `uv run python scripts/perf_harness.py --trials /tmp/rah-trials.csv` to create a blank local sheet. Alternate revisions in the given order, fresh sessions with the same model and cache policy and identical prompt/fixture hashes per task. Record seconds spent preparing source, synthesizing, reading references, generating and validating, repair count, elapsed time from request to first validated and task-correct output (or failure cutoff), and passed (1/0). Include failures. Rerun the command for medians, ranges and completion counts. Do not infer generation speed from the CLI or context estimates.
 
 ## July 2026 archive
 

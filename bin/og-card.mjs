@@ -69,31 +69,10 @@ const stem = path.basename(file).replace(/\.html?$/i, '');
 const cardName = `${stem}.og.png`;
 const out = path.join(path.dirname(path.resolve(file)), cardName);
 
-function findChrome() {
-  if (process.env.OG_CARD_CHROME) return process.env.OG_CARD_CHROME;
-  const candidates = [
-    '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome',
-    '/Applications/Chromium.app/Contents/MacOS/Chromium',
-    '/Applications/Microsoft Edge.app/Contents/MacOS/Microsoft Edge',
-    '/usr/bin/google-chrome',
-    '/usr/bin/chromium',
-    '/usr/bin/chromium-browser',
-  ];
-  for (const c of candidates) {
-    if (fs.existsSync(c)) return c;
-  }
-  const pathDirs = (process.env.PATH || '').split(path.delimiter);
-  for (const bin of ['google-chrome', 'chromium', 'chromium-browser']) {
-    for (const dir of pathDirs) {
-      const full = path.join(dir, bin);
-      if (fs.existsSync(full)) return full;
-    }
-  }
-  return null;
-}
+import { findChrome } from '../scripts/phone-check.mjs';
 
 if (!noScreenshot) {
-  const chrome = findChrome();
+  const chrome = findChrome(process.env.OG_CARD_CHROME);
   if (!chrome) {
     console.error('og-card: no Chrome/Chromium found — set OG_CARD_CHROME to a browser binary');
     process.exit(1);

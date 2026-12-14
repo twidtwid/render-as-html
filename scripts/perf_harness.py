@@ -60,23 +60,13 @@ SMALL_FIXTURE = REPO / "tests" / "fixtures" / "episode.package.json"
 BASELINE = REPO / "perf" / "baseline.json"
 REPORTS = REPO / "perf" / "reports"
 
-# Top-level page-shape artifacts (the agent-authored set). primitives.html is a
-# gallery shell and index.html is the nav page — both are size/self-containment
-# tracked but excluded from the cross-shape boilerplate comparison.
-SHAPE_FILES = [
-    "dashboard.html", "document.html", "editorial.html", "timeline.html",
-    "runbook.html", "comparison.html", "network-map.html", "triage-board.html",
-    "developer.html", "execution-log.html", "deck-review.html", "podcast.html",
-    "podcast-transcript.html", "checklist.html", "last30days.html",
-]
-
 def _load_contract_json(rel: str) -> dict:
     return json.loads((REPO / rel).read_text(encoding="utf-8"))
 
 
 def _shape_references() -> dict:
     return {
-        row["id"]: {"file": row["example"], "href": row["href"]}
+        row["id"]: {"file": row["example"], "href": row["href"], "reference": row.get("reference")}
         for row in _load_contract_json("contracts/shapes.json")["shapes"]
     }
 
@@ -93,6 +83,8 @@ def _primitive_files() -> dict:
 
 
 SHAPE_REFERENCES = _shape_references()
+# Include the two companion examples, but not the gallery shells.
+SHAPE_FILES = [s["href"] for s in SHAPE_REFERENCES.values()] + ["podcast-transcript.html", "checklist.html"]
 PRIMITIVE_FILES = _primitive_files()
 
 # Public episode metadata, synthetic body text. This exercises a recent,
@@ -482,7 +474,7 @@ def analyze_self_contained() -> dict:
 # 6. Shape registry coverage
 # ---------------------------------------------------------------------------
 
-THICK_SHAPES = {"editorial", "podcast", "execution-log", "deck-review", "last30days"}
+THICK_SHAPES = {key for key, s in SHAPE_REFERENCES.items() if s["reference"]}
 
 
 def analyze_shapes() -> dict:
@@ -492,9 +484,9 @@ def analyze_shapes() -> dict:
     rows = []
     for name, spec in SHAPE_REFERENCES.items():
         example_path = REPO / spec["file"]
-        reference_path = REPO / "references" / "shapes" / f"{name}.md"
+        reference_path = REPO / spec["reference"] if spec["reference"] else None
         has_example = example_path.exists()
-        has_reference = reference_path.exists()
+        has_reference = bool(reference_path and reference_path.exists())
         has_gallery_link = spec["href"] in gallery
         has_contract = f"`{name}`" in skill
         if not has_example:
@@ -508,7 +500,7 @@ def analyze_shapes() -> dict:
         rows.append({
             "name": name,
             "file": spec["file"],
-            "reference": f"references/shapes/{name}.md",
+            "reference": spec["reference"],
             "has_example": has_example,
             "has_reference": has_reference,
             "has_gallery_link": has_gallery_link,

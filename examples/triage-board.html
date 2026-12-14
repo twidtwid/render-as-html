@@ -749,12 +749,13 @@ body {
 </footer>
 
 <script>
-// navigator.clipboard.writeText() throws synchronously when navigator.clipboard
-// is undefined (older browsers, some iframes, hardened sandboxes); a bare
-// .catch() does not run on a sync throw. Wrap once, reuse everywhere.
-const writeClipboard = (t) => navigator.clipboard?.writeText
-  ? navigator.clipboard.writeText(t)
-  : Promise.reject(new Error('clipboard unavailable'));
+/* shared:clipboard:begin */
+// Convert missing APIs and synchronous exceptions to the same rejection path.
+const writeClipboard = async text => {
+  if (!navigator.clipboard?.writeText) throw new Error('clipboard unavailable');
+  await navigator.clipboard.writeText(text);
+};
+/* shared:clipboard:end */
 /* ══════════════════════════════════════════════════════════
    triage-board.html — vanilla JS, no external deps
    Subject: render-as-html roadmap triage (the skill triaging itself)
@@ -910,12 +911,17 @@ document.getElementById('undo-btn').addEventListener('click', () => {
 const searchInput = document.getElementById('search');
 const searchClear = document.getElementById('search-clear');
 
-searchInput.addEventListener('input', runFilter);
-searchClear.addEventListener('click', () => {
-  searchInput.value = '';
-  runFilter();
-  searchInput.focus();
-});
+/* shared:search:begin */
+function bindSearch(input, clear, apply) {
+  input.addEventListener('input', apply);
+  clear.addEventListener('click', () => {
+    input.value = '';
+    apply();
+    input.focus();
+  });
+}
+/* shared:search:end */
+bindSearch(searchInput, searchClear, runFilter);
 
 function runFilter() {
   const q = searchInput.value.trim().toLowerCase();
@@ -966,11 +972,13 @@ function collectState() {
   return state;
 }
 
+/* shared:state:begin */
 function stateJSON(state) {
   return JSON.stringify(state)
-    .replaceAll(DATA_BEGIN, '\\u0042EGIN ARTIFACT STATE DATA')
-    .replaceAll(DATA_END, '\\u0045ND ARTIFACT STATE DATA');
+    .replaceAll('BEGIN ARTIFACT STATE DATA', '\\u0042EGIN ARTIFACT STATE DATA')
+    .replaceAll('END ARTIFACT STATE DATA', '\\u0045ND ARTIFACT STATE DATA');
 }
+/* shared:state:end */
 
 function copyPrompt() {
   const prompt =

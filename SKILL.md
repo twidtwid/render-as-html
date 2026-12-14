@@ -8,31 +8,13 @@ description: Create or update a designed, self-contained HTML artifact as the so
 
 Create designed HTML artifacts that are the files of record. The HTML is not an export layer over another canonical document; it is the thing the user reads, edits, shares, and revisits.
 
-## When to invoke
-
-- User says "render this as html", "make me a pretty version", "render <file>", "/render-as-html"
-- User wants to actually read a long report carefully, share with a non-CLI human, or hand off to a colleague
-- After producing a long plan/spec/report when the user says "I want to read it"
-
 ## Artifact forms
 
-| Input | Handling |
-|---|---|
-| Existing `.html` artifact | Preserve an immutable prior copy, validate an edited candidate, then replace the original |
-| New artifact brief in conversation | Write a new `.html` artifact |
-| Supporting local files | Read only what is needed as context, then write the HTML artifact |
-| URL | Pull the **full source** (curl), parse structure (paragraphs, sections, footnotes) into JSON, dispatch a synthesis subagent against the full text, THEN render. See "URL handling" below. **Never render off a WebFetch summary.** |
-
-If multiple inputs possible, ask which.
+For edits use the delivered HTML. For new work read the brief and only needed supporting files. Clarify ambiguous inputs.
 
 ### URL handling
 
-Never render off a WebFetch summary. Magnifica (2026-05-25) shipped a TOC plus quotes from a 43,000 word article that way.
-
-1. `curl -sL "<url>" -o /tmp/<slug>-raw.html`
-2. Parse the body into `/tmp/<slug>-structured.json` (paragraphs, headings, footnotes).
-3. Synthesize thesis, takeaways, claim cards, entities, and themes from that JSON.
-4. Render the matching shape. Long-form (≥5,000 source words) under 30KB is a smell.
+Never render off a WebFetch summary. Fetch the **full source** with `curl -fsSL "<url>" -o /tmp/<slug>-raw.html`. Parse paragraphs, headings and footnotes into structured JSON. Dispatch a synthesis subagent over that full text for thesis, takeaways, claims, entities and themes before rendering.
 
 ## Output
 
@@ -51,48 +33,11 @@ Publish: scan text and JSON for secrets, LAN IPs, paths and PII. Block and repor
 
 ## The bar (read this every time)
 
-**Flatten it to static text. What disappears?**
+**Flatten it to static text. What disappears?** If just styling or an illustration, redesign. Never ship a flatten switch. Plan the reader's central action and name ≥3 HTML-native features that support it: live search, cross-highlighting, data-driven SVG, sorting, spatial exploration, toggles, visual diffs, copy-as-prompt.
 
-If only the SVG diagram disappears, it's styled prose, not an HTML artifact. Try again.
+Use ≥4 information dimensions: tables, design, inline illustrations, highlighted code, interaction, workflows, meaningful spatial position, embedded images.
 
-A real HTML artifact has 3+ HTML-native features:
-
-- Live filter / search input that hides rows as you type
-- Clickable elements that highlight related content elsewhere on the page
-- Inline SVG charts (donut, bar, sparkline) generated from data
-- Spatial layouts (floor plans, zone maps, topology with positional meaning)
-- Color swatches showing actual colors when colors are part of the content
-- Toggle controls (show/hide columns, dark/light, units)
-- Side-by-side visual diffs (old vs new, before vs after)
-- Hover-for-detail tooltips on dense data
-- Click-to-copy buttons on individual rows / values
-- Sortable table headers
-- **Copy-as-prompt buttons that round-trip state back to the HTML file** ← the load-bearing one
-
-**Content discipline:**
-
-- **Content vs. metadata.** Surface the thing, not the fact that the thing exists. Counts of the *subject* orient the reader and are good ("23 restaurants on file, 2021–2026"; "4 open ports"). Counts of the *artifact's own production* are slop ("Found 6 claims", "12 sections", transcript word count as a hero stat). Live UI state ("9 starred · unsaved changes") is feedback, not a hero stat — fine. Stat tiles in `dashboard`/`comparison` are content only when the metric *is* the subject; never when they count the artifact.
-- **Headlines that argue, not category labels.** Section and item titles take a position ("Why the market may stay concentrated") not a noun phrase ("Market structure"). If a 4–10 word position-establishing headline can't be written, the argument isn't understood yet.
-- **Bodies add information beyond their headline.** A body that paraphrases its headline in more words is visibly lazy. The body delivers the mechanism/evidence/consequence the headline promised.
-
-The HTML file is the *report* and the *instrument*. Build the thing directly.
-
-## The 8 information dimensions HTML can carry
-
-Framing from [Thariq's "Unreasonable Effectiveness of HTML"](https://x.com/trq212/status/2052809885763747935) — every artifact should leverage ≥4:
-
-| Dimension | What it means |
-|---|---|
-| **Tables** | Real rows & columns |
-| **Design** | Color, type, spacing as information |
-| **Illustrations** | Inline SVG diagrams |
-| **Code** | Highlighted snippets with local CSS classes; no CDN by default |
-| **Interaction** | Sliders, toggles, JS-driven UI |
-| **Workflows** | Boxes / arrows / flow / sequence / state |
-| **Spatial** | Canvas + coordinates — actual positional meaning |
-| **Images** | Embedded figures via data URI or local relative assets |
-
-**Self-check before saving:** which 4+ dimensions did I use? If I can only name 2, the artifact is under-leveraging the medium.
+Surface the subject, not production metadata. Count real outcomes, not sections or claims; reserve selection counts for live feedback. Write 4–10 word headlines that take a position. Add evidence, mechanism or consequence in the body, never a paraphrase.
 
 ## Copy-as-prompt
 
@@ -105,25 +50,27 @@ Collect edits into a precise instruction targeting the delivered HTML, not a sid
 
 ## Page shapes (pick before designing)
 
-Different content wants different bones. Pick the shape first from content signals, then design inside it. The content-matched-shapes idea comes from [`clockless-org/html-anything`](https://github.com/clockless-org/html-anything); the visual treatment here is mine.
-
 **Auto-pick:** use the reader task in the registry table. An explicit registered override wins. Otherwise a podcast-transformer episode package or finished /last30days research run takes precedence. For mixed prose and tables, filtering rows means dashboard. Unordered selection is a checklist within the host (default document); executing ordered steps is runbook. Transcript is a podcast companion. Ask when the primary task is unclear.
 
-| id | Reader task | Pick when | Register | Gold file | Then load |
-|---|---|---|---|---|---|
-| `dashboard` | filter records | Network scans, system reports, device lists, ops data — anything tabular with categories that benefit from filtering | instrument | `examples/dashboard.html` | copy the example |
-| `document` | consult prose | Plans, specs, briefings, essays, brainstorms, meeting notes — prose-heavy where you'd read paragraph-to-paragraph | reading | `examples/document.html` | prose builder below or custom example |
-| `timeline` | trace dates | Dated logs, diaries, retrospectives, project histories, trip journals | reading | `examples/timeline.html` | copy the example |
-| `runbook` | execute steps | Disaster recovery, deploy guides, machine rebuilds — sequential procedure being executed not read | instrument | `examples/runbook.html` | copy the example |
-| `comparison` | compare options | X vs Y vs Z decision matrices, model comparisons, vendor pickers | instrument | `examples/comparison.html` | copy the example |
-| `network-map` | trace connections | People/relationships, brain backlinks, dependencies — connections matter | instrument | `examples/network-map.html` | copy the example |
-| `triage-board` | assign buckets | Bucketing items into 3–5 columns (Now/Next/Later/Cut), inbox triage, GTD reorg | instrument | `examples/triage-board.html` | copy the example |
-| `developer` | review code | PR writeups, code review, explain this code — annotated diff with severity findings | instrument | `examples/developer.html` | copy the example |
-| `editorial` | weigh an argument | Argument-driven long-form where the reader absorbs a sustained position | reading | `examples/editorial.html` | `references/shapes/editorial.md` then the example |
-| `execution-log` | monitor progress | Live or snapshot execution telemetry — branch status, plan progress, event stream, observed state | instrument | `examples/execution-log.html` | `references/shapes/execution-log.md` then the example |
-| `deck-review` | approve slides | Slide deck review/approval surfaces — status memo, slide preview, per-slide notes, send-back workflow | hybrid | `examples/deck-review.html` | `references/shapes/deck-review.md` then the example |
-| `podcast` | explore an episode | A podcast episode rendered as a briefing alongside a transcript browser | hybrid | `examples/podcast.html` | `references/shapes/podcast.md` then the renderer |
-| `last30days` | review research | A finished /last30days research run rendered as a brief — stories with pulled quotes, source filter, odds, evidence table | reading | `examples/last30days.html` | `references/shapes/last30days.md`, then write a spec and run `scripts/build-last30days.py` |
+<!-- generated:shapes:begin -->
+| id | Reader task | Pick when | Register |
+|---|---|---|---|
+| `dashboard` | filter records | Network scans, system reports, device lists, ops data — anything tabular with categories that benefit from filtering | instrument |
+| `document` | consult prose | Plans, specs, briefings, essays, brainstorms, meeting notes — prose-heavy where you'd read paragraph-to-paragraph | reading |
+| `timeline` | trace dates | Dated logs, diaries, retrospectives, project histories, trip journals | reading |
+| `runbook` | execute steps | Disaster recovery, deploy guides, machine rebuilds — sequential procedure being executed not read | instrument |
+| `comparison` | compare options | X vs Y vs Z decision matrices, model comparisons, vendor pickers | instrument |
+| `network-map` | trace connections | People/relationships, brain backlinks, dependencies — connections matter | instrument |
+| `triage-board` | assign buckets | Bucketing items into 3–5 columns (Now/Next/Later/Cut), inbox triage, GTD reorg | instrument |
+| `developer` | review code | PR writeups, code review, explain this code — annotated diff with severity findings | instrument |
+| `editorial` | weigh an argument | Argument-driven long-form where the reader absorbs a sustained position | reading |
+| `execution-log` | monitor progress | Live or snapshot execution telemetry — branch status, plan progress, event stream, observed state | instrument |
+| `deck-review` | approve slides | Slide deck review/approval surfaces — status memo, slide preview, per-slide notes, send-back workflow | hybrid |
+| `podcast` | explore an episode | A podcast episode rendered as a briefing alongside a transcript browser | hybrid |
+| `last30days` | review research | A finished /last30days research run rendered as a brief — stories with pulled quotes, source filter, odds, evidence table | reading |
+
+Gold: `examples/<id>.html`. Read `references/shapes/<id>.md` first for `editorial`, `execution-log`, `deck-review`, `podcast`, `last30days`.
+<!-- generated:shapes:end -->
 
 **Choose the shortest applicable path.** Read the listed shape reference if present. For an update, read and edit the delivered HTML directly, consulting only relevant example regions as needed. Never regenerate over hand edits.
 
@@ -136,70 +83,34 @@ For new files, run from the skill directory with absolute input/output paths. Us
 
 ## Sub-patterns (within shapes, not standalone shapes)
 
-Interaction patterns that show up across multiple shapes — use where they fit:
-
-- **Exploration grid:** generate N variants of a design/option and lay them out in a CSS grid for side-by-side comparison. *"Generate 6 distinctly different approaches and lay them out as a grid so I can compare them side by side."*
-- **Config editor:** form-based editing of structured config with grouped sections, dependency warnings, "copy diff" button
-- **Prompt tuner:** side-by-side editor with the prompt on the left (variable slots highlighted) and 2-3 sample inputs on the right rendering the filled template live + token counter + copy button
-- **Annotation overlay:** marks on top of a document/diff/transcript with copy-out-the-annotations button
-- **Checklist:** an unordered list where each item carries a state control plus an optional freeform note, with a sticky batch-export bar.
-  - *Use for:* review collection, decision shortlists, audit/packing lists, "which of these should we do", approval passes, curation with annotations.
-  - *vs `runbook`:* runbook checkboxes track execution of an ordered procedure; checklist items are an unordered set being selected/annotated.
-  - *vs `triage-board`:* no columns, no drag — one list, per-item state + note + batch export.
-  - *Primitives:* item rows (title + mono metadata line + state control (checkbox, star, or small rating) + note `<textarea>`); sticky footer bar (live count + batch copy-as-prompt with visible textarea fallback); per-item state persists in the DOM and is read by the batch exporter.
-  - *Round-trip:* batch action emits a prompt naming the current `.html` artifact and the per-item state/notes as explicit instructions — same copy-as-prompt contract described above.
-  - *Register:* inherits the host shape's register. Reads well in the Reading register but is layout-agnostic; usable inside `editorial`, `timeline`, or standalone.
+Inherit the host register. For unordered review use `examples/checklist.html`: stable IDs, selection and note per row, sticky live count and batch prompt with textarea fallback. For variants use a comparison grid; for dependent config show warnings and copy a diff. A prompt tuner pairs slots with live examples; an annotation overlay exports marks against the source.
 
 ## Canonical primitives (charts and tables)
-
-Ten primitives that show up across the page shapes. Same one-truth palette as every shape, with locked interaction contracts so a `dashboard` donut, a `comparison` matrix, and a `developer` diff all feel like one system. The reference implementations live at [`examples/primitives.html`](examples/primitives.html) (one file per primitive under `examples/primitives/`); the gallery itself is also a render-as-html artifact (`document` shape).
-
-These are primitives, not shapes. They compose **inside** a shape's contract; pick the shape first, then use the primitives the content calls for.
-
-### Picking a chart primitive
 
 For tightly clustered points, prefer a ranked bar over scatter. **Self-check before drawing:** if a label needs leader lines or "smart placement heuristics" to not collide, the primitive is wrong — switch.
 
 The primitive picker is generated from `contracts/primitives.json`. Load `references/primitives/<id>.md` before implementing a primitive. Copy the matching file under `examples/primitives/`.
 
-| id | Pick when | Gold file |
+<!-- generated:primitives:begin -->
+| id | Pick when | Gold file under `examples/primitives/` |
 |---|---|---|
-| `donut` | 2–5 mutually-exclusive categories where proportion-at-a-glance beats absolute counts | `examples/primitives/01-donut.html` |
-| `bar` | ≤12 items where order matters and a single magnitude per item is the signal | `examples/primitives/02-bar.html` |
-| `sparkline` | 2–4 hero metrics where each metric is the subject; current value + recent-trend shape is the one-glance read | `examples/primitives/03-sparkline.html` |
-| `stacked-bar` | categories sum to a meaningful whole each period; 7–30 periods | `examples/primitives/04-stacked-bar.html` |
-| `topology` | connections are the point and node count is ≤30 | `examples/primitives/05-topology.html` |
-| `dense-ops-table` | flat list of records keyed by an identifier; ≥6 rows; filter/sort is the central interaction | `examples/primitives/06-table-ops.html` |
-| `comparison-matrix` | X vs Y vs Z decision matrix with shared criteria and live weight tuning | `examples/primitives/07-table-comparison.html` |
-| `annotated-diff` | code changes or line-anchored critique where adjacency to the source beats a side panel | `examples/primitives/08-diff.html` |
-| `log-stream` | a tail of timestamped events with a categorical level; newest-first reading | `examples/primitives/09-logs.html` |
-| `scatter` | two genuinely independent, well-spread dimensions across ≥10 points where the relationship is the signal | `examples/primitives/10-scatter.html` |
+| `donut` | 2–5 mutually-exclusive categories where proportion-at-a-glance beats absolute counts | `01-donut.html` |
+| `bar` | ≤12 items where order matters and a single magnitude per item is the signal | `02-bar.html` |
+| `sparkline` | 2–4 hero metrics where each metric is the subject; current value + recent-trend shape is the one-glance read | `03-sparkline.html` |
+| `stacked-bar` | categories sum to a meaningful whole each period; 7–30 periods | `04-stacked-bar.html` |
+| `topology` | connections are the point and node count is ≤30 | `05-topology.html` |
+| `dense-ops-table` | flat list of records keyed by an identifier; ≥6 rows; filter/sort is the central interaction | `06-table-ops.html` |
+| `comparison-matrix` | X vs Y vs Z decision matrix with shared criteria and live weight tuning | `07-table-comparison.html` |
+| `annotated-diff` | code changes or line-anchored critique where adjacency to the source beats a side panel | `08-diff.html` |
+| `log-stream` | a tail of timestamped events with a categorical level; newest-first reading | `09-logs.html` |
+| `scatter` | two genuinely independent, well-spread dimensions across ≥10 points where the relationship is the signal | `10-scatter.html` |
+<!-- generated:primitives:end -->
 
-### Cross-cutting rules (primitives only)
-
-- **Subgrid for cross-row column alignment.** Where multiple rows have parallel structure (legend, ranked list, comparison matrix), the outer container is the grid and rows are `display: grid; grid-template-columns: subgrid; grid-column: 1 / -1;` — so columns line up without per-row width hacks.
-- **Counts reflect the underlying data, not the filtered view.** Filters hide events; they never lie about how many exist.
-
-(Three more rules apply to every primitive but live elsewhere: one palette per §Color, visible filter clears per §Interactivity, color-is-never-the-only-signal per §Color.)
+Use CSS subgrid for parallel rows. Filtering hides rows, never changes totals.
 
 ## Design system
 
-One palette, two core registers plus their hybrid, determined entirely by shape. The **reading register** (documents, editorials, timelines) uses serif display and body, warm cream paper, and terracotta accent — long-form comfortable, iA-Writer-adjacent in rhythm but wider and more structured. The **instrument register** (dashboards, comparisons, developer tools, runbooks) uses dense sans, tighter metrics, and the same palette — Linear/Stripe in feel. Both are information-rich; neither wastes wide screens on a narrow centered column.
-
-Slightly warm and non-corporate, but keep public artifacts professional by default.
-
-Do not open `index.html` during a normal render. For custom builds use the selected example and tokens below.
-
-### Layout, density, and interactivity (detailed contract on demand)
-
-Compact rules: max-width 1280px instrument / 880px reading; mobile is a hard
-requirement (~375px, no body horizontal scroll); every filter has a visible
-clear; real controls for real actions; every copy button has a visible
-textarea fallback; sticky side rails are mobile-first and bounded.
-**Before custom work on any multi-zone layout, sticky rail, in-text search, or
-filter UI: Read `references/design.md` — it carries the full contract
-(sticky-rail collapse invariant, density metrics, `<mark>` search rules).
-Building from this stub alone reintroduces documented failure modes.**
+Use the selected register and palette. Do not open `index.html` during normal renders. Max widths: instrument 1280px, reading 880px. Real controls, visible filter clears and copy fallbacks. Before custom multi-zone, sticky, in-text search or filter work **read `references/design.md`** for bounded, collapsing rails, density and text-only `<mark>` rules.
 
 ### Typography
 
@@ -211,13 +122,7 @@ Three faces, defined once:
 --font-mono:    ui-monospace, "SF Mono", Menlo, Consolas, monospace;
 ```
 
-Application is determined by the shape's register, never chosen by the user or skill ad hoc:
-
-| Register | Shapes | Display | Body | Size / line-height | Mono usage |
-|---|---|---|---|---|---|
-| **Reading** | `document`, `editorial`, `timeline`, `last30days` | serif, 700, tight tracking | serif | 17–18px / 1.6 | metadata, timestamps, numerals |
-| **Instrument** | `dashboard`, `comparison`, `developer`, `execution-log`, `runbook`, `triage-board`, `network-map` | sans, 700 | sans | 14–15px / 1.5 | numerics, code, IDs |
-| **Hybrid** | `deck-review`, `podcast` | serif thesis/display inside compact sans frame | sans + serif prose blocks | 14–17px mixed | transcript turns, terms, episode metadata, review notes |
+Reading: serif display and body, 17–18px/1.6. Instrument: compact sans, 14–15px/1.5. Hybrid: serif thesis and prose in a compact sans frame, 14–17px. Mono for code, IDs, metadata and numerals.
 
 ### Color
 
@@ -265,40 +170,20 @@ Dark (via prefers-color-scheme):
 
 ## Rendering process
 
-1. **Read the request and existing HTML.** Before editing, make an independent read-only copy (`prior/review.html`).
-2. **Route before designing.** State the reader's task, shape ID, supporting evidence and only the primitives actually needed (possibly none). Follow the shortest applicable path above. For custom multi-zone, sticky, search or filtering work read `references/design.md`. For rendered choices or dependent settings see [edit recipes](references/edit-recipes.md).
-3. **Plan the instrument:**
-   - What's the central interaction? (filter? compare? execute? explore?)
-   - What features require HTML? Pick at least 3 — write them down before writing HTML.
-   - Where does a diagram, chart, or spatial layout add information?
-   - Which of the 8 dimensions am I using? (Aim for ≥4)
-4. **Write the HTML** — single self-contained file, all CSS inline, all JS (vanilla, ~100-200 lines) inline, no external fonts or CDN assets by default; include the Open Graph / Twitter summary card in `<head>` (see Output)
-   - **A build script never slices an example by line number.** It gets the CSS and base JS from `node <this-skill-dir>/scripts/extract-scaffold.mjs <shape> --part css|js-head|js-foot` (`--json` for all parts), which reads the `/* scaffold:<part>:begin|end */` comments in `examples/<shape>.html`. Only `document` has markers today.
-   - Reuse scripts; don't retype or minify. Stamp the footer and JS `ARTIFACT_PATH` or `ARTIFACT`. In extracted document `js-head`, replace `const ARTIFACT_PATH = 'document.html';` exactly once with the safely quoted basename declaration.
-5. **Pre-save checklist — hard fail, not a vibe check.** Run every item; if any answer is "no" or "I don't know", do not save yet. This is the load-bearing self-review that catches the "styled prose with a link button" failure mode before it ships.
-
-   - **Shape**: I picked one from the contract list (`dashboard` / `document` / `editorial` / `timeline` / `runbook` / `comparison` / `network-map` / `triage-board` / `developer` / `execution-log` / `deck-review` / `podcast` / `last30days`). I did not invent a shape. `<html>` must set `data-shape` to that `contracts/shapes.json` id.
-   - **HTML-native features ≥3**: I can name at least three, specifically, in this artifact. *Not* "it has nice CSS" — concrete interactions: search-with-nav, click-entity-to-highlight, copy-as-prompt, sortable headers, scroll-spy, drag-to-bucket, etc.
-   - **Information dimensions ≥4** out of the 8 listed in §The 8 information dimensions.
-   - **Flatten test (author self-check, NOT a shipped control)**: I mentally stripped all JS and SVG. What disappeared? If only a hover state changed, this is styled prose, not an artifact — redesign. Do NOT ship a "flatten test" toggle in the delivered artifact — it's a meta-gimmick, not a reader feature.
-   - **Content discipline**: no artifact-counting hero stats ("12 sections found"), no left-handle accent bars, no category-label section titles ("Overview" / "Key Points"), no whole-block search highlighting, no copy-as-markdown button when copy-as-prompt is the right primitive.
-   - **Mobile/browser sanity**: at 375px, no body overflow, visible form fields ≥16px, local scroll for wide content, no script errors. Check mechanically in step 7.
-   - **Copy-as-prompt loop**: every copy-as-prompt action names the current `.html` file, delimits raw state data when state is complex, writes the visible textarea before attempting clipboard access, and has a visible fallback.
-   - **For URL renders ≥5,000 words**: I pulled the full source via curl + parsed structure + ran a synthesis subagent. I did NOT render off a WebFetch summary.
-   - **File size sanity** for long-form renders: file is ≥30KB (under that on long-form input means I almost certainly skipped features).
-
-   Judge shape, headlines and flattening yourself. Run mechanical checks in step 7.
-6. **Write a candidate** in a separate directory with the intended basename. Apply only the delta. Preserve controls, unrelated edits and stable IDs across moves and duplicate titles. Include unstarred notes; false and empty strings clear state. HTML-escape reader text.
-7. **Validate trusted candidates before replacement:** `node <this-skill-dir>/scripts/validate.mjs --against prior/review.html candidate/review.html` (omit `--against prior/review.html` for new files; add `--longform` for ≥5,000-word sources). This runs static checks then Chrome at a true 375px, including startup errors. For a podcast, pass the briefing; the transcript and its matching prior are included. Same-file baselines including symlinks and hard links fail; independent identical copies pass. Fix failures and review warnings. Reopen the candidate, verify controls, state and actual prompt targets. Replace only after validation and only if the original still matches the prior.
-8. **Publish (when asked) — og:image is part of the contract.** Generate the social card, then validate in published mode (which now *requires* og:image):
+1. For updates preserve an independent read-only prior (`prior/review.html`). Read the existing HTML. For rendered choices and dependent settings see [edit recipes](references/edit-recipes.md).
+2. State reader task, registered shape ID, evidence, necessary primitives (possibly none) and how the design clears the bar. Set `data-shape` on `<html>`.
+3. Build the candidate separately with the intended basename. Inline CSS and vanilla JS. Reuse, don't retype or minify. Never slice examples by line number. For document scaffolds use `node scripts/extract-scaffold.mjs document --json` and replace `const ARTIFACT_PATH = 'document.html';` exactly once with a safely quoted basename.
+4. Apply only the delta. Preserve unrelated edits, controls and permanent IDs. HTML-escape reader text. Review headlines, dimensions, flattening and the copy loop. At 375px require no body overflow, local scroll for wide content and fields ≥16px. For ≥5,000 source words require ≥30KB.
+5. **Validate trusted candidates before replacement:** `node <this-skill-dir>/scripts/validate.mjs --against prior/review.html candidate/review.html` (omit `--against prior/review.html` for new files; add `--longform` for ≥5,000-word sources). This runs static checks then Chrome at a true 375px, including startup errors. For a podcast, pass the briefing; the transcript and its matching prior are included. Same-file baselines including symlinks and hard links fail; independent identical copies pass. Fix failures and review warnings. Reopen the candidate, verify controls, state and actual prompt targets. Replace only after validation and only if the original still matches the prior.
+6. **Publish (when asked) — og:image is part of the contract.** Generate the social card, then validate in published mode (which now *requires* og:image):
    ```bash
    node <this-skill-dir>/bin/og-card.mjs <output.html> --inject      # writes <stem>.og.png, injects og:image/twitter:image=<stem>.og.png, twitter:card=summary_large_image
    node <this-skill-dir>/scripts/validate.mjs --published <output.html>
    # Publish only via a host preserving all required siblings and links.
    ```
    Then verify the public URLs, sibling links and served images. The source keeps `<stem>.og.png`, which is what resolves on the tailnet portal.
-9. **`open` the file** so it pops in browser when the environment allows it
-10. **Report back:** path, size, HTML-native features, and (if published) the public URL
+7. **`open` the file** so it pops in browser when the environment allows it
+8. **Report back:** path, size, HTML-native features, and (if published) the public URL
 
 ## Credits
 

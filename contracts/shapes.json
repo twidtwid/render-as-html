@@ -7,7 +7,9 @@
       "register": "instrument",
       "requiredFeatures": ["search", "table", "copy_as_prompt"],
       "example": "examples/dashboard.html",
-      "href": "dashboard.html"
+      "href": "dashboard.html",
+      "gallery": {"title":"Shape coverage","desc":"The skill's shapes and sub-patterns as a dense table — register split, dimensions, passes-the-bar — with live filter, sortable headers, a register donut, copy-as-prompt."},
+      "sample": {"node":"s-dashboard","r":16,"prim":7,"feat":6,"dims":6,"kb":24,"label":"dash","load":6,"actions":"filter + chips + charts + sort + toggles"}
     },
     {
       "id": "document",
@@ -16,7 +18,9 @@
       "register": "reading",
       "requiredFeatures": [],
       "example": "examples/document.html",
-      "href": "document.html"
+      "href": "document.html",
+      "gallery": {"title":"The Unreasonable Effectiveness of HTML","desc":"A briefing on @trq212's thesis and how render-as-html operationalizes it — sticky TOC, open footnotes, a sortable shapes table, and a live \"is your doc an instrument?\" scorer."},
+      "sample": {"node":"s-document","r":17,"prim":6,"feat":4,"dims":5,"kb":19,"label":"doc","load":3,"actions":"TOC + per-section copy + footnotes"}
     },
     {
       "id": "timeline",
@@ -25,7 +29,9 @@
       "register": "reading",
       "requiredFeatures": ["filtering"],
       "example": "examples/timeline.html",
-      "href": "timeline.html"
+      "href": "timeline.html",
+      "gallery": {"title":"From idea to one truth — a build log","desc":"render-as-html's real idea→ship history on a date spine: live event search, tag-chip filters, week cluster-collapse, per-event copy-as-quote."},
+      "sample": {"node":"s-timeline","r":15,"prim":6,"feat":5,"dims":5,"kb":20,"label":"time","load":4,"actions":"search + date-range + cluster collapse"}
     },
     {
       "id": "runbook",
@@ -34,7 +40,9 @@
       "register": "instrument",
       "requiredFeatures": ["copy_as_prompt", "toggle"],
       "example": "examples/runbook.html",
-      "href": "runbook.html"
+      "href": "runbook.html",
+      "gallery": {"title":"Author an artifact that passes the bar","desc":"The procedure for producing a good render-as-html artifact: sticky progress, steps expanded by default, per-block code copy, a redesign branch, an \"I'm stuck\" prompt."},
+      "sample": {"node":"s-runbook","r":15,"prim":6,"feat":4,"dims":5,"kb":18,"label":"run","load":5,"actions":"progress + checkboxes + code copy + stuck-prompt"}
     },
     {
       "id": "comparison",
@@ -43,7 +51,9 @@
       "register": "instrument",
       "requiredFeatures": ["table", "copy_as_prompt"],
       "example": "examples/comparison.html",
-      "href": "comparison.html"
+      "href": "comparison.html",
+      "gallery": {"title":"Where should the artifact live?","desc":"The article's core argument as a matrix — HTML vs PDF vs Notion vs Doc vs Markdown — items as columns, live weight tuning, a must-have toggle, copy-as-recommendation."},
+      "sample": {"node":"s-comparison","r":15,"prim":6,"feat":4,"dims":5,"kb":21,"label":"comp","load":6,"actions":"weight sliders recompute winners live"}
     },
     {
       "id": "network-map",
@@ -52,7 +62,9 @@
       "register": "instrument",
       "requiredFeatures": ["search", "inline_svg"],
       "example": "examples/network-map.html",
-      "href": "network-map.html"
+      "href": "network-map.html",
+      "gallery": {"title":"The render-as-html concept graph","desc":"Shapes, sub-patterns, principles, and lineage (the article, html-anything) as an SVG graph: click-to-focus, hover-edge-highlight, search-to-focus, cluster toggles."},
+      "sample": {"node":"s-network","r":18,"prim":7,"feat":5,"dims":6,"kb":26,"label":"map","load":8,"actions":"SVG canvas + click-focus + edge highlight"}
     },
     {
       "id": "triage-board",
@@ -61,7 +73,9 @@
       "register": "instrument",
       "requiredFeatures": ["drag", "copy_as_prompt"],
       "example": "examples/triage-board.html",
-      "href": "triage-board.html"
+      "href": "triage-board.html",
+      "gallery": {"title":"Roadmap triage","desc":"Where the skill goes next — candidate improvements dragged across Now / Next / Later / Cut (with a touch move-picker), live counts, rationale notes, copy-as-prompt."},
+      "sample": {"node":"s-triage","r":15,"prim":6,"feat":5,"dims":5,"kb":23,"label":"triage","load":7,"actions":"drag between columns + counts + export"}
     },
     {
       "id": "developer",
@@ -70,7 +84,9 @@
       "register": "instrument",
       "requiredFeatures": ["table", "textarea"],
       "example": "examples/developer.html",
-      "href": "developer.html"
+      "href": "developer.html",
+      "gallery": {"title":"PR: the one-truth design system","desc":"An annotated-diff + severity-findings writeup of render-as-html's real PR — files-changed nav, local syntax highlighting, click-to-copy findings."},
+      "sample": {"node":"s-developer","r":15,"prim":6,"feat":5,"dims":6,"kb":27,"label":"dev","load":5,"actions":"syntax + severity + file nav + copy-finding"}
     },
     {
       "id": "editorial",
@@ -80,6 +96,8 @@
       "requiredFeatures": ["search", "copy_as_prompt", "thesis"],
       "example": "examples/editorial.html",
       "href": "editorial.html",
+      "gallery": {"title":"Why the file you keep should be pokeable","desc":"An essay that demonstrates its own thesis: take a position on each claim, watch it compose a round-trip prompt live, then hit \"flatten\" to see what dies."},
+      "sample": {"node":"s-editorial","r":16,"prim":6,"feat":4,"dims":5,"kb":22,"label":"edit","load":4,"actions":"search + entity cross-highlight + copy"},
       "reference": "references/shapes/editorial.md"
     },
     {
@@ -90,6 +108,8 @@
       "requiredFeatures": ["search", "table"],
       "example": "examples/execution-log.html",
       "href": "execution-log.html",
+      "gallery": {"title":"Make every state change visible","desc":"A live-style execution report — observed-state bar, phase cards, progress ring, searchable log stream, level chips, expandable details, copy snapshot."},
+      "sample": {"node":"s-execution","r":15,"prim":4,"feat":6,"dims":6,"kb":18,"label":"log","load":6,"actions":"phase cards + progress + log filters + snapshot copy"},
       "reference": "references/shapes/execution-log.md"
     },
     {
@@ -100,6 +120,8 @@
       "requiredFeatures": ["local_storage", "textarea"],
       "example": "examples/deck-review.html",
       "href": "deck-review.html",
+      "gallery": {"title":"The deck changed shape today","desc":"A slide-review workflow with encrypted synthetic payload, status memo, slide preview, local per-slide notes, mailto/copy send-back, and clear notes."},
+      "sample": {"node":"s-deck","r":16,"prim":4,"feat":5,"dims":6,"kb":21,"label":"deck","load":5,"actions":"slide nav + local notes + encrypted unlock + export"},
       "reference": "references/shapes/deck-review.md"
     },
     {
@@ -110,6 +132,8 @@
       "requiredFeatures": ["local_storage", "toggle"],
       "example": "examples/podcast.html",
       "href": "podcast.html",
+      "gallery": {"title":"The instrument you keep — fictional episode","desc":"An imagined podcast about render-as-html itself, rendered as a briefing — bottom line, takeaways, claims, term inspector, hide-sidebar focus mode, independently scrollable rails. Consumes the podcastextract JSON contract."},
+      "sample": {"node":"s-podcast","r":16,"prim":7,"feat":5,"dims":6,"kb":52,"label":"pod","load":5,"actions":"sibling views + term inspector + transcript browser"},
       "reference": "references/shapes/podcast.md"
     },
     {
@@ -120,6 +144,8 @@
       "requiredFeatures": ["filtering", "copy_as_prompt", "toggle"],
       "example": "examples/last30days.html",
       "href": "last30days.html",
+      "gallery": {"title":"Midjourney’s Body Scanner, Six Months In","desc":"A /last30days run as a brief: left contents rail, at-a-glance rail, light/dark toggle, one-tap source filter, pulled quotes, claims scorecard, Polymarket odds, sortable evidence table, watch list and follow-up prompts."},
+      "sample": {"node":"s-research","r":16,"prim":4,"feat":6,"dims":6,"kb":38,"label":"30d","load":6,"actions":"source filter + watch list + export"},
       "reference": "references/shapes/last30days.md"
     }
   ]

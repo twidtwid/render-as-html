@@ -1077,12 +1077,13 @@ Artifact is the source of truth — not an export of anything.</div>
 </footer>
 
 <script>
-// navigator.clipboard.writeText() throws synchronously when navigator.clipboard
-// is undefined (older browsers, some iframes, hardened sandboxes); a bare
-// .catch() does not run on a sync throw. Wrap once, reuse everywhere.
-const writeClipboard = (t) => navigator.clipboard?.writeText
-  ? navigator.clipboard.writeText(t)
-  : Promise.reject(new Error('clipboard unavailable'));
+/* shared:clipboard:begin */
+// Convert missing APIs and synchronous exceptions to the same rejection path.
+const writeClipboard = async text => {
+  if (!navigator.clipboard?.writeText) throw new Error('clipboard unavailable');
+  await navigator.clipboard.writeText(text);
+};
+/* shared:clipboard:end */
 // ── Constants ────────────────────────────────────────────────
 const ARTIFACT_PATH = 'runbook.html';
 const DATA_BEGIN = 'BEGIN ARTIFACT STATE DATA';

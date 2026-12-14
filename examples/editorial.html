@@ -1395,21 +1395,27 @@ body.flattened mark { background: transparent; color: inherit; padding: 0; }
 </footer>
 
 <script>
-// navigator.clipboard.writeText() throws synchronously when navigator.clipboard
-// is undefined (older browsers, some iframes, hardened sandboxes); a bare
-// .catch() does not run on a sync throw. Wrap once, reuse everywhere.
-const writeClipboard = (t) => navigator.clipboard?.writeText
-  ? navigator.clipboard.writeText(t)
-  : Promise.reject(new Error('clipboard unavailable'));
+/* shared:clipboard:begin */
+// Convert missing APIs and synchronous exceptions to the same rejection path.
+const writeClipboard = async text => {
+  if (!navigator.clipboard?.writeText) throw new Error('clipboard unavailable');
+  await navigator.clipboard.writeText(text);
+};
+/* shared:clipboard:end */
+/* shared:state:begin */
+function stateJSON(state) {
+  return JSON.stringify(state)
+    .replaceAll('BEGIN ARTIFACT STATE DATA', '\\u0042EGIN ARTIFACT STATE DATA')
+    .replaceAll('END ARTIFACT STATE DATA', '\\u0045ND ARTIFACT STATE DATA');
+}
+/* shared:state:end */
 // ── CONSTANTS ────────────────────────────────────────────────────────────────
 const ARTIFACT_PATH = 'editorial.html';
 const DATA_BEGIN = 'BEGIN ARTIFACT STATE DATA';
 const DATA_END = 'END ARTIFACT STATE DATA';
 
 function promptWithData(intro, data, outro = '') {
-  const encoded = JSON.stringify(data)
-    .replaceAll(DATA_BEGIN, '\\u0042EGIN ARTIFACT STATE DATA')
-    .replaceAll(DATA_END, '\\u0045ND ARTIFACT STATE DATA');
+  const encoded = stateJSON(data);
   return `${intro}\n\n${DATA_BEGIN}\n${encoded}\n${DATA_END}${outro ? `\n\n${outro}` : ''}`;
 }
 
@@ -1459,9 +1465,11 @@ function buildSearchTargets() {
   }
 }
 
+/* shared:escape-rx:begin */
 function escapeRx(s) {
   return s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 }
+/* shared:escape-rx:end */
 
 function clearMarks() {
   proseRoot.querySelectorAll('mark.search-hit, mark.entity-highlight').forEach(mark => {

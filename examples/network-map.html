@@ -511,12 +511,13 @@ footer {
 </footer>
 
 <script>
-// navigator.clipboard.writeText() throws synchronously when navigator.clipboard
-// is undefined (older browsers, some iframes, hardened sandboxes); a bare
-// .catch() does not run on a sync throw. Wrap once, reuse everywhere.
-const writeClipboard = (t) => navigator.clipboard?.writeText
-  ? navigator.clipboard.writeText(t)
-  : Promise.reject(new Error('clipboard unavailable'));
+/* shared:clipboard:begin */
+// Convert missing APIs and synchronous exceptions to the same rejection path.
+const writeClipboard = async text => {
+  if (!navigator.clipboard?.writeText) throw new Error('clipboard unavailable');
+  await navigator.clipboard.writeText(text);
+};
+/* shared:clipboard:end */
 // ─── DATA ─────────────────────────────────────────────
 const ARTIFACT_PATH = 'network-map.html';
 const DATA_BEGIN = 'BEGIN ARTIFACT STATE DATA';
@@ -539,19 +540,21 @@ const CLUSTER_COLORS = {
 // Nodes: id, label, cluster, size (r ~ centrality), note
 const NODES = [
   // Shapes — page shapes
-  { id: 's-dashboard',  label: 'dashboard',     cluster: 'Shapes',     r: 16, note: 'Instrument shape for tabular ops data: multi-column grid, filter chips, dense tables, inline charts.' },
-  { id: 's-document',   label: 'document',      cluster: 'Shapes',     r: 17, note: 'Reading shape for prose-heavy specs and plans: single column, sticky TOC, per-section copy.' },
-  { id: 's-timeline',   label: 'timeline',      cluster: 'Shapes',     r: 15, note: 'Reading shape for dated logs and retros: vertical spine, date markers, event cards.' },
-  { id: 's-runbook',    label: 'runbook',       cluster: 'Shapes',     r: 15, note: 'Instrument shape for procedures being executed: sticky progress, step checkboxes, code-copy buttons.' },
-  { id: 's-comparison', label: 'comparison',    cluster: 'Shapes',     r: 15, note: 'Instrument shape for decision matrices: items as columns, criteria as rows, live weight sliders.' },
-  { id: 's-network',    label: 'network-map',   cluster: 'Shapes',     r: 18, note: 'Instrument shape for relationships and dependencies — the shape this very artifact uses. Big SVG canvas, click-to-focus.' },
-  { id: 's-triage',     label: 'triage-board',  cluster: 'Shapes',     r: 15, note: 'Instrument shape for bucketing: 3–5 columns, drag cards between Now/Next/Later/Cut.' },
-  { id: 's-developer',  label: 'developer',     cluster: 'Shapes',     r: 15, note: 'Instrument shape for code review: annotated diffs, severity findings, file navigator.' },
-  { id: 's-editorial',  label: 'editorial',     cluster: 'Shapes',     r: 16, note: 'Reading shape for sustained argument: italic thesis, claim cards, right-rail entity inspector.' },
-  { id: 's-execution',  label: 'execution-log', cluster: 'Shapes',     r: 15, note: 'Instrument shape for observed runs: invariant hero, phase strip, progress, and timestamped log stream.' },
-  { id: 's-deck',       label: 'deck-review',   cluster: 'Shapes',     r: 16, note: 'Hybrid shape for slide approvals: status memo, slide preview, per-slide notes, and send-back export.' },
-  { id: 's-podcast',    label: 'podcast',       cluster: 'Shapes',     r: 16, note: 'Hybrid deterministic shape for podcast packages: briefing plus transcript browser with linked sibling views.' },
-  { id: 's-research',   label: 'last30days',    cluster: 'Shapes',     r: 16, note: 'Reading shape for a research brief with filterable sources, linked evidence and follow-up questions.' },
+/* generated:nodes:begin */
+  { id: 's-dashboard', label: 'dashboard', cluster: 'Shapes', r: 16, note: "Network scans, system reports, device lists, ops data — anything tabular with categories that benefit from filtering" },
+  { id: 's-document', label: 'document', cluster: 'Shapes', r: 17, note: "Plans, specs, briefings, essays, brainstorms, meeting notes — prose-heavy where you'd read paragraph-to-paragraph" },
+  { id: 's-timeline', label: 'timeline', cluster: 'Shapes', r: 15, note: "Dated logs, diaries, retrospectives, project histories, trip journals" },
+  { id: 's-runbook', label: 'runbook', cluster: 'Shapes', r: 15, note: "Disaster recovery, deploy guides, machine rebuilds — sequential procedure being executed not read" },
+  { id: 's-comparison', label: 'comparison', cluster: 'Shapes', r: 15, note: "X vs Y vs Z decision matrices, model comparisons, vendor pickers" },
+  { id: 's-network', label: 'network-map', cluster: 'Shapes', r: 18, note: "People/relationships, brain backlinks, dependencies — connections matter" },
+  { id: 's-triage', label: 'triage-board', cluster: 'Shapes', r: 15, note: "Bucketing items into 3–5 columns (Now/Next/Later/Cut), inbox triage, GTD reorg" },
+  { id: 's-developer', label: 'developer', cluster: 'Shapes', r: 15, note: "PR writeups, code review, explain this code — annotated diff with severity findings" },
+  { id: 's-editorial', label: 'editorial', cluster: 'Shapes', r: 16, note: "Argument-driven long-form where the reader absorbs a sustained position" },
+  { id: 's-execution', label: 'execution-log', cluster: 'Shapes', r: 15, note: "Live or snapshot execution telemetry — branch status, plan progress, event stream, observed state" },
+  { id: 's-deck', label: 'deck-review', cluster: 'Shapes', r: 16, note: "Slide deck review/approval surfaces — status memo, slide preview, per-slide notes, send-back workflow" },
+  { id: 's-podcast', label: 'podcast', cluster: 'Shapes', r: 16, note: "A podcast episode rendered as a briefing alongside a transcript browser" },
+  { id: 's-research', label: 'last30days', cluster: 'Shapes', r: 16, note: "A finished /last30days research run rendered as a brief — stories with pulled quotes, source filter, odds, evidence table" },
+/* generated:nodes:end */
 
   // Sub-patterns — interaction patterns that ride inside shapes
   { id: 'p-checklist',  label: 'checklist',          cluster: 'Patterns', r: 13, note: 'Unordered set of state-bearing items with notes and a sticky batch export. Rides inside other shapes.' },

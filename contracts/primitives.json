@@ -7,6 +7,7 @@
       "requiredFeatures": ["inline_svg"],
       "example": "examples/primitives/01-donut.html",
       "href": "primitives/01-donut.html",
+      "gallery": {"anchor":"donut","label":"Donut","group":"chart","title":"Donut — categorical status mix","height":360},
       "reference": "references/primitives/donut.md",
       "skillHeading": "#### Donut\\b"
     },
@@ -17,6 +18,7 @@
       "requiredFeatures": [],
       "example": "examples/primitives/02-bar.html",
       "href": "primitives/02-bar.html",
+      "gallery": {"anchor":"bar","label":"Bar — ranked top-N","group":"chart","title":"Bar — ranked top-N","height":460},
       "reference": "references/primitives/bar.md",
       "skillHeading": "#### Bar\\b"
     },
@@ -27,6 +29,7 @@
       "requiredFeatures": ["inline_svg"],
       "example": "examples/primitives/03-sparkline.html",
       "href": "primitives/03-sparkline.html",
+      "gallery": {"anchor":"sparkline","label":"Sparkline cluster","group":"chart","title":"Sparkline cluster","height":220},
       "reference": "references/primitives/sparkline.md",
       "skillHeading": "#### Sparkline\\b"
     },
@@ -37,6 +40,7 @@
       "requiredFeatures": ["cross_highlight"],
       "example": "examples/primitives/04-stacked-bar.html",
       "href": "primitives/04-stacked-bar.html",
+      "gallery": {"anchor":"stacked","label":"Stacked bar over time","group":"chart","title":"Stacked bar — composition over time","height":420},
       "reference": "references/primitives/stacked-bar.md",
       "skillHeading": "#### Stacked bar\\b"
     },
@@ -47,6 +51,7 @@
       "requiredFeatures": ["inline_svg"],
       "example": "examples/primitives/05-topology.html",
       "href": "primitives/05-topology.html",
+      "gallery": {"anchor":"topology","label":"Topology graph","group":"chart","title":"Topology — inline service graph","height":460},
       "reference": "references/primitives/topology.md",
       "skillHeading": "#### Topology\\b"
     },
@@ -57,6 +62,7 @@
       "requiredFeatures": ["table"],
       "example": "examples/primitives/06-table-ops.html",
       "href": "primitives/06-table-ops.html",
+      "gallery": {"anchor":"table-ops","label":"Dense ops table","group":"table","title":"Dense ops table","height":520},
       "reference": "references/primitives/dense-ops-table.md",
       "skillHeading": "#### Dense ops table\\b"
     },
@@ -67,6 +73,7 @@
       "requiredFeatures": ["table"],
       "example": "examples/primitives/07-table-comparison.html",
       "href": "primitives/07-table-comparison.html",
+      "gallery": {"anchor":"table-comparison","label":"Comparison matrix","group":"table","title":"Comparison matrix — items as columns","height":720},
       "reference": "references/primitives/comparison-matrix.md",
       "skillHeading": "#### Comparison matrix\\b"
     },
@@ -77,6 +84,7 @@
       "requiredFeatures": ["copy_as_prompt"],
       "example": "examples/primitives/08-diff.html",
       "href": "primitives/08-diff.html",
+      "gallery": {"anchor":"diff","label":"Annotated diff","group":"table","title":"Annotated diff","height":880},
       "reference": "references/primitives/annotated-diff.md",
       "skillHeading": "#### Annotated diff\\b"
     },
@@ -87,6 +95,7 @@
       "requiredFeatures": ["filtering"],
       "example": "examples/primitives/09-logs.html",
       "href": "primitives/09-logs.html",
+      "gallery": {"anchor":"logs","label":"Log / event stream","group":"table","title":"Log stream","height":580},
       "reference": "references/primitives/log-stream.md",
       "skillHeading": "#### Log stream\\b"
     },
@@ -97,6 +106,7 @@
       "requiredFeatures": ["inline_svg"],
       "example": "examples/primitives/10-scatter.html",
       "href": "primitives/10-scatter.html",
+      "gallery": {"anchor":"scatter","label":"Scatter — trade-off","group":"chart","title":"Scatter — two-dimension trade-off","height":540},
       "reference": "references/primitives/scatter.md",
       "skillHeading": "#### Scatter\\b"
     }

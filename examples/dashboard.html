@@ -632,12 +632,13 @@ footer {
 </div><!-- /shell -->
 
 <script>
-// navigator.clipboard.writeText() throws synchronously when navigator.clipboard
-// is undefined (older browsers, some iframes, hardened sandboxes); a bare
-// .catch() does not run on a sync throw. Wrap once, reuse everywhere.
-const writeClipboard = (t) => navigator.clipboard?.writeText
-  ? navigator.clipboard.writeText(t)
-  : Promise.reject(new Error('clipboard unavailable'));
+/* shared:clipboard:begin */
+// Convert missing APIs and synchronous exceptions to the same rejection path.
+const writeClipboard = async text => {
+  if (!navigator.clipboard?.writeText) throw new Error('clipboard unavailable');
+  await navigator.clipboard.writeText(text);
+};
+/* shared:clipboard:end */
 // ── Data ───────────────────────────────────────────────────────────
 // Stamp the output basename when building a new artifact.
 const ARTIFACT = 'dashboard.html';
@@ -652,19 +653,21 @@ const DATA_END = 'END ARTIFACT STATE DATA';
 // kb  : representative self-contained sample size in KB
 // bar : 'pass' (every block clears ≥3 HTML-native features)
 const BLOCKS = [
-  { name:'dashboard',         kind:'shape',       reg:'instrument', prim:7, feat:6, dims:6, kb:24, bar:'pass' },
-  { name:'document',          kind:'shape',       reg:'reading',    prim:6, feat:4, dims:5, kb:19, bar:'pass' },
-  { name:'editorial',         kind:'shape',       reg:'reading',    prim:6, feat:4, dims:5, kb:22, bar:'pass' },
-  { name:'timeline',          kind:'shape',       reg:'reading',    prim:6, feat:5, dims:5, kb:20, bar:'pass' },
-  { name:'runbook',           kind:'shape',       reg:'instrument', prim:6, feat:4, dims:5, kb:18, bar:'pass' },
-  { name:'comparison',        kind:'shape',       reg:'instrument', prim:6, feat:4, dims:5, kb:21, bar:'pass' },
-  { name:'network-map',       kind:'shape',       reg:'instrument', prim:7, feat:5, dims:6, kb:26, bar:'pass' },
-  { name:'triage-board',      kind:'shape',       reg:'instrument', prim:6, feat:5, dims:5, kb:23, bar:'pass' },
-  { name:'developer',         kind:'shape',       reg:'instrument', prim:6, feat:5, dims:6, kb:27, bar:'pass' },
-  { name:'execution-log',     kind:'shape',       reg:'instrument', prim:4, feat:6, dims:6, kb:18, bar:'pass' },
-  { name:'deck-review',       kind:'shape',       reg:'hybrid',     prim:4, feat:5, dims:6, kb:21, bar:'pass' },
-  { name:'podcast',           kind:'shape',       reg:'hybrid',     prim:7, feat:5, dims:6, kb:52, bar:'pass' },
-  { name:'last30days',        kind:'shape',       reg:'reading',    prim:4, feat:6, dims:6, kb:38, bar:'pass' },
+/* generated:blocks:begin */
+  { name:'dashboard', kind:'shape', reg:'instrument', prim:7, feat:6, dims:6, kb:24, bar:'pass' },
+  { name:'document', kind:'shape', reg:'reading', prim:6, feat:4, dims:5, kb:19, bar:'pass' },
+  { name:'timeline', kind:'shape', reg:'reading', prim:6, feat:5, dims:5, kb:20, bar:'pass' },
+  { name:'runbook', kind:'shape', reg:'instrument', prim:6, feat:4, dims:5, kb:18, bar:'pass' },
+  { name:'comparison', kind:'shape', reg:'instrument', prim:6, feat:4, dims:5, kb:21, bar:'pass' },
+  { name:'network-map', kind:'shape', reg:'instrument', prim:7, feat:5, dims:6, kb:26, bar:'pass' },
+  { name:'triage-board', kind:'shape', reg:'instrument', prim:6, feat:5, dims:5, kb:23, bar:'pass' },
+  { name:'developer', kind:'shape', reg:'instrument', prim:6, feat:5, dims:6, kb:27, bar:'pass' },
+  { name:'editorial', kind:'shape', reg:'reading', prim:6, feat:4, dims:5, kb:22, bar:'pass' },
+  { name:'execution-log', kind:'shape', reg:'instrument', prim:4, feat:6, dims:6, kb:18, bar:'pass' },
+  { name:'deck-review', kind:'shape', reg:'hybrid', prim:4, feat:5, dims:6, kb:21, bar:'pass' },
+  { name:'podcast', kind:'shape', reg:'hybrid', prim:7, feat:5, dims:6, kb:52, bar:'pass' },
+  { name:'last30days', kind:'shape', reg:'reading', prim:4, feat:6, dims:6, kb:38, bar:'pass' },
+/* generated:blocks:end */
   { name:'checklist',         kind:'sub-pattern', reg:'inherits',   prim:2, feat:3, dims:4, kb:14, bar:'pass' },
   { name:'exploration-grid',  kind:'sub-pattern', reg:'inherits',   prim:2, feat:3, dims:4, kb:16, bar:'pass' },
   { name:'config-editor',     kind:'sub-pattern', reg:'inherits',   prim:3, feat:4, dims:4, kb:17, bar:'pass' },
@@ -869,13 +872,18 @@ document.getElementById('clear-chips').addEventListener('click', () => {
 const searchEl = document.getElementById('search');
 const clearSearch = document.getElementById('clear-search');
 
-searchEl.addEventListener('input', () => {
+/* shared:search:begin */
+function bindSearch(input, clear, apply) {
+  input.addEventListener('input', apply);
+  clear.addEventListener('click', () => {
+    input.value = '';
+    apply();
+    input.focus();
+  });
+}
+/* shared:search:end */
+bindSearch(searchEl, clearSearch, () => {
   clearSearch.style.display = searchEl.value ? 'inline-block' : 'none';
-  applyFilters();
-});
-clearSearch.addEventListener('click', () => {
-  searchEl.value = '';
-  clearSearch.style.display = 'none';
   applyFilters();
 });
 

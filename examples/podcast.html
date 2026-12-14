@@ -625,12 +625,13 @@ body.inspector-hidden #inspector-toggle .il-show { display: inline; }
 </footer>
 
 <script>
-// Helper: navigator.clipboard.writeText() throws synchronously when
-// navigator.clipboard is undefined (older browsers, some iframes, hardened
-// sandboxes); a bare .catch() does not run on a sync throw.
-const writeClipboard = (t) => navigator.clipboard?.writeText
-  ? navigator.clipboard.writeText(t)
-  : Promise.reject(new Error('clipboard unavailable'));
+/* shared:clipboard:begin */
+// Convert missing APIs and synchronous exceptions to the same rejection path.
+const writeClipboard = async text => {
+  if (!navigator.clipboard?.writeText) throw new Error('clipboard unavailable');
+  await navigator.clipboard.writeText(text);
+};
+/* shared:clipboard:end */
 
 // Hide-sidebar toggle (same v2.1.2 editorial pattern)
 const inspectorToggle = document.getElementById('inspector-toggle');
@@ -639,6 +640,7 @@ inspectorToggle.addEventListener('click', () => {
   inspectorToggle.setAttribute('aria-pressed', String(hidden));
 });
 
+/* shared:podcast-theme:begin */
 // Theme toggle: light by default, dark opt-in, persists in localStorage.
 // Guarded against file:// / sandboxed contexts where storage access throws.
 (function() {
@@ -653,6 +655,7 @@ inspectorToggle.addEventListener('click', () => {
     try { localStorage.setItem(KEY, dark ? 'dark' : 'light'); } catch (e) {}
   });
 })();
+/* shared:podcast-theme:end */
 </script>
 </body>
 </html>

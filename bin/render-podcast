@@ -121,24 +121,6 @@ DARK_CLASS_BLOCK = """body.dark {
   --ok:#5cae6f; --note:#6f9fd0;
 }"""
 
-THEME_TOGGLE_CSS = """
-/* Theme toggle — sits next to #inspector-toggle in the topbar */
-#theme-toggle {
-  font-family: var(--font-mono); font-size: 13px;
-  line-height: 1;
-  color: var(--muted); background: var(--paper);
-  border: 1px solid var(--rule); border-radius: 3px;
-  padding: 0.32rem 0.55rem;
-  cursor: pointer;
-  margin-left: 0.4rem;
-  min-width: 1.9rem; text-align: center;
-}
-#theme-toggle:hover { border-color: var(--accent); color: var(--accent); }
-#theme-toggle .glyph-dark, body.dark #theme-toggle .glyph-light { display: none; }
-body.dark #theme-toggle .glyph-dark { display: inline; }
-/* Bottom-align toggles with the tab text baseline. */
-#inspector-toggle, #theme-toggle { align-self: flex-end; margin-bottom: 0.55rem; }
-"""
 
 THEME_TOGGLE_BUTTON = (
     '<button id="theme-toggle" type="button" '
@@ -251,6 +233,7 @@ a:focus-visible {
 """
 
 THEME_TOGGLE_JS = """
+/* shared:podcast-theme:begin */
 // Theme toggle: light by default, dark opt-in, persists in localStorage.
 // Guarded against file:// / sandboxed contexts where storage access throws.
 (function() {
@@ -265,19 +248,19 @@ THEME_TOGGLE_JS = """
     try { localStorage.setItem(KEY, dark ? 'dark' : 'light'); } catch (e) {}
   });
 })();
+/* shared:podcast-theme:end */
 """
 
 
 def transform_style_block(style_block: str, extra_css: str = "") -> str:
-    """Assert the example's opt-in dark block is intact, then graft on theme-toggle CSS."""
+    """Assert the example's opt-in dark block is intact, then add view-specific CSS."""
     if DARK_CLASS_BLOCK not in style_block:
         raise RuntimeError(
             "examples/podcast.html no longer carries the body.dark block "
             "bin/render-podcast expects — update DARK_CLASS_BLOCK and the "
             "example together"
         )
-    # Inject the theme-toggle CSS (and any extra) just before </style>
-    return style_block.replace("</style>", THEME_TOGGLE_CSS + extra_css + "\n</style>", 1)
+    return style_block.replace("</style>", extra_css + "\n</style>", 1)
 
 
 def esc(s: str | None) -> str:
