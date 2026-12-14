@@ -11,12 +11,15 @@ Two failures on `ec1d69f` motivated these changes. A reader could lose notes eve
 | 012 | Check actual answers, interactions and exported state | P1 | L | 010 | Implemented; 13 shapes, two companions and ten primitives |
 | 013 | Protect podcast pairs and validate the public copy | P1 | L | Independent | Implemented; explicit replace and public projection |
 | 014 | Route by task and measure time to correct output | P2 | M | 011, 012 | Routing, cost estimates and both recipe loops implemented; matched model trial pending |
+| 015 | Preserve feedback identity and verify public companions and shape inventories | P1 | M | 012, 013 | Implemented |
+| 016 | Reduce first-render context with structured document, podcast and research paths | P2 | M | 014 | Implemented; compare route estimates with `--fast` |
+| 019 | Validate a trusted candidate, updates and publication in one command | P1 | M | 015 | Implemented in `scripts/validate.mjs` |
 
 Use `make check` for the regular gates and `make browser-tasks` for interactive checks. The browser job exercises trusted repo examples in a fresh Chrome profile. The July update proposal below was partly implemented via `--against`. Plan 011 requires an independent prior copy for that comparison.
 
 ### Verification on 2026-12-14
 
-Run `make browser-tasks BROWSER_TASK_FLAGS="--generated --round-trip"` to include both rendered podcast fixtures and require the round-trip module. Two consecutive runs each passed 29 pages at 17 sizes, 493 cases and 89 round-trip assertions. `make check` passed with 93 tests. `make phone` passed for all 17 top-level pages. Renamed document and checklist candidates passed lint against separate originals and reopened offline with the right filename, section and unstarred note.
+Run `make browser-tasks BROWSER_TASK_FLAGS="--generated --round-trip"` to include generated document, research and podcast fixtures and require the round-trip module. Two consecutive runs each passed 29 pages at 17 sizes, 493 cases and 89 round-trip assertions. `make check` passed with 93 tests. `make phone` passed for all 17 top-level pages. Renamed document and checklist candidates passed lint against separate originals and reopened offline with the right filename, section and unstarred note.
 
 For simulator Safari, run `node scripts/browser-tasks.mjs --serve 8765 --generated --round-trip` and open the printed loopback address on a booted simulator. Serve only trusted examples. The runner measures CSS viewports in same-origin frames. Also open a page directly at its repo path to inspect the native browser chrome.
 

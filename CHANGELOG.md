@@ -4,6 +4,10 @@ Newest first. Format loosely follows [Keep a Changelog](https://keepachangelog.c
 
 ## Unreleased
 
+- Preserve unvoted editorial notes and stable feedback IDs. Check example shape inventories against the registry and verify public podcast fields, companion links and image signatures.
+- Build a new document from a compact text spec with `scripts/build-document.mjs`. Use `--fast` with the route harness to estimate builder context.
+- Run `node scripts/validate.mjs candidate.html` for static and Chrome checks of trusted artifacts, including startup exceptions and rejected promises.
+
 - Reader tasks now cover every shape and primitive. Comparisons report ties and missing weights, the runbook exports displayed step numbers, and chart, table and log state track the visible data.
 - Podcast builds stage both files and refuse changed output without `--replace`. Generate reviewed copies with `--public` in a separate folder; published lint checks both card tags and local image availability.
 - Routed the picker by reader task. Added two editable recipes, per-route reading costs and a matched-run timing sheet.

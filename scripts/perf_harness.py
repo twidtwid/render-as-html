@@ -131,7 +131,7 @@ def _clean_path(p: Path) -> str:
 # 1. SKILL.md token load
 # ---------------------------------------------------------------------------
 
-def route_cost(shape_id, primitive_ids=(), design=False):
+def route_cost(shape_id, primitive_ids=(), design=False, fast=False):
     shapes = {row["id"]: row for row in _load_contract_json("contracts/shapes.json")["shapes"]}
     primitives = {row["id"]: row for row in _load_contract_json("contracts/primitives.json")["primitives"]}
     shape = shapes[shape_id]
@@ -141,6 +141,8 @@ def route_cost(shape_id, primitive_ids=(), design=False):
               "design": ["references/design.md"] if design else []}
     if shape_id == "podcast":
         groups["gold"].append("examples/podcast-transcript.html")
+    if fast and shape_id in {"document", "podcast", "last30days"}:
+        groups["gold"] = ["tests/fixtures/document.json"] if shape_id == "document" else []
     costs = {key: sum(tok((REPO / f).read_text(encoding="utf-8")) for f in dict.fromkeys(files))
              for key, files in groups.items()}
     return {**costs, "total": sum(costs.values())}
@@ -827,6 +829,7 @@ def main(argv=None) -> int:
     ap.add_argument("--route", choices=SHAPE_REFERENCES, help="estimate one specific reading path")
     ap.add_argument("--primitive", action="append", choices=PRIMITIVE_FILES, default=[])
     ap.add_argument("--design", action="store_true")
+    ap.add_argument("--fast", action="store_true", help="use first-render builder inputs when available")
     args = ap.parse_args(argv)
     if args.trials:
         try:
@@ -835,10 +838,10 @@ def main(argv=None) -> int:
             ap.error(str(exc))
         return 0
     if args.route:
-        print(json.dumps(route_cost(args.route, args.primitive, args.design), indent=2))
+        print(json.dumps(route_cost(args.route, args.primitive, args.design, args.fast), indent=2))
         return 0
-    if args.primitive or args.design:
-        ap.error("--primitive and --design require --route")
+    if args.primitive or args.design or args.fast:
+        ap.error("--primitive, --fast and --design require --route")
 
     report = build_report(args.fixture)
     baseline = json.loads(BASELINE.read_text()) if BASELINE.exists() else None

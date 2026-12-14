@@ -18,6 +18,7 @@
 import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
+import { checkImage, checkPodcast } from './lib/publication.mjs';
 import vm from "node:vm";
 import { REQUIRED_META, FEATURES, SHAPE_FEATURES, EXTERNAL_RESOURCE, hasMeta, attrValue, hasAccessibleName } from "./lib/html-checks.mjs";
 
@@ -100,19 +101,13 @@ function lintOne(file) {
       if (matches.length !== 1 || !value) fails.push('Expected one nonempty ' + key);
       else if (key === 'twitter:card') {
         if (value !== 'summary_large_image') fails.push('Expected summary_large_image');
-      } else if (!/^https?:\/\/[^/ ]+/i.test(value)) {
-        try {
-          const name = decodeURIComponent(value);
-          if (!name || name !== path.basename(name) || !/\.(?:png|jpeg|jpg|webp)$/i.test(name)) throw Error();
-          const asset = fs.lstatSync(path.join(path.dirname(file), name));
-          if (!asset.isFile() || !asset.size) throw Error();
-        } catch { fails.push(key + ': missing or invalid sibling image'); }
+      } else {
+        try { checkImage(file, value); }
+        catch { fails.push(key + ': missing or invalid sibling image or URL'); }
       }
     }
-    for (const tag of html.match(/<script\b[^>]*>/gi) || []) {
-      if (attrValue(tag, 'id') === 'episode-data' && attrValue(tag, 'data-scope') !== 'public-v1')
-        fails.push('Private podcast data: render --public in a separate directory before publishing.');
-    }
+    try { checkPodcast(file, html); }
+    catch { fails.push('Private podcast data or invalid public pair: verify --public, matching payloads, links and chapter anchors.'); }
   } else if (hasImageCard) {
     warns.push("image-card metadata present — valid only if the sibling card image (<stem>.og.png) is hosted beside the page (publish path); breaks file:// self-containment otherwise. Lint with --published once hosted.");
   }
@@ -170,7 +165,7 @@ function lintOne(file) {
     if (!src.trim()) return;
     scriptSrc += "\n" + src;
     try {
-      vm.compileFunction(src, [], { filename: `script-${i}.js` }); // parses, does not execute
+      new vm.Script(src, { filename: `script-${i}.js` }); // parses, does not execute
     } catch (e) {
       fails.push(`inline <script> #${i + 1} has a JS syntax error → the whole script is dead (all interactivity fails): ${e.message}`);
     }
@@ -181,6 +176,7 @@ function lintOne(file) {
   // (no closing-quote anchor, so '#chart .bar' still yields `chart`).
   // Dynamic ids — getElementById(varName) — remain unverifiable by a static scan.
   checkPrompt(html, scriptSrc, file, fails);
+  feedbackIds(html, fails);
   const idAttrs = collectIds(html);
   const referenced = new Set();
   for (const m of scriptSrc.matchAll(/getElementById\(\s*['"]([^'"]+)['"]\s*\)/g)) referenced.add(m[1]);
@@ -193,6 +189,26 @@ function lintOne(file) {
     fails.push(`${bytes} bytes < ${LONGFORM_FLOOR}B long-form floor — likely rendered off a summary / skipped features`);
 
   return { file, ok: fails.length === 0, fails, warns, features, bytes };
+}
+
+// Only identity-bearing feedback controls, never graph labels or other data-id uses.
+function feedbackIds(html, fails = []) {
+  const shape = attrValue(html.match(/<html\b[^>]*>/i)?.[0] || '', 'data-shape');
+  const classes = new Map([['editorial','claim-card'], ['document','checklist-item'], ['triage-board','card']]);
+  const ids = new Set();
+  const watch = shape === 'last30days';
+  if (!watch && !classes.has(shape)) return ids;
+  const markup = html.replace(/<!--[\s\S]*?-->|<(script|style|textarea)\b[^>]*>[\s\S]*?<\/\1>/gi, '');
+  const scope = watch ? markup.match(/<ul\b[^>]*\sid=["']watch-list["'][^>]*>([\s\S]*?)<\/ul>/i)?.[1] || '' : markup;
+  const key = shape === 'editorial' ? 'data-claim-id' : 'data-id';
+  for (const [tag] of scope.matchAll(/<(?:li|div|article|section)\b(?:"[^"]*"|'[^']*'|[^'"<>])*>/gi)) {
+    if (watch ? !/^<li\b/i.test(tag) : !attrValue(tag, 'class').split(/\s+/).includes(classes.get(shape))) continue;
+    const id = attrValue(tag, key);
+    if (!id.trim() || (shape === 'editorial' && !/^[\w-]+$/.test(id))) fails.push('missing or invalid feedback ' + key);
+    else if (ids.has(id)) fails.push('duplicate feedback ' + key + ': ' + id);
+    else ids.add(id);
+  }
+  return ids;
 }
 
 function collectIds(html) {
@@ -246,6 +262,10 @@ function checkPrompt(html, src, file, fails) {
 
 function againstFails(priorHtml, nextHtml) {
   const fails = [];
+  const feedback = feedbackIds(nextHtml);
+  for (const id of feedbackIds(priorHtml)) {
+    if (!feedback.has(id) && !opts.allowDroppedIds.has(id)) fails.push('dropped feedback id: ' + id);
+  }
   const nextIds = collectIds(nextHtml);
   const dropped = [...collectIds(priorHtml)].filter(
     (id) => !nextIds.has(id) && !opts.allowDroppedIds.has(id),

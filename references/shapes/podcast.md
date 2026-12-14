@@ -30,7 +30,7 @@ The podcast shape always produces two sibling files in the same directory:
 
 Use `uv run python bin/render-podcast episode.package.json -o draft/`. Identical reruns are harmless. Once handed off, edit the HTML directly. Regenerate into a fresh directory and compare; only use `--replace` if discarding the destination edits is explicitly intended. Both pages are staged first; a failed second replacement rolls back the first. This does not make two filesystem operations crash-atomic.
 
-Keep the original package and local pages private. For publication use `--public -o shared/` in a separate, empty directory. This projects known display fields before rendering both the visible document and its embedded source. It cannot redact personal information inside approved prose. Review both pages including JSON, reconcile any local HTML edits, inject cards and run `--published` lint on each. The scope marker identifies the projection, not proof of a human review.
+Keep the original package and local pages private. For publication use `--public -o shared/` in a separate, empty directory. This projects known display fields before rendering both the visible document and its embedded source. It cannot redact personal information inside approved prose. Review both pages including JSON, reconcile any local HTML edits, inject both cards and run `node scripts/validate.mjs --published shared/podcast-at-a-glance.html` for both. The renderer and lint share `contracts/podcast-public.json`. The scope marker identifies the projection, not proof of a human review.
 
 Both files must be standalone source documents:
 

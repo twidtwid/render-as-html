@@ -14,7 +14,7 @@
 // Usage:
 //   node scripts/phone-check.mjs <artifact.html> [--width 375] [--height 812] [--screenshot out.png] [--json]
 //
-// Exit codes: 0 ok · 1 horizontal overflow or sub-16px form control · 2 usage /
+// Exit codes: 0 ok · 1 runtime error, horizontal overflow or sub-16px form control · 2 usage /
 // no browser / measurement failed.
 //
 // Browser discovery: PHONE_CHECK_CHROME, else OG_CARD_CHROME, else the same
@@ -43,6 +43,17 @@ export function findChrome() {
     } catch { /* keep probing */ }
   }
   return null;
+}
+
+// For trusted pages only. Install before any artifact script runs.
+export function instrument(html) {
+  const hook = `<meta name="task-page"><script>
+    addEventListener('error', e => parent.recordError?.(e.message));
+    addEventListener('unhandledrejection', e => parent.recordError?.(String(e.reason)));
+  </script>`;
+  const head = /<head\b[^>]*>/i;
+  return head.test(html) ? html.replace(head, tag => tag + hook)
+    : html.replace(/^(\s*(?:<!doctype[^>]*>)?\s*(?:<html\b[^>]*>)?)/i, '$1' + hook);
 }
 
 export function measure(win) {
@@ -79,7 +90,7 @@ export function measure(win) {
   };
 }
 
-if (import.meta.url === pathToFileURL(process.argv[1]).href) {
+if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
   const args = process.argv.slice(2);
   const flag = (name) => {
     const i = args.indexOf(name);
@@ -107,11 +118,16 @@ if (import.meta.url === pathToFileURL(process.argv[1]).href) {
   }
 
   const MEASURE = `
+    const errors = [];
+    window.recordError = message => errors.push(message);
     const done = payload => document.getElementById('result').textContent =
       btoa(unescape(encodeURIComponent(JSON.stringify(payload))));
     const frame = document.getElementById('frame');
     frame.addEventListener('load', () => setTimeout(() => {
-      try { done((${measure})(frame.contentWindow)); }
+      try {
+        if (!frame.contentDocument.querySelector('meta[name=task-page]')) throw Error('Artifact failed to load');
+        done({ ...(${measure})(frame.contentWindow), errors });
+      }
       catch (e) { done({ ok: false, error: String(e) }); }
     }, 300));
   `;
@@ -120,7 +136,7 @@ if (import.meta.url === pathToFileURL(process.argv[1]).href) {
   <html lang="en"><head><meta charset="utf-8"><title>phone-check</title>
   <style>html,body{margin:0;background:#fff}iframe{border:0;display:block;transform-origin:0 0;transform:scale(${scale})}pre{display:none}</style>
   </head><body>
-  <iframe id="frame" width="${width}" height="${frameHeight}" src="${pathToFileURL(path.resolve(file)).href}"></iframe>
+  <iframe id="frame" width="${width}" height="${frameHeight}" src="artifact.html"></iframe>
   <pre id="result"></pre>
   <script>${MEASURE}</script>
   </body></html>`;
@@ -137,6 +153,10 @@ if (import.meta.url === pathToFileURL(process.argv[1]).href) {
 
   let result;
   try {
+    const baseURL = pathToFileURL(path.resolve(file)).href;
+    const page = instrument(fs.readFileSync(file, 'utf8')).replace('<meta name="task-page">',
+      () => '<base href="' + baseURL + '"><meta name="task-page">');
+    fs.writeFileSync(path.join(tmpDir, 'artifact.html'), page);
     fs.writeFileSync(wrapperPath, wrapper(height, 1));
     const dom = run(['--window-size=800,900', '--virtual-time-budget=5000', '--dump-dom']);
     const encoded = dom.match(/<pre id="result">([^<]*)<\/pre>/)?.[1] ?? '';
@@ -163,11 +183,12 @@ if (import.meta.url === pathToFileURL(process.argv[1]).href) {
   fs.rmSync(tmpDir, { recursive: true, force: true });
 
   const overflow = result.scrollWidth > result.viewport;
-  const failed = overflow || result.smallControls.length > 0;
+  const failed = result.errors.length > 0 || overflow || result.smallControls.length > 0;
   if (asJson) {
     console.log(JSON.stringify({ file, ...result, overflow, pass: !failed }, null, 2));
   } else {
     console.log(`${failed ? 'FAIL' : 'PASS'}  ${file}  (viewport ${result.viewport}px · page ${result.scrollWidth}px wide · ${result.scrollHeight}px tall)`);
+    for (const error of result.errors) console.log('  ✗ JavaScript error: ' + error);
     if (overflow) console.log(`  ✗ body scrolls horizontally: ${result.scrollWidth}px content in a ${result.viewport}px viewport`);
     for (const w of result.wide) console.log(`  ${overflow ? '✗' : '⚠'} extends to ${w.right}px outside a scroll container: ${w.el}`);
     for (const c of result.smallControls) console.log(`  ✗ form control under 16px (${c.fontSize}) zooms the page on iOS: ${c.el}`);

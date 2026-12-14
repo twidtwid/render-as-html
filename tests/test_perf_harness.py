@@ -132,6 +132,11 @@ def test_route_costs():
     assert thick["shape_reference"] and thick["design"] and thick["primitives"]
     assert thick == h.route_cost("podcast", ["bar"], design=True)
     assert all(h.route_cost(name)["gold"] > 0 for name in h.SHAPE_REFERENCES)
+    assert h.route_cost("comparison", fast=True) == thin
+    for name in ("document", "podcast", "last30days"):
+        fast = h.route_cost(name, fast=True)
+        assert fast["shape_reference"] == h.route_cost(name)["shape_reference"]
+        assert fast["total"] < h.route_cost(name)["total"]
     assert h.analyze_skill()["contracts"][0]["tokens"] > 0
 
 

@@ -177,6 +177,10 @@ def test_partial_metadata_and_published_lint(tmp_path):
 
     assert lint().returncode == 1
     (tmp_path / "missing.png").write_bytes(b"synthetic image")
+    assert lint().returncode == 1
+    import base64
+    (tmp_path / "missing.png").write_bytes(base64.b64decode(
+        "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII="))
     assert lint().returncode == 0
     f.write_text(f.read_text().replace("</head>", '<script id="episode-data" type="application/json">{}</script></head>'))
     assert lint().returncode == 1

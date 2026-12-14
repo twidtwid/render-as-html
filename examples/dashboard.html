@@ -528,12 +528,12 @@ footer {
   <div class="hero">
     <div class="tile">
       <div class="t-label">Building blocks</div>
-      <div class="t-value" id="tile-total">17</div>
-      <div class="t-sub">12 shapes + 5 sub-patterns</div>
+      <div class="t-value" id="tile-total"></div>
+      <div class="t-sub" id="tile-kinds"></div>
     </div>
     <div class="tile">
       <div class="t-label">Register split</div>
-      <div class="t-value" id="tile-split">7 / 3 / 2</div>
+      <div class="t-value" id="tile-split"></div>
       <div class="t-sub">instrument / reading / hybrid</div>
     </div>
     <div class="tile">
@@ -543,7 +543,7 @@ footer {
     </div>
     <div class="tile ok-tile">
       <div class="t-label">Pass the bar</div>
-      <div class="t-value" id="tile-pass">17 / 17</div>
+      <div class="t-value" id="tile-pass"></div>
       <div class="t-sub">≥3 HTML-native features</div>
     </div>
   </div>
@@ -555,7 +555,7 @@ footer {
     <div class="panel">
       <div class="panel-head">
         <strong>Shape coverage</strong>
-        <span id="row-count">17 blocks</span>
+        <span id="row-count"></span>
       </div>
       <div class="table-wrap">
         <table id="shape-table" aria-label="render-as-html building-block coverage">
@@ -583,13 +583,13 @@ footer {
     <!-- RIGHT: charts -->
     <div class="charts-col">
 
-      <!-- Donut: register distribution (12 shapes) -->
+      <!-- Donut: register distribution (page shapes) -->
       <div class="panel">
-        <div class="panel-head"><strong>Register distribution</strong><span>12 shapes</span></div>
+        <div class="panel-head"><strong>Register distribution</strong><span id="register-total"></span></div>
         <div class="chart-inner">
           <div class="chart-title">reading vs instrument</div>
           <div class="donut-wrap">
-            <svg id="donut-svg" width="110" height="110" viewBox="0 0 110 110" role="img" aria-label="Register split across the 12 shapes: 7 instrument shapes, 3 reading shapes, 2 hybrid shapes."></svg>
+            <svg id="donut-svg" width="110" height="110" viewBox="0 0 110 110" role="img" aria-label="Register split"></svg>
             <div class="donut-legend" id="donut-legend"></div>
           </div>
         </div>
@@ -664,6 +664,7 @@ const BLOCKS = [
   { name:'execution-log',     kind:'shape',       reg:'instrument', prim:4, feat:6, dims:6, kb:18, bar:'pass' },
   { name:'deck-review',       kind:'shape',       reg:'hybrid',     prim:4, feat:5, dims:6, kb:21, bar:'pass' },
   { name:'podcast',           kind:'shape',       reg:'hybrid',     prim:7, feat:5, dims:6, kb:52, bar:'pass' },
+  { name:'last30days',        kind:'shape',       reg:'reading',    prim:4, feat:6, dims:6, kb:38, bar:'pass' },
   { name:'checklist',         kind:'sub-pattern', reg:'inherits',   prim:2, feat:3, dims:4, kb:14, bar:'pass' },
   { name:'exploration-grid',  kind:'sub-pattern', reg:'inherits',   prim:2, feat:3, dims:4, kb:16, bar:'pass' },
   { name:'config-editor',     kind:'sub-pattern', reg:'inherits',   prim:3, feat:4, dims:4, kb:17, bar:'pass' },
@@ -740,13 +741,17 @@ function buildRows() {
   });
 }
 
-// ── Donut: register distribution across the 12 shapes ──────────────
+// ── Donut: register distribution across the page shapes ──────────────
 function buildDonut() {
   const shapes = BLOCKS.filter(b => b.kind === 'shape');
   const counts = {};
   shapes.forEach(s => { counts[s.reg] = (counts[s.reg]||0) + 1; });
   const sorted = Object.entries(counts).sort((a,b)=>b[1]-a[1]);
   const total = sorted.reduce((s,[,v])=>s+v,0);
+  document.getElementById('tile-kinds').textContent = total + ' shapes + ' + (BLOCKS.length - total) + ' sub-patterns';
+  document.getElementById('register-total').textContent = total + ' shapes';
+  document.getElementById('donut-svg').setAttribute('aria-label',
+    'Register split: ' + sorted.map(([reg, n]) => n + ' ' + reg).join(', '));
   const cx=55, cy=55, R=40, r=24;
   let angle = -Math.PI/2;
   let paths = '';

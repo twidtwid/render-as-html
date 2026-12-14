@@ -1,0 +1,18 @@
+{
+  "title": "Should we extend the pilot?",
+  "description": "Review the decision and the evidence behind it.",
+  "date": "2026-12-14",
+  "sections": [
+    {
+      "id": "decision",
+      "title": "One more week",
+      "paragraphs": ["Extend the pilot through Friday. Make the final decision after the next intake."]
+    },
+    {
+      "id": "evidence",
+      "title": "What changed?",
+      "paragraphs": ["Completion improved after the form was shortened. Check the comparison before expanding."],
+      "evidence": "First intake: 8 of 20. Second intake: 13 of 20. The groups were not randomized."
+    }
+  ]
+}

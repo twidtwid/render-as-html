@@ -68,6 +68,17 @@ if (primitives.length !== 10) note(`expected 10 primitives, found ${primitives.l
 
 try { registry(shapes, primitives); } catch (error) { note(error.message); }
 const taskNames = new Set();
+// These three worked examples also teach routing. Catch omissions and duplicates.
+for (const [file, pattern] of [
+  ['dashboard', /name:\s*'([^']+)',\s*kind:\s*'shape'/g],
+  ['network-map', /label:\s*'([^']+)',\s*cluster:\s*'Shapes'/g],
+  ['document', /<tr>\s*<td>([^<]+)<\/td>\s*<td>(?:Reading|Instrument|Hybrid)<\/td>/g],
+]) {
+  const names = [...read('examples/' + file + '.html').matchAll(pattern)].map(m => m[1]);
+  if (names.sort().join() !== shapes.map(s => s.id).sort().join())
+    note(file + ': shape inventory differs from shapes.json: ' + names.join(', '));
+}
+
 const shapeIds = new Set();
 for (const shape of shapes) {
   if (!shape.id) {

@@ -53,7 +53,7 @@ def public_package(pkg):
     """Project before rendering, not just before serializing the data island."""
     def fields(row, keys):
         result = {}
-        for key in keys.split():
+        for key in keys:
             if key not in row:
                 continue
             value = row[key]
@@ -65,15 +65,10 @@ def public_package(pkg):
             result[key] = value
         return result
 
-    out = fields(pkg, "schema schema_version bottom_line")
-    out["episode"] = fields(pkg["episode"], "title short_title podcast_title episode_number duration_seconds "
-                            "published_at description bottom_line episode_url hosts guests")
-    for key, names in {
-        "takeaways": "takeaway text", "claims": "topic title claim text evidence",
-        "terms": "term name category confidence notes url", "links": "label note url",
-        "read_next": "label note url", "chapters": "title timestamp anchor_id turn_index turn_id",
-        "turns": "id speaker text timestamp word_count",
-    }.items():
+    contract = json.loads((_repo_root() / "contracts/podcast-public.json").read_text(encoding="utf-8"))
+    out = fields(pkg, contract["root"])
+    out["episode"] = fields(pkg["episode"], contract["episode"])
+    for key, names in contract["rows"].items():
         out[key] = [row if key == "takeaways" and isinstance(row, str) else fields(row, names)
                     for row in pkg.get(key) or []]
     if re.search(r"(?:/Users/|/home/|~/|file://|[A-Za-z]:\\\\Users\\\\)", json.dumps(out), re.I):

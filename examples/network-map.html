@@ -463,7 +463,7 @@ footer {
 
   <!-- Graph canvas -->
   <main class="graph-area">
-    <svg id="graph-svg" role="img" aria-label="Concept graph of the render-as-html skill: 23 nodes across 4 clusters — page Shapes, Sub-patterns, design Principles, and Lineage. Click a node to focus its connections.">
+    <svg id="graph-svg" role="img" aria-label="Concept graph of the render-as-html skill: nodes across 4 clusters — page Shapes, Sub-patterns, design Principles, and Lineage. Click a node to focus its connections.">
       <defs>
         <marker id="arrow-default" markerWidth="8" markerHeight="8"
                 refX="7" refY="3" orient="auto" markerUnits="userSpaceOnUse">
@@ -538,7 +538,7 @@ const CLUSTER_COLORS = {
 
 // Nodes: id, label, cluster, size (r ~ centrality), note
 const NODES = [
-  // Shapes — the twelve page shapes
+  // Shapes — page shapes
   { id: 's-dashboard',  label: 'dashboard',     cluster: 'Shapes',     r: 16, note: 'Instrument shape for tabular ops data: multi-column grid, filter chips, dense tables, inline charts.' },
   { id: 's-document',   label: 'document',      cluster: 'Shapes',     r: 17, note: 'Reading shape for prose-heavy specs and plans: single column, sticky TOC, per-section copy.' },
   { id: 's-timeline',   label: 'timeline',      cluster: 'Shapes',     r: 15, note: 'Reading shape for dated logs and retros: vertical spine, date markers, event cards.' },
@@ -551,6 +551,7 @@ const NODES = [
   { id: 's-execution',  label: 'execution-log', cluster: 'Shapes',     r: 15, note: 'Instrument shape for observed runs: invariant hero, phase strip, progress, and timestamped log stream.' },
   { id: 's-deck',       label: 'deck-review',   cluster: 'Shapes',     r: 16, note: 'Hybrid shape for slide approvals: status memo, slide preview, per-slide notes, and send-back export.' },
   { id: 's-podcast',    label: 'podcast',       cluster: 'Shapes',     r: 16, note: 'Hybrid deterministic shape for podcast packages: briefing plus transcript browser with linked sibling views.' },
+  { id: 's-research',   label: 'last30days',    cluster: 'Shapes',     r: 16, note: 'Reading shape for a research brief with filterable sources, linked evidence and follow-up questions.' },
 
   // Sub-patterns — interaction patterns that ride inside shapes
   { id: 'p-checklist',  label: 'checklist',          cluster: 'Patterns', r: 13, note: 'Unordered set of state-bearing items with notes and a sticky batch export. Rides inside other shapes.' },
@@ -594,6 +595,8 @@ const EDGES = [
   { s: 's-editorial',  t: 'pr-bar', rel: 'gated-by→' },
   { s: 's-execution',  t: 'pr-bar', rel: 'gated-by→' },
   { s: 's-deck',       t: 'pr-bar', rel: 'gated-by→' },
+  { s: 's-research',   t: 'pr-bar', rel: 'gated-by→' },
+  { s: 's-research',   t: 'pr-copy', rel: 'exports→' },
   { s: 's-podcast',    t: 'pr-bar', rel: 'gated-by→' },
 
   // Every shape uses copy-as-prompt
@@ -658,6 +661,7 @@ const POS = {
   's-developer':  [0.86, 0.82],
   's-execution':  [0.66, 0.92],
   's-deck':       [0.34, 0.78],
+  's-research':   [0.18, 0.62],
   's-podcast':    [0.10, 0.84],
 
   // Sub-patterns — left edge

@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // Trusted repository examples only. --serve [port] runs the same wrapper in
 // simulator Safari; individual pages are also available at their repo paths.
-// --generated includes the podcast and research fixtures. --round-trip requires
+// --generated includes the document, podcast and research fixtures. --round-trip requires
 // the integration module (otherwise auto-detected) and at least one assertion.
 import fs from 'node:fs';
 import http from 'node:http';
@@ -11,7 +11,7 @@ import { execFileSync, spawn } from 'node:child_process';
 import { once } from 'node:events';
 import { setTimeout as delay } from 'node:timers/promises';
 import { fileURLToPath } from 'node:url';
-import { findChrome, measure } from './phone-check.mjs';
+import { findChrome, measure, instrument } from './phone-check.mjs';
 
 const root = fileURLToPath(new URL('../', import.meta.url));
 const sizes = [
@@ -23,7 +23,7 @@ const sizes = [
 // Runs in the parent page. Each case starts with a new window; resize tasks
 // deliberately keep that window and its document alive.
 async function suite(files, sizes, measure, fixtures, roundTripTasks) {
-  const report = { files, sizes, cases: 0, checks: 0, roundTripChecks: 0, failures: [], measurements: [] };
+  const report = { device: location.hash.slice(1), screen: [screen.width, screen.height], files, sizes, cases: 0, checks: 0, roundTripChecks: 0, failures: [], measurements: [] };
   const frame = document.querySelector('iframe');
   const out = document.querySelector('pre');
   let file, size;
@@ -327,6 +327,22 @@ async function suite(files, sizes, measure, fixtures, roundTripTasks) {
       if (files.includes('podcast-at-a-glance.html')) {
         await podcast('podcast-at-a-glance.html', '.col-inspector', 1181);
         await podcast('annotated-transcript.html', '.chapter-rail');
+        const doc = (await open('pilot.html', 375, 812)).document;
+        const query = doc.querySelector('#query');
+        query.value = 'randomized';
+        query.dispatchEvent(new Event('input'));
+        check(doc.querySelector('#decision').hidden && doc.querySelector('#evidence details').open &&
+          doc.querySelector('.toc-inline li').hidden, 'search evidence and filter contents');
+        check(doc.querySelector('details mark')?.textContent === 'randomized', 'locate evidence');
+        doc.querySelector('#clear').click();
+        check(!doc.querySelector('#decision').hidden, 'restore sections');
+        Object.defineProperty(doc.defaultView.navigator, 'clipboard', { value: undefined });
+        doc.querySelector('#decision button').click();
+        await layout();
+        const field = doc.querySelector('#fallback-decision');
+        check(field.value.startsWith('In pilot.html, revise the section #decision ') &&
+          field.selectionEnd === field.value.length && field.offsetHeight, 'generated section copy');
+        geometry(doc.defaultView);
       }
     }
     if (roundTripTasks) {
@@ -363,12 +379,7 @@ async function pages() {
   function add(file, dir) {
     const src = path.join(dir, file);
     if (!fs.lstatSync(src).isFile()) throw Error('Expected regular file: ' + file);
-    // Install error listeners before the page's first script, not on load.
-    const hook = `<meta name="task-page"><script>
-      addEventListener('error', e => parent.recordError?.(e.message));
-      addEventListener('unhandledrejection', e => parent.recordError?.(String(e.reason)));
-    </script>`;
-    pages.set('/' + file, fs.readFileSync(src, 'utf8').replace(/<head\b[^>]*>/i, '$&' + hook));
+    pages.set('/' + file, instrument(fs.readFileSync(src, 'utf8')));
   }
   if (!process.argv.includes('--fixtures')) files.push('references/alternatives.html', 'references/config.html');
   for (const file of files) add(file, root);
@@ -385,7 +396,9 @@ async function pages() {
       fs.writeFileSync(input, JSON.stringify(spec));
       execFileSync('uv', ['run', 'python', 'scripts/build-last30days.py', input,
         path.join(temp, 'empty-brief.html')], { cwd: root });
-      for (const file of ['podcast-at-a-glance.html', 'annotated-transcript.html', 'empty-brief.html']) {
+      execFileSync(process.execPath, ['scripts/build-document.mjs', 'tests/fixtures/document.json',
+        path.join(temp, 'pilot.html')], { cwd: root });
+      for (const file of ['pilot.html', 'podcast-at-a-glance.html', 'annotated-transcript.html', 'empty-brief.html']) {
         add(file, temp);
         files.push(file);
       }
