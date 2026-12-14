@@ -43,6 +43,9 @@ import argparse
 import datetime as _dt
 import json
 import re
+import csv
+import statistics
+import math
 import subprocess
 import sys
 import tempfile
@@ -128,10 +131,19 @@ def _clean_path(p: Path) -> str:
 # 1. SKILL.md token load
 # ---------------------------------------------------------------------------
 
-# Sections that carry the per-shape / per-primitive #### contracts (used only to
-# find the largest contracts within an always-loaded SKILL.md, not to split
-# always-loaded vs deferred — every section here loads on every invocation).
-_CONTRACT_SECTIONS = {"Page shapes (pick before designing)", "Canonical primitives (charts and tables)"}
+def route_cost(shape_id, primitive_ids=(), design=False):
+    shapes = {row["id"]: row for row in _load_contract_json("contracts/shapes.json")["shapes"]}
+    primitives = {row["id"]: row for row in _load_contract_json("contracts/primitives.json")["primitives"]}
+    shape = shapes[shape_id]
+    groups = {"base": ["SKILL.md"], "gold": [shape["example"]],
+              "shape_reference": [shape["reference"]] if shape.get("reference") else [],
+              "primitives": [primitives[p][k] for p in primitive_ids for k in ("example", "reference")],
+              "design": ["references/design.md"] if design else []}
+    if shape_id == "podcast":
+        groups["gold"].append("examples/podcast-transcript.html")
+    costs = {key: sum(tok((REPO / f).read_text(encoding="utf-8")) for f in dict.fromkeys(files))
+             for key, files in groups.items()}
+    return {**costs, "total": sum(costs.values())}
 
 
 def analyze_skill() -> dict:
@@ -147,21 +159,8 @@ def analyze_skill() -> dict:
         t = tok(part)
         sections.append({"name": name, "tokens": t})
 
-    # Per-#### contract sizes within the shape/primitive sections.
-    contracts = []
-    for part in parts:
-        m = re.match(r"## (.+)", part)
-        name = m.group(1).strip() if m else ""
-        if name not in _CONTRACT_SECTIONS:
-            continue
-        subs = re.split(r"\n(?=#### )", part)
-        for sub in subs:
-            sm = re.match(r"#### (.+)", sub)
-            if not sm:
-                continue
-            label = sm.group(1).strip().strip("`")
-            contracts.append({"contract": label, "tokens": tok(sub)})
-
+    contracts = [{"contract": str(p.relative_to(REPO)), "tokens": tok(p.read_text(encoding="utf-8"))}
+                 for p in sorted((REPO / "references").rglob("*.md"))]
     oversized = [c for c in contracts if c["tokens"] > SHAPE_CONTRACT_WARN_TOK]
     return {
         "total_bytes": len(text.encode("utf-8")),
@@ -582,7 +581,7 @@ _HTML_NATIVE_FEATURES = {
     "filtering": r"data-filter|class=[\"'][^\"']*\bchip\b",
     "local_storage": r"localStorage",
     "drag": r"\bdraggable\b|dragstart|dragover|drop\(",
-    "toggle": r"aria-pressed|type=[\"']checkbox[\"']",
+    "toggle": r"aria-pressed|type=[\"'](?:checkbox|radio)[\"']",
     "textarea": r"<textarea\b",
     "cross_highlight": r"scrollIntoView|IntersectionObserver|addEventListener\(['\x22]scroll['\x22][\s\S]{0,250}onScroll\(\)|classList\.(?:add|toggle)\(\s*['\x22](?:focused|highlight|lit|dim)['\x22]",
 }
@@ -661,6 +660,7 @@ def build_report(extra_fixture: Path | None = None) -> dict:
         "generated_at": _dt.datetime.now().isoformat(timespec="seconds"),
         "skill_md": analyze_skill(),
         "references": analyze_references(),
+        "routes": {name: route_cost(name) for name in SHAPE_REFERENCES},
         "boilerplate": analyze_boilerplate(),
         "output_sizes": analyze_sizes(),
         "cli": analyze_cli(extra_fixture),
@@ -728,6 +728,9 @@ def to_markdown(report: dict, baseline: dict | None) -> str:
         "- largest contracts:",
     ]
     L += [f"    - {c['contract']}: {c['tokens']} tok" for c in s["contracts"][:6]]
+    L += ["", "## Route costs (minimum, approximate tokens; add selected primitives and design)"]
+    for name, route in report["routes"].items():
+        L.append(f"- {name}: base {route['base']} + gold {route['gold']} + reference {route['shape_reference']} = {route['total']}")
     L += ["", "## Boilerplate redundancy (agent re-derivation proxy)",
           f"- shared-across-shapes style lines: {bp['common_boilerplate_lines']}",
           f"- avg shape artifact is **{bp['avg_boilerplate_pct']}%** boilerplate", ""]
@@ -765,6 +768,54 @@ def to_markdown(report: dict, baseline: dict | None) -> str:
     return "\n".join(L)
 
 
+WORKFLOWS = ("episode", "article", "comparison", "edit")
+STAGES = ("prepare", "synthesis", "reads", "generate", "validate")
+FIELDS = ["workflow", "trial", "version", "model", "cache", "fixture", *STAGES, "repairs", "elapsed", "passed"]
+
+
+def trial_sheet(path):
+    """Create once; subsequent runs validate the paired design and summarize it."""
+    if not path.exists():
+        with path.open("x", newline="", encoding="utf-8") as f:
+            writer = csv.writer(f)
+            writer.writerow(FIELDS)
+            for task in WORKFLOWS:
+                for i in range(1, 6):
+                    order = ("before", "after") if i % 2 else ("after", "before")
+                    for version in order:
+                        writer.writerow([task, i, version] + [""] * (len(FIELDS) - 3))
+        return "Created blank trial sheet. No timings recorded."
+
+    with path.open(newline="", encoding="utf-8") as f:
+        rows = list(csv.DictReader(f))
+    if len(rows) != 40 or any(set(row) != set(FIELDS) or not all(row.values()) for row in rows):
+        raise ValueError("Expected 40 complete trials; include failures")
+    if len({(r["model"], r["cache"]) for r in rows}) != 1:
+        raise ValueError("Model and cache policy must match")
+    report = ["| Workflow | Version | Passed | Elapsed median (range), s | Repairs |",
+              "|---|---|---|---|---|"]
+    for task in WORKFLOWS:
+        group = [r for r in rows if r["workflow"] == task]
+        if len({r["fixture"] for r in group}) != 1:
+            raise ValueError("Use one fixed fixture per task")
+        for version in ("before", "after"):
+            runs = [r for r in group if r["version"] == version]
+            if sorted(r["trial"] for r in runs) != list("12345"):
+                raise ValueError("Each version needs trials 1 through 5")
+            for r in runs:
+                times = [float(r[k]) for k in (*STAGES, "elapsed")]
+                if not all(math.isfinite(t) and t >= 0 for t in times) or times[-1] <= 0:
+                    raise ValueError("Invalid timing")
+                if r["passed"] not in ("0", "1") or int(r["repairs"]) < 0:
+                    raise ValueError("Invalid completion or repair count")
+            elapsed = [float(r["elapsed"]) for r in runs]
+            passed = sum(int(r["passed"]) for r in runs)
+            repairs = sum(int(r["repairs"]) for r in runs)
+            report.append(f"| {task} | {version} | {passed}/5 | {statistics.median(elapsed):.2f} "
+                          f"({min(elapsed):.2f}-{max(elapsed):.2f}) | {repairs} |")
+    return "\n".join(report)
+
+
 def main(argv=None) -> int:
     ap = argparse.ArgumentParser(description="render-as-html perf + redundancy harness")
     ap.add_argument("--json", action="store_true", help="emit full JSON report to stdout")
@@ -772,7 +823,22 @@ def main(argv=None) -> int:
     ap.add_argument("--check", action="store_true", help="CI mode: exit nonzero on hard regression")
     ap.add_argument("--no-report", action="store_true", help="do not write perf/reports/<date>.json")
     ap.add_argument("--fixture", type=Path, default=None, help="ad-hoc package.json to also time the CLI on")
+    ap.add_argument("--trials", type=Path, help="create a blank or summarize a completed local trial CSV")
+    ap.add_argument("--route", choices=SHAPE_REFERENCES, help="estimate one specific reading path")
+    ap.add_argument("--primitive", action="append", choices=PRIMITIVE_FILES, default=[])
+    ap.add_argument("--design", action="store_true")
     args = ap.parse_args(argv)
+    if args.trials:
+        try:
+            print(trial_sheet(args.trials))
+        except (ValueError, OSError) as exc:
+            ap.error(str(exc))
+        return 0
+    if args.route:
+        print(json.dumps(route_cost(args.route, args.primitive, args.design), indent=2))
+        return 0
+    if args.primitive or args.design:
+        ap.error("--primitive and --design require --route")
 
     report = build_report(args.fixture)
     baseline = json.loads(BASELINE.read_text()) if BASELINE.exists() else None

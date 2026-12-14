@@ -44,6 +44,50 @@ export async function roundTripTasks(open, check) {
     return JSON.parse(data);
   }
 
+  for (const width of [375, 1180]) {
+    for (const file of ['alternatives.html', 'config.html']) {
+      frame = await open('references/' + file, width, 800);
+      const original = frame.document.documentElement.cloneNode(true);
+      const submit = 'button[type=submit]';
+      const pick = file === 'alternatives.html';
+      const expected = pick ? {choice:'change', reason:tricky.trim()} : {email:true,digest:true};
+      const tap = selector => {
+        const el = get(selector);
+        if (width === 375) el.dispatchEvent(new frame.PointerEvent('pointerdown', {pointerType:'touch'}));
+        el.click();
+      };
+      if (pick) {
+        tap('[value=change]');
+        input(get('[name=reason]'), tricky);
+      } else {
+        tap('[name=digest]');
+        equal('reject dependency conflict', get(submit).disabled && get('output').textContent.includes('requires'), true);
+        tap('[name=email]');
+      }
+      const delta = state(await denied(submit, '#fallback'), file);
+      equal('resolved delta', delta, expected);
+      const source = original.querySelector('#source');
+      source.textContent = JSON.stringify({...JSON.parse(source.textContent), ...delta}).replace(/</g, '\\u003c');
+      const reopened = document.createElement('iframe');
+      reopened.width = width;
+      reopened.height = 800;
+      const loaded = new Promise(resolve => { reopened.onload = resolve; });
+      reopened.srcdoc = '<!doctype html>' + original.outerHTML;
+      document.body.append(reopened);
+      await loaded;
+      frame = reopened.contentWindow;
+      const fields = get('form').elements;
+      if (pick) equal('restored decision', [fields.choice.value, fields.reason.value], ['change', tricky.trim()]);
+      else equal('restored config', [fields.email.checked, fields.digest.checked, fields.charts.checked], [true,true,false]);
+      equal('no outstanding edits', get(submit).disabled && get('output').textContent === 'No changes', true);
+      tap(pick ? '[value=benefit]' : '[name=charts]');
+      equal('new edit after reopen', get(submit).disabled, false);
+      click('[type=reset]');
+      equal('reset to revised source', get(submit).disabled, true);
+      reopened.remove();
+    }
+  }
+
   // Exercise the shipped ciphertext once, then reuse the decoded slides with
   // disposable identities. No browser profile notes are edited by the test.
   const passKey = 'render-as-html.deck-review.review-demo-7f43.pass';

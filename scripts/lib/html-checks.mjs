@@ -23,7 +23,7 @@ export const FEATURES = {
   filtering: /data-filter|class=["'][^"']*\bchip\b/i,
   local_storage: /localStorage/i,
   drag: /\bdraggable\b|dragstart|dragover|drop\(/i,
-  toggle: /aria-pressed|type=["']checkbox["']/i,
+  toggle: /aria-pressed|type=["'](?:checkbox|radio)["']/i,
   textarea: /<textarea\b/i,
   cross_highlight: /scrollIntoView|IntersectionObserver|addEventListener\(['\x22]scroll['\x22][\s\S]{0,250}onScroll\(\)|classList\.(?:add|toggle)\(\s*['\x22](?:focused|highlight|lit|dim)['\x22]/i,
 };

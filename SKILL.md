@@ -147,37 +147,23 @@ Cost: ~20 lines of JS. The artifact gains a real edit loop.
 
 Different content wants different bones. Pick the shape first from content signals, then design inside it. The content-matched-shapes idea comes from [`clockless-org/html-anything`](https://github.com/clockless-org/html-anything); the visual treatment here is mine.
 
-**Auto-pick rules:**
-- Source has >5 tables of similar shape → `dashboard`
-- Source is mostly headings + paragraphs navigated as reference (spec/plan/notes) → `document`
-- Source has dates as primary structure → `timeline`
-- Source is procedural (ordered steps with commands) → `runbook`
-- Source is a sustained argument read front-to-back with named entities worth a reference rail → `editorial`
-- Source is a long-running build, CI run, agent workflow, or repo observation with phases plus event lines → `execution-log`
-- Source is a slide deck, Keynote/PPT export, presenter script, approval link, or reviewer notes workflow → `deck-review`
-- Source is an `episode.package.json` with `schema_version` starting `podcast-transformer/` → `podcast`
-- Source is a finished `/last30days` run (engine output + synthesis) → `last30days` (build it with `scripts/build-last30days.py`)
-- Ambiguous? Ask.
+**Auto-pick:** use the reader task in the registry table. An explicit registered override wins. Otherwise a podcast-transformer episode package or finished /last30days research run takes precedence. For mixed prose and tables, filtering rows means dashboard. Unordered selection is a checklist within the host (default document); executing ordered steps is runbook. Transcript is a podcast companion. Ask when the primary task is unclear.
 
-Explicit user override always wins.
-
-The picker table is generated from `contracts/shapes.json`. Checklist and podcast-transcript are not shapes.
-
-| id | Pick when | Register | Gold file | Then load |
-|---|---|---|---|---|
-| `dashboard` | Network scans, system reports, device lists, ops data — anything tabular with categories that benefit from filtering | instrument | `examples/dashboard.html` | copy the example |
-| `document` | Plans, specs, briefings, essays, brainstorms, meeting notes — prose-heavy where you'd read paragraph-to-paragraph | reading | `examples/document.html` | copy the example |
-| `timeline` | Dated logs, diaries, retrospectives, project histories, trip journals | reading | `examples/timeline.html` | copy the example |
-| `runbook` | Disaster recovery, deploy guides, machine rebuilds — sequential procedure being executed not read | instrument | `examples/runbook.html` | copy the example |
-| `comparison` | X vs Y vs Z decision matrices, model comparisons, vendor pickers | instrument | `examples/comparison.html` | copy the example |
-| `network-map` | People/relationships, brain backlinks, dependencies — connections matter | instrument | `examples/network-map.html` | copy the example |
-| `triage-board` | Bucketing items into 3–5 columns (Now/Next/Later/Cut), inbox triage, GTD reorg | instrument | `examples/triage-board.html` | copy the example |
-| `developer` | PR writeups, code review, explain this code — annotated diff with severity findings | instrument | `examples/developer.html` | copy the example |
-| `editorial` | Argument-driven long-form where the reader absorbs a sustained position | reading | `examples/editorial.html` | `references/shapes/editorial.md` then the example |
-| `execution-log` | Live or snapshot execution telemetry — branch status, plan progress, event stream, observed state | instrument | `examples/execution-log.html` | `references/shapes/execution-log.md` then the example |
-| `deck-review` | Slide deck review/approval surfaces — status memo, slide preview, per-slide notes, send-back workflow | hybrid | `examples/deck-review.html` | `references/shapes/deck-review.md` then the example |
-| `podcast` | A podcast episode rendered as a briefing alongside a transcript browser | hybrid | `examples/podcast.html` | `references/shapes/podcast.md` then the example |
-| `last30days` | A finished /last30days research run rendered as a brief — stories with pulled quotes, source filter, odds, evidence table | reading | `examples/last30days.html` | `references/shapes/last30days.md`, then write a spec and run `scripts/build-last30days.py` |
+| id | Reader task | Pick when | Register | Gold file | Then load |
+|---|---|---|---|---|---|
+| `dashboard` | filter records | Network scans, system reports, device lists, ops data — anything tabular with categories that benefit from filtering | instrument | `examples/dashboard.html` | copy the example |
+| `document` | consult prose | Plans, specs, briefings, essays, brainstorms, meeting notes — prose-heavy where you'd read paragraph-to-paragraph | reading | `examples/document.html` | copy the example |
+| `timeline` | trace dates | Dated logs, diaries, retrospectives, project histories, trip journals | reading | `examples/timeline.html` | copy the example |
+| `runbook` | execute steps | Disaster recovery, deploy guides, machine rebuilds — sequential procedure being executed not read | instrument | `examples/runbook.html` | copy the example |
+| `comparison` | compare options | X vs Y vs Z decision matrices, model comparisons, vendor pickers | instrument | `examples/comparison.html` | copy the example |
+| `network-map` | trace connections | People/relationships, brain backlinks, dependencies — connections matter | instrument | `examples/network-map.html` | copy the example |
+| `triage-board` | assign buckets | Bucketing items into 3–5 columns (Now/Next/Later/Cut), inbox triage, GTD reorg | instrument | `examples/triage-board.html` | copy the example |
+| `developer` | review code | PR writeups, code review, explain this code — annotated diff with severity findings | instrument | `examples/developer.html` | copy the example |
+| `editorial` | weigh an argument | Argument-driven long-form where the reader absorbs a sustained position | reading | `examples/editorial.html` | `references/shapes/editorial.md` then the example |
+| `execution-log` | monitor progress | Live or snapshot execution telemetry — branch status, plan progress, event stream, observed state | instrument | `examples/execution-log.html` | `references/shapes/execution-log.md` then the example |
+| `deck-review` | approve slides | Slide deck review/approval surfaces — status memo, slide preview, per-slide notes, send-back workflow | hybrid | `examples/deck-review.html` | `references/shapes/deck-review.md` then the example |
+| `podcast` | explore an episode | A podcast episode rendered as a briefing alongside a transcript browser | hybrid | `examples/podcast.html` | `references/shapes/podcast.md` then the example |
+| `last30days` | review research | A finished /last30days research run rendered as a brief — stories with pulled quotes, source filter, odds, evidence table | reading | `examples/last30days.html` | `references/shapes/last30days.md`, then write a spec and run `scripts/build-last30days.py` |
 
 Do not invent a shape. Copy the gold HTML for a stub shape. Load the thick reference before building `editorial`, `podcast`, `execution-log`, `deck-review`, or `last30days`. Use the research builder only for a first render. Edit the delivered HTML directly via a candidate.
 
@@ -201,7 +187,7 @@ Interaction patterns that show up across multiple shapes — use where they fit:
 
 Ten primitives that show up across the page shapes. Same one-truth palette as every shape, with locked interaction contracts so a `dashboard` donut, a `comparison` matrix, and a `developer` diff all feel like one system. The reference implementations live at [`examples/primitives.html`](examples/primitives.html) (one file per primitive under `examples/primitives/`); the gallery itself is also a render-as-html artifact (`document` shape).
 
-These are primitives, not shapes. They compose **inside** a shape's contract; pick the shape first, then reach for the primitives the content calls for.
+These are primitives, not shapes. They compose **inside** a shape's contract; pick the shape first, then use the primitives the content calls for.
 
 ### Picking a chart primitive
 
@@ -329,21 +315,7 @@ Dark (via prefers-color-scheme):
 ## Rendering process
 
 1. **Read the request and existing HTML.** Before editing, make an independent read-only copy (`prior/review.html`).
-2. **Pick the page shape — and write the decision out loud before any other planning.** The shape choice is the load-bearing decision; writing it as a one-block log before touching the instrument forces the auto-pick rules to actually fire. The 2026-05-25 *ConsumerLab omega-3* incident shipped an editorial-shape draft against tabular product data; the bug was diagnosable in 5 seconds of looking at the source but only surfaced after ~45 minutes of editorial-shape writing because no preflight log existed. Format:
-
-   ```
-   SHAPE:        <one from contract list>
-   SIGNALS:      <2-4 source signals that drove the pick>
-   REJECTED:     <1-2 shapes considered but wrong, with one-word reasons>
-   PRIMITIVES:   <3-5 primitives this shape needs from §Canonical primitives>
-   DIMENSIONS:   <which of the 8 dimensions, aiming for ≥4>
-   READ:         <examples/<shape>.html always; references/shapes/<shape>.md only for editorial, podcast, execution-log, deck-review, last30days; references/primitives/<name>.md for each chosen primitive; references/design.md for any multi-zone/sticky-rail/search-heavy build>
-   ```
-
-   Run the auto-pick rules against the real content first; do not invent a shape; do not pick `editorial` for tabular data with filterable categories (that is `dashboard`).
-
-   **Then actually Read the files named in `READ:` before step 3 — this is not optional.** The gold HTML is the contract for stub shapes. Read the reference when the picker lists one. Building from this picker table alone reintroduces the omega-3 / Magnifica failure modes.
-
+2. **Route before designing.** State the reader's task, shape ID, supporting evidence and only the primitives actually needed (possibly none). Read the selected gold HTML, its listed reference and the chosen primitive references/examples. Include `references/design.md` for multi-zone, sticky, search or filtering work. For rendered choices or dependent settings see [edit recipes](references/edit-recipes.md).
 3. **Plan the instrument:**
    - What's the central interaction? (filter? compare? execute? explore?)
    - What features require HTML? Pick at least 3 — write them down before writing HTML.

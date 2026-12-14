@@ -77,7 +77,9 @@ Contracts load **on demand** from `references/`. The delivered HTML remains the 
 
 ## Page shapes
 
-Pick the shape from content signals. Thirteen shapes, each with a contract — layout, required primitives, density, what to avoid:
+Pick the shape by the reader's task and source evidence. [The picker](SKILL.md#page-shapes-pick-before-designing) mirrors the registry. For structured inputs, `node scripts/route.mjs '{"task":"compare options"}'` resolves a task, optional package schema, finished research flag (`researchComplete`) or explicit `override`; unresolved requests return `ask`. See [two tested editing recipes](references/edit-recipes.md).
+
+Thirteen shapes, each with a contract — layout, required primitives, density, what to avoid:
 
 | Shape | For | Distinct because |
 |---|---|---|
@@ -117,6 +119,8 @@ Each one has a live reference with code at [`examples/primitives.html`](https://
 Five rules cut across all of them: one palette, subgrid for cross-row column alignment, every filter has a visible clear, color is never the only signal, counts reflect underlying data — not the filtered view.
 
 ## Optimization guard
+
+Check installation drift without writing: run `node scripts/check-versions.mjs` here, then compare `rg '^version:' SKILL.md ~/.codex/skills/render-as-html/SKILL.md ~/.claude/skills/render-as-html/SKILL.md` for existing copies. In each skill directory check `pwd -P`, `git rev-parse --show-toplevel HEAD`, and `git status --short -- .`. After a release verify the intended target and revision, start a fresh agent session and inspect a newly generated comparison with zero weights. Do not overwrite a dirty or ambiguous install.
 
 Run `make check` before changing the skill contract, examples, primitives, or `bin/render-podcast` — it runs the pytest suite, the perf harness, and the three Node linters; CI runs the same command on every push. The harness times the podcast renderer on the small fixture, a scaled fixture, and a complex synthetic Lenny's Podcast fixture based on public episode metadata from ["How to build a company that withstands any era"](https://www.lennysnewsletter.com/p/how-to-build-a-company-that-withstands). It also audits shape/primitive registration and the "HTML is the source document" contract.
 

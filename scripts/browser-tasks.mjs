@@ -370,6 +370,7 @@ async function pages() {
     </script>`;
     pages.set('/' + file, fs.readFileSync(src, 'utf8').replace(/<head\b[^>]*>/i, '$&' + hook));
   }
+  if (!process.argv.includes('--fixtures')) files.push('references/alternatives.html', 'references/config.html');
   for (const file of files) add(file, root);
   if (process.argv.includes('--generated')) {
     const temp = fs.mkdtempSync(path.join(os.tmpdir(), 'render-tasks-'));

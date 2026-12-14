@@ -8,6 +8,9 @@ Two failures on `ec1d69f` motivated these changes. A reader could lose notes eve
 |---|---|---|---|---|---|
 | [010](010-mobile.md) | Finish the task on a phone, Duo, tablet or desktop | P1 | L | Independent | DONE (f45de72) |
 | [011](011-round-trip.md) | Preserve notes, edits and the correct file target | P1 | L | 010 for browser gate | DONE (391a986, a3353e3) |
+| 012 | Check actual answers, interactions and exported state | P1 | L | 010 | Implemented; 13 shapes, two companions and ten primitives |
+| 013 | Protect podcast pairs and validate the public copy | P1 | L | Independent | Implemented; explicit replace and public projection |
+| 014 | Route by task and measure time to correct output | P2 | M | 011, 012 | Routing, cost estimates and both recipe loops implemented; matched model trial pending |
 
 Use `make check` for the regular gates and `make browser-tasks` for interactive checks. The browser job exercises trusted repo examples in a fresh Chrome profile. The July update proposal below was partly implemented via `--against`. Plan 011 requires an independent prior copy for that comparison.
 
@@ -20,6 +23,21 @@ For simulator Safari, run `node scripts/browser-tasks.mjs --serve 8765 --generat
 Targeted Safari checks on the iPhone Duo (iOS 27.2), iPhone 18 Pro and iPad Pro 11-inch (27.0) exercised blocked storage, two-slide export, unmarked feedback, move/undo, graph selection, podcast rails and section copy. The phone also ran at the larger accessibility text setting. At 594x368 in Duo Safari, free height between pinned bars changed from 10 px to 368 px after scrolling, and from -86 px (overlap) to 368 px with denied clipboard access. A separate 834 px iPad grid overflow and a 385 px footnote overflow after resize were resolved.
 
 Release follow-up: test physical folding, native rotation and multitasking, keyboard avoidance and VoiceOver independently. A frame resize is not a hardware or assistive technology test.
+
+### Workflow measurements, 2026-12-14
+
+The 012–014 suite exercises 33 pages at 17 sizes with generated fixtures. The two [edit recipes](../references/edit-recipes.md) export under denied clipboard access, merge into a cloned source document and reopen at 375 and 1180 px. These are synthetic interactions, not physical touch tests.
+
+The base skill went from roughly 7,789 to 7,407 tokens (characters / 4) relative to `ac20432`. Use `uv run python scripts/perf_harness.py --route comparison --primitive comparison-matrix --design` to include example and reference reads. `make perf` times deterministic rendering separately.
+
+| Matched agent trial | Before | After |
+|---|---|---|
+| Synthetic 220-turn episode to linked pair | Pending | Pending |
+| Structured article to searchable editorial | Pending | Pending |
+| Alternatives to weighted comparison | Pending | Pending |
+| Existing document edit retaining controls | Pending | Pending |
+
+No controlled model/cache baseline was available. To measure, run `uv run python scripts/perf_harness.py --trials /tmp/rah-trials.csv` to create a blank local sheet. Alternate revisions in the given order, fresh sessions with the same model and cache policy and identical prompt/fixture hashes per task. Record seconds spent preparing source, synthesizing, reading references, generating and validating, repair count, elapsed time from request to first validated and task-correct output (or failure cutoff), and passed (1/0). Include failures. Rerun the command for medians, ranges and completion counts. Do not infer generation speed from the CLI or context estimates.
 
 ## July 2026 archive
 

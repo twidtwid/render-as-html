@@ -67,6 +67,7 @@ if (shapes.length !== 13) note(`expected 13 shapes, found ${shapes.length}`);
 if (primitives.length !== 10) note(`expected 10 primitives, found ${primitives.length}`);
 
 try { registry(shapes, primitives); } catch (error) { note(error.message); }
+const taskNames = new Set();
 const shapeIds = new Set();
 for (const shape of shapes) {
   if (!shape.id) {
@@ -76,6 +77,8 @@ for (const shape of shapes) {
   if (NOT_SHAPES.has(shape.id)) note(`${shape.id} must stay out of the shape list`);
   if (shapeIds.has(shape.id)) note(`duplicate shape id ${shape.id}`);
   shapeIds.add(shape.id);
+  if (!shape.task?.trim() || taskNames.has(shape.task)) note(shape.id + ': missing or duplicate reader task');
+  taskNames.add(shape.task);
   if (!shape.pickWhen) note(`${shape.id}: missing pickWhen`);
   if (!shape.register) note(`${shape.id}: missing register`);
   if (!Array.isArray(shape.requiredFeatures)) note(`${shape.id}: missing requiredFeatures`);
@@ -127,6 +130,8 @@ try {
 
 for (const shape of shapes) {
   if (!shape.id) continue;
+  const prefix = '| `' + shape.id + '` | ' + shape.task + ' | ' + shape.pickWhen + ' |';
+  if (!skill.split('\n').some(line => line.startsWith(prefix))) note(shape.id + ': missing reader-task rule');
   if (!skill.includes(shape.id)) note(`${shape.id}: SKILL.md does not name this id`);
   if (shape.pickWhen && !skill.includes(shape.pickWhen)) {
     note(`${shape.id}: SKILL.md pickWhen does not match contracts/shapes.json`);
