@@ -72,7 +72,7 @@ body {
 
 /* ── Layout shell ──────────────────────────────────────────────── */
 .shell {
-  max-width: 1280px;
+  max-width: clamp(1200px, 94vw, 2160px);
   margin: 0 auto;
   padding: 0 16px 48px;
 }
@@ -197,7 +197,10 @@ body {
   padding: 16px 0 14px;
 }
 @media (max-width: 700px) {
-  .hero { grid-template-columns: repeat(2, 1fr); }
+  .hero { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .hero .tile { padding: 10px; }
+  .hero .tile .t-value { font-size: clamp(18px, 5.6vw, 26px); }
+  .control-bar { position: static; }
 }
 .tile {
   background: var(--paper-card);
@@ -231,26 +234,29 @@ body {
 /* ── Two-column dashboard grid ─────────────────────────────────── */
 .dash-grid {
   display: grid;
-  grid-template-columns: 1.4fr 1fr;
+  grid-template-columns: minmax(0, 1fr) minmax(300px, 30%);
   gap: 16px;
   align-items: start;
 }
-@media (max-width: 860px) {
-  .dash-grid { grid-template-columns: 1fr; }
+@media (max-width: 1230px) {
+  .dash-grid { grid-template-columns: minmax(0, 1fr); }
+  .dash-grid .charts-col { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: start; }
+  .charts-col .panel:nth-child(2) { grid-area: 1 / 2 / 3; }
+}
+@media (max-width: 740px) {
+  .dash-grid .charts-col { display: flex; align-items: stretch; }
 }
 
-/* ── Panel card ────────────────────────────────────────────────── */
+/* ── Panel rule ────────────────────────────────────────────────── */
 .panel {
-  background: var(--paper-card);
-  border: 1px solid var(--rule);
-  border-radius: 6px;
-  overflow: hidden;
+  min-width: 0;
+  border-top: 1px solid var(--rule);
 }
 .panel-head {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  padding: 10px 14px;
+  padding: 10px 0;
   border-bottom: 1px solid var(--rule-soft);
   font-size: 12px;
   font-family: var(--font-mono);
@@ -262,6 +268,7 @@ body {
 
 /* ── Dense table ───────────────────────────────────────────────── */
 .table-wrap { overflow-x: auto; }
+@media (max-width: 1060px) { thead th { white-space: nowrap; } }
 table {
   width: 100%;
   border-collapse: collapse;
@@ -277,7 +284,6 @@ thead th {
   text-transform: uppercase;
   letter-spacing: 0.04em;
   border-bottom: 1px solid var(--rule);
-  white-space: nowrap;
   cursor: pointer;
   user-select: none;
   background: var(--paper-tint);
@@ -399,7 +405,7 @@ td.reg-cell { font-family: var(--font-mono); font-size: 12px; }
   gap: 14px;
 }
 .chart-inner {
-  padding: 14px 16px;
+  padding: 14px 0;
 }
 .chart-title {
   font-size: 12px;
@@ -431,7 +437,24 @@ td.reg-cell { font-family: var(--font-mono); font-size: 12px; }
 .legend-pct { color: var(--muted); font-variant-numeric: tabular-nums; }
 
 /* ── HTML-native-features bar chart (inline SVG) ───────────────── */
-.svg-bar { display: block; width: 100%; height: auto; }
+.svg-bar { display: block; width: 100%; max-width: 560px; height: auto; margin-inline: auto; }
+@media (min-width: 1520px) {
+  .dash-grid { grid-template-columns: minmax(0, 2fr) minmax(0, 1fr); gap: 28px; }
+  .hero { gap: 18px; padding-block: 24px; }
+  .tile { padding: 18px; }
+  .tile .t-value { font-size: 34px; }
+  table { font-size: 14px; }
+  #donut-svg { width: 138px; height: auto; }
+}
+@media (min-width: 1720px) {
+  .dash-grid { gap: 40px; }
+  .charts-col { gap: 24px; }
+  .tile .t-value { font-size: 40px; }
+  .tile .t-label, .tile .t-sub, .panel-head { font-size: 14px; }
+  td, thead th { padding: 12px; }
+  #donut-svg { width: 164px; }
+  .donut-wrap { gap: 32px; }
+}
 
 /* ── highlight from search ─────────────────────────────────────── */
 mark {
@@ -537,6 +560,9 @@ a:focus-visible, button:focus-visible, input:focus-visible, select:focus-visible
   .skip-link, .control-bar, .copy-btn, #prompt-fallback-wrap { display: none !important; }
   .shell { max-width: none !important; padding: 0 !important; }
   .table-wrap { overflow: visible !important; }
+  .dash-grid { display: block; }
+  .charts-col .panel { break-inside: avoid; }
+  td, thead th { padding: 4px; white-space: normal; }
   .card, .tile, tr { break-inside: avoid; }
 }
 /* scaffold:css:end */
@@ -640,8 +666,8 @@ a:focus-visible, button:focus-visible, input:focus-visible, select:focus-visible
       <div class="panel">
         <div class="panel-head"><strong>HTML-native features</strong><span>per shape</span></div>
         <div class="chart-inner">
-          <div class="chart-title">count by shape — bar floor is 3 (the bar)</div>
-          <svg id="feat-bar-svg" class="svg-bar" viewBox="0 0 320 150" role="img" aria-label="HTML-native feature count per shape; every shape clears the floor of 3."></svg>
+          <div class="chart-title">Dashed line marks the minimum of 3</div>
+          <svg id="feat-bar-svg" class="svg-bar" role="img" aria-label="HTML-native feature count per shape; every shape clears the floor of 3."></svg>
         </div>
       </div>
 
@@ -839,37 +865,29 @@ function buildDonut() {
 // ── Inline-SVG bar chart: HTML-native features per shape ───────────
 function buildFeatBars() {
   const shapes = BLOCKS.filter(b => b.kind === 'shape');
-  const W = 320, H = 150, padL = 8, padR = 8, padT = 8, padB = 34;
-  const plotW = W - padL - padR, plotH = H - padT - padB;
-  const mx = Math.max(...shapes.map(s=>s.feat), 6);
-  const gap = 6;
-  const bw = (plotW - gap*(shapes.length-1)) / shapes.length;
-  const yOf = v => padT + plotH - (v/mx)*plotH;
-  // "the bar" reference line at 3 HTML-native features
-  const barY = yOf(3);
-  let svg = `<line x1="${padL}" y1="${barY}" x2="${W-padR}" y2="${barY}" stroke="var(--accent-2)" stroke-width="1" stroke-dasharray="3 3"/>
-    <text x="${W-padR}" y="${barY-3}" text-anchor="end" font-family="ui-monospace,monospace" font-size="8" fill="var(--muted)">the bar = 3</text>`;
-  shapes.forEach((s,i) => {
-    const x = padL + i*(bw+gap);
-    const y = yOf(s.feat);
-    const h = padT + plotH - y;
-    svg += `<rect x="${x.toFixed(1)}" y="${y.toFixed(1)}" width="${bw.toFixed(1)}" height="${h.toFixed(1)}" rx="2" fill="var(--accent)" opacity="0.78"><title>${s.name}: ${s.feat} HTML-native features</title></rect>
-      <text x="${(x+bw/2).toFixed(1)}" y="${(y-3).toFixed(1)}" text-anchor="middle" font-family="ui-monospace,monospace" font-size="8" fill="var(--ink-soft)">${s.feat}</text>
-      <text x="${(x+bw/2).toFixed(1)}" y="${H-padB+12}" text-anchor="middle" font-family="ui-monospace,monospace" font-size="7.5" fill="var(--muted)" transform="rotate(40 ${(x+bw/2).toFixed(1)} ${H-padB+12})">${s.name}</text>`;
-  });
-  document.getElementById('feat-bar-svg').innerHTML = svg;
+  // One row per shape keeps the full label and value inside the viewBox.
+  const chart = document.getElementById('feat-bar-svg');
+  const width = 360, row = 22, left = 108;
+  const height = row * shapes.length;
+  const unit = (width - left - 26) / Math.max(...shapes.map(s => s.feat), 6);
+  chart.setAttribute('viewBox', `0 0 ${width} ${height}`);
+  const bars = shapes.map((s, i) => {
+    const y = row * i + row / 2;
+    const length = unit * s.feat;
+    return `<text x="${left - 9}" y="${y}" text-anchor="end">${s.name}</text>
+      <rect x="${left}" y="${y - 6}" width="${length}" height="12" rx="2" fill="var(--accent)" opacity="0.8"><title>${s.name}: ${s.feat} HTML-native features</title></rect>
+      <text x="${left + length + 6}" y="${y}">${s.feat}</text>`;
+  }).join('');
+  const floor = left + 3 * unit;
+  chart.innerHTML = `<g font-family="ui-monospace,monospace" font-size="11" fill="var(--ink-soft)" dominant-baseline="central">${bars}</g>
+    <line x1="${floor}" x2="${floor}" y1="0" y2="${height}" stroke="var(--ink)" stroke-dasharray="3 3"/>`;
 }
 
 // ── The-bar summary ────────────────────────────────────────────────
 function buildBarSummary() {
-  const a = computeAggregates();
   const minFeat = Math.min(...BLOCKS.map(b=>b.feat));
   document.getElementById('bar-summary').innerHTML = `
     <div style="display:flex;flex-direction:column;gap:8px;">
-      <div style="display:flex;align-items:center;justify-content:space-between;">
-        <span class="pill pill-green">✓ clears ≥3</span>
-        <span style="font-family:var(--font-mono);font-size:13px;font-variant-numeric:tabular-nums;">${a.passes} / ${a.total} blocks</span>
-      </div>
       <div style="display:flex;align-items:center;justify-content:space-between;">
         <span class="pill pill-note">min features</span>
         <span style="font-family:var(--font-mono);font-size:13px;font-variant-numeric:tabular-nums;">${minFeat} (the floor)</span>

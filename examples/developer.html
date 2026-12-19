@@ -99,7 +99,7 @@ body {
 /* ── Page shell ── */
 .shell {
   display: flex;
-  max-width: 1280px;
+  max-width: clamp(1200px, 94vw, 2160px);
   margin: 0 auto;
   min-height: 100vh;
   min-height: 100dvh; /* iOS dynamic viewport */
@@ -107,16 +107,11 @@ body {
 
 /* ── Left rail ── */
 .rail {
-  width: 220px;
+  width: clamp(210px, 14vw, 280px);
   flex-shrink: 0;
-  position: sticky;
-  top: 0;
-  height: 100vh;
-  height: 100dvh; /* iOS dynamic viewport — priority fix for sticky rail */
-  overflow-y: auto;
+  align-self: flex-start;
   border-right: 1px solid var(--rule);
   padding: 20px 0;
-  background: var(--paper-tint);
 }
 
 .rail-head {
@@ -190,11 +185,8 @@ body {
   display: flex;
   flex-wrap: wrap;
   gap: 0;
-  border: 1px solid var(--rule);
-  border-radius: 6px;
-  overflow: hidden;
+  border-block: 1px solid var(--rule);
   margin-bottom: 20px;
-  background: var(--paper-card);
 }
 
 .meta-item {
@@ -207,6 +199,8 @@ body {
   min-width: 120px;
 }
 
+.meta-item:first-child { flex: 2.5; min-width: min(300px, 100%); }
+.meta-value { overflow-wrap: anywhere; }
 .meta-item:last-child { border-right: none; }
 
 .meta-label {
@@ -258,9 +252,7 @@ body {
   align-items: baseline;
   gap: 10px;
   padding: 8px 14px;
-  border: 1px solid var(--warning-bd);
-  border-radius: 5px;
-  background: var(--warning-bg);
+  border-left: 2px solid var(--warning-bd);
   color: var(--warning-ink);
   margin-bottom: 6px;
   font-size: 13px;
@@ -272,12 +264,10 @@ body {
 .findings-bar {
   display: flex;
   align-items: center;
+  flex-wrap: wrap;
   gap: 16px;
-  padding: 10px 16px;
-  background: var(--paper-card);
-  border: 1px solid var(--rule);
-  border-radius: 6px;
-  margin-bottom: 28px;
+  padding-block: 12px;
+  border-block: 1px solid var(--rule);
 }
 
 .findings-bar .fb-label {
@@ -333,9 +323,6 @@ body {
 
 /* ── Diff block ── */
 .diff-block {
-  border: 1px solid var(--rule);
-  border-radius: 6px;
-  overflow: hidden;
   margin-bottom: 20px;
   font-family: var(--font-mono);
   font-size: 13px;
@@ -359,12 +346,10 @@ body {
   border-collapse: collapse;
 }
 
-.diff-table td {
-  padding: 0;
-  vertical-align: top;
-}
+.diff-table td { vertical-align: top; }
 
 .ln {
+  min-width: 38px;
   width: 38px;
   padding: 2px 6px;
   text-align: right;
@@ -380,7 +365,6 @@ body {
 .code-cell {
   padding: 2px 12px;
   white-space: pre;
-  overflow-x: auto;
   width: 100%;
   line-height: 1.6;
 }
@@ -574,68 +558,6 @@ tr.del .diff-sign { color: var(--critical-bd); }
   .copy-btn.copied { background: #052e16; color: #86efac; border-color: #166534; }
 }
 
-/* ── Summary footer ── */
-.summary-section {
-  margin: 36px 0 12px;
-  padding: 20px 22px;
-  border: 1px solid var(--rule);
-  border-radius: 6px;
-  background: var(--paper-card);
-}
-
-.summary-section h2 {
-  font-size: 14px;
-  font-weight: 700;
-  color: var(--ink);
-  margin-bottom: 12px;
-}
-
-.summary-grid {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
-  gap: 16px;
-  margin-bottom: 16px;
-}
-
-.summary-stat {
-  display: flex;
-  flex-direction: column;
-  gap: 3px;
-}
-
-.summary-stat .s-label {
-  font-size: 10px;
-  font-weight: 600;
-  text-transform: uppercase;
-  letter-spacing: 0.07em;
-  color: var(--muted);
-}
-
-.summary-stat .s-val {
-  font-size: 20px;
-  font-weight: 700;
-  color: var(--ink);
-  font-variant-numeric: tabular-nums;
-}
-
-.summary-stat .s-sub {
-  font-size: 12px;
-  color: var(--ink-soft);
-}
-
-.verdict {
-  padding: 10px 14px;
-  border-radius: 5px;
-  background: #dcfce7;
-  color: #166534;
-  font-size: 13px;
-  font-weight: 600;
-}
-
-@media (prefers-color-scheme: dark) {
-  .verdict { background: #052e16; color: #86efac; }
-}
-
 /* ── Page footer ── */
 .page-footer {
   margin-top: 48px;
@@ -670,7 +592,7 @@ tr.del .diff-sign { color: var(--critical-bd); }
 /* ── Responsive ── */
 @media (max-width: 900px) {
   .shell { flex-direction: column; }
-  .rail  { width: 100%; height: auto; position: static; border-right: none; border-bottom: 1px solid var(--rule); padding: 12px 0; display: flex; flex-wrap: wrap; align-items: center; gap: 0; overflow-x: auto; }
+  .rail  { width: 100%; border-right: none; border-bottom: 1px solid var(--rule); padding: 12px 0; display: flex; flex-wrap: wrap; align-items: center; gap: 0; }
   .rail-head { padding: 0 12px; border-bottom: none; margin: 0; width: auto; align-self: center; flex-shrink: 0; }
   .rail-file { flex-direction: row; padding: 6px 12px; border-left: none; border-bottom: 3px solid transparent; flex-shrink: 0; }
   .rail-file.active { border-bottom-color: var(--accent); border-left-color: transparent; }
@@ -681,21 +603,32 @@ tr.del .diff-sign { color: var(--critical-bd); }
   .meta-strip { flex-direction: column; }
   .meta-item  { border-right: none; border-bottom: 1px solid var(--rule); }
   .meta-item:last-child { border-bottom: none; }
-  .findings-bar { flex-wrap: wrap; }
+  .section-anchor, .diff-header { flex-wrap: wrap; }
 }
 
 /* ── iOS mobile hardening ── */
 
-/* Diff tables: allow horizontal scroll inside the block — don't clip wide diffs */
-@media (max-width: 768px) {
-  .diff-block {
-    max-width: 100%;
-    overflow-x: auto;
-    overflow-y: visible;
-    -webkit-overflow-scrolling: touch;
+/* Scroll only long lines of code. Keep annotations at the reading width. */
+.diff-scroll { overflow-x: auto; }
+@media (min-width: 901px) {
+  .code-cell { white-space: pre-wrap; overflow-wrap: anywhere; }
+}
+.annotation-bubble, .finding-head, .finding-foot { flex-wrap: wrap; }
+.annotation-bubble > span:last-child { flex: 1 1 240px; overflow-wrap: anywhere; }
+.finding-title, .finding-body, .finding-loc { overflow-wrap: anywhere; }
+@media (min-width: 1520px) {
+  .review-layout {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(380px, 34%);
+    gap: 28px;
+    align-items: start;
   }
-  .diff-table { width: max-content; min-width: 100%; }
-  .diff-block table { display: table; }
+  .findings-section { margin: 0; }
+}
+@media (min-width: 1720px) {
+  .review-layout { gap: 40px; }
+  .diff-block, .finding-body, .annotation-bubble { font-size: 14px; }
+  .finding-title { font-size: 15px; }
 }
 
 /* Prevent iOS focus-zoom: readonly copy-fallback textarea still benefits */
@@ -754,9 +687,12 @@ a:focus-visible, button:focus-visible, input:focus-visible, textarea:focus-visib
 @media print {
   :root { --paper: #fff; --paper-tint: #f7f7f7; --paper-card: #fff; --ink: #000; --ink-soft: #222; --muted: #555; --rule: #ccc; --rule-soft: #e5e5e5; --accent: #8a3a1a; }
   body { background: #fff !important; color: #000 !important; }
-  .skip-link, .sidebar, .copy-btn, .copy-fallback { display: none !important; }
+  .skip-link, .rail, .copy-btn, .copy-fallback { display: none !important; }
   .shell { display: block !important; max-width: none !important; }
-  .diff-block, .finding { break-inside: avoid; }
+  .diff-scroll { overflow: visible; }
+  .diff-table { width: 100%; table-layout: fixed; }
+  .code-cell { white-space: pre-wrap; overflow-wrap: anywhere; }
+  .diff-block, .finding-card { break-inside: avoid; }
 }
 </style>
 </head>
@@ -843,6 +779,8 @@ a:focus-visible, button:focus-visible, input:focus-visible, textarea:focus-visib
       <span style="margin-left:auto; font-size:12px; color:var(--ok); font-weight:600;">All resolved before merge</span>
     </div>
 
+    <div class="review-layout">
+      <div class="diffs">
     <!-- ════════════════════════════════════════════
          Diff 1 — SKILL.md Color subsection
     ═══════════════════════════════════════════════ -->
@@ -856,6 +794,7 @@ a:focus-visible, button:focus-visible, input:focus-visible, textarea:focus-visib
         <span class="hunk-range">@@ -312,12 +312,20 @@</span>
         <span>### Color</span>
       </div>
+      <div class="diff-scroll">
       <table class="diff-table" aria-label="Diff for SKILL.md color section">
         <tbody>
           <tr class="ctx"><td class="ln">312</td><td class="ln">312</td><td class="code-cell"><span class="diff-sign"> </span><span class="kw">```</span></td></tr>
@@ -872,17 +811,19 @@ a:focus-visible, button:focus-visible, input:focus-visible, textarea:focus-visib
           <tr class="ctx"><td class="ln">318</td><td class="ln">321</td><td class="code-cell"><span class="diff-sign"> </span><span class="kw">```</span></td></tr>
         </tbody>
       </table>
+      </div>
       <div class="annotation-bubble warning">
         <span class="sev-pill warning" style="flex-shrink:0;">Warning</span>
         <span>Coral <code>#c74438</code> removed; terracotta <code>#8a3a1a</code> + ochre <code>#c2901a</code> take over. Cool white paper also replaced by warm cream. All existing artifacts using the old hex values will render out-of-palette until regenerated.</span>
       </div>
     </div>
 
-    <!-- ════════════════════════════════════════════
-         Diff 2 — index.html :root value swap
-    ═══════════════════════════════════════════════ -->
-    <div class="section-anchor" id="diff-readme"></div>
+    <div class="section-anchor" id="diff-readme">
+      <h2>README.md</h2>
+      <span class="file-label">+3 lines added</span>
+    </div>
 
+    <!-- Diff 2 — index.html :root value swap -->
     <div class="section-anchor" id="diff-index">
       <h2>index.html</h2>
       <span class="file-label">:root — value swap, variable names preserved (no-rename constraint)</span>
@@ -893,6 +834,7 @@ a:focus-visible, button:focus-visible, input:focus-visible, textarea:focus-visib
         <span class="hunk-range">@@ -14,16 +14,16 @@</span>
         <span>:root block</span>
       </div>
+      <div class="diff-scroll">
       <table class="diff-table" aria-label="Diff for index.html :root block">
         <tbody>
           <tr class="ctx"><td class="ln">14</td><td class="ln">14</td><td class="code-cell"><span class="diff-sign"> </span><span class="cls">:root</span> {</td></tr>
@@ -909,6 +851,7 @@ a:focus-visible, button:focus-visible, input:focus-visible, textarea:focus-visib
           <tr class="ctx"><td class="ln">21</td><td class="ln">22</td><td class="code-cell"><span class="diff-sign"> </span>}</td></tr>
         </tbody>
       </table>
+      </div>
       <div class="annotation-bubble nit">
         <span class="sev-pill nit" style="flex-shrink:0;">Nit</span>
         <span>Variable names kept stable (per the no-rename constraint) — only hex values changed. The plan's literal diff-gate check would have failed once additive markup arrived; see Warning finding #2 below.</span>
@@ -928,6 +871,7 @@ a:focus-visible, button:focus-visible, input:focus-visible, textarea:focus-visib
         <span class="hunk-range">@@ -412,22 +412,20 @@</span>
         <span>highlightMatches() — in-text search implementation</span>
       </div>
+      <div class="diff-scroll">
       <table class="diff-table" aria-label="Diff for index.html regex bug fix">
         <tbody>
           <tr class="ctx"><td class="ln">412</td><td class="ln">412</td><td class="code-cell"><span class="diff-sign"> </span><span class="kw">function</span> <span class="fn">highlightMatches</span>(q) {</td></tr>
@@ -945,6 +889,7 @@ a:focus-visible, button:focus-visible, input:focus-visible, textarea:focus-visib
           <tr class="ctx"><td class="ln">421</td><td class="ln">419</td><td class="code-cell"><span class="diff-sign"> </span>}</td></tr>
         </tbody>
       </table>
+      </div>
       <div class="annotation-bubble critical">
         <span class="sev-pill critical" style="flex-shrink:0;">Critical</span>
         <span>A single <code>RegExp</code> with the <code>g</code> flag, called via <code>.test()</code> then <code>.replace()</code> across multiple DOM nodes, advances <code>lastIndex</code> on each <code>test()</code>. After a match, the next <code>test()</code> starts mid-string and may skip a valid match. Fix: construct a fresh <code>RegExp</code> inside the <code>forEach</code> loop, eliminating shared stateful state. The <code>if (rx.test(…))</code> guard is also dropped — <code>replace</code> is a no-op on zero matches and the guard was only there to avoid replacing on non-matching nodes, which the stateful regex was causing.</span>
@@ -964,6 +909,7 @@ a:focus-visible, button:focus-visible, input:focus-visible, textarea:focus-visib
         <span class="hunk-range">@@ -198,8 +198,5 @@</span>
         <span>Stale data-sec attrs removed</span>
       </div>
+      <div class="diff-scroll">
       <table class="diff-table" aria-label="Diff for dead data-sec removal">
         <tbody>
           <tr class="del"><td class="ln">198</td><td class="ln"></td><td class="code-cell"><span class="diff-sign">−</span>&lt;<span class="kw">section</span> <span class="prop">data-sec</span>=<span class="str">"color"</span> <span class="prop">id</span>=<span class="str">"sec-color"</span>&gt;</td></tr>
@@ -973,6 +919,7 @@ a:focus-visible, button:focus-visible, input:focus-visible, textarea:focus-visib
           <tr class="ctx"><td class="ln">200</td><td class="ln">200</td><td class="code-cell"><span class="diff-sign"> </span>&lt;<span class="kw">section</span> <span class="prop">id</span>=<span class="str">"sec-layout"</span>&gt;</td></tr>
         </tbody>
       </table>
+      </div>
       <div class="annotation-bubble nit">
         <span class="sev-pill nit" style="flex-shrink:0;">Nit</span>
         <span><code>data-sec</code> was referenced by an old JS section-filter that was replaced — attributes are now dead weight. Removed across all 14 section elements. No behavior change.</span>
@@ -982,8 +929,9 @@ a:focus-visible, button:focus-visible, input:focus-visible, textarea:focus-visib
     <!-- ════════════════════════════════════════════
          Findings cards
     ═══════════════════════════════════════════════ -->
-    <div class="findings-section">
-      <div class="section-anchor" style="margin-top:36px;">
+      </div><!-- /diffs -->
+      <div class="findings-section">
+      <div class="section-anchor">
         <h2>All findings</h2>
       </div>
       <div class="findings-grid" id="findings-list">
@@ -1099,37 +1047,9 @@ Both classes had the same exact declaration block. Deduped to a comma selector: 
         </div>
 
       </div><!-- /findings-grid -->
-    </div><!-- /findings-section -->
+      </div><!-- /findings-section -->
 
-    <!-- ════════════════════════════════════════════
-         Summary footer
-    ═══════════════════════════════════════════════ -->
-    <div class="summary-section">
-      <h2>Review summary</h2>
-      <div class="summary-grid">
-        <div class="summary-stat">
-          <span class="s-label">Commits reviewed</span>
-          <span class="s-val">15</span>
-          <span class="s-sub">editorial-shape-one-truth → main</span>
-        </div>
-        <div class="summary-stat">
-          <span class="s-label">Files changed</span>
-          <span class="s-val">3</span>
-          <span class="s-sub">SKILL.md, README.md, index.html</span>
-        </div>
-        <div class="summary-stat">
-          <span class="s-label">Net diff</span>
-          <span class="s-val">+547</span>
-          <span class="s-sub">−95 lines removed</span>
-        </div>
-        <div class="summary-stat">
-          <span class="s-label">Findings</span>
-          <span class="s-val">5</span>
-          <span class="s-sub">1 critical · 2 warning · 2 nit</span>
-        </div>
-      </div>
-      <div class="verdict">All 5 findings resolved before merge. Ship it.</div>
-    </div>
+    </div><!-- /review-layout -->
 
     <!-- Page footer -->
     <div class="page-footer">
