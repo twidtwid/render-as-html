@@ -44,7 +44,7 @@ lint-examples:
 # Phone-width check of every example (375px: sideways scroll, controls that
 # zoom iOS). Needs a local Chrome, so it is not part of `check`/CI.
 phone:
-	@fail=0; for f in index.html examples/*.html; do node scripts/phone-check.mjs "$$f" || fail=1; done; exit $$fail
+	node scripts/phone-check.mjs index.html examples/*.html
 
 BROWSER_TASK_FLAGS ?=
 browser-tasks:

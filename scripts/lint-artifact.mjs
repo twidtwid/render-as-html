@@ -36,6 +36,7 @@ const opts = {
   published: false,
   against: null,
   allowDroppedIds: new Set(),
+  allowDroppedKeys: new Set(),
   allowSensitive: new Set(),
   files: [],
 };
@@ -47,6 +48,11 @@ for (let i = 0; i < argv.length; i++) {
   else if (a === "--published") opts.published = true;
   else if (a === "--against") opts.against = argv[++i];
   else if (a === "--allow-dropped-id") opts.allowDroppedIds.add(argv[++i]);
+  else if (a === "--allow-dropped-key") {
+    const key = argv[++i];
+    if (!key || key.startsWith("--")) { usage(); process.exit(2); }
+    opts.allowDroppedKeys.add(key);
+  }
   else if (a === "--allow-sensitive") {
     const kind = argv[++i];
     if (!kind || kind.startsWith("-")) { usage(); process.exit(2); }
@@ -61,10 +67,11 @@ const LONGFORM_FLOOR = 30_000;
 
 function usage() {
   process.stderr.write(
-    "usage: node scripts/lint-artifact.mjs [--longform] [--reference] [--published] [--json] [--against prior.html] [--allow-dropped-id id] [--allow-sensitive kind] <file.html> [more.html ...]\n" +
+    "usage: node scripts/lint-artifact.mjs [--longform] [--reference] [--published] [--json] [--against prior.html] [--allow-dropped-id id] [--allow-dropped-key key] [--allow-sensitive kind] <file.html> [more.html ...]\n" +
     "  --reference            single-primitive reference pages: skip the >=3 HTML-native feature floor (all other checks still run)\n" +
     "  --against prior.html   require a distinct file (no aliases); fail on dropped ids, copy-as-prompt, or all inline scripts\n" +
     "  --allow-dropped-id     permit one dropped id when the rename is the point of the update; repeat as needed\n" +
+    "  --allow-dropped-key    permit one removed localStorage key under --against; repeat as needed\n" +
     "  --allow-sensitive kind allow one sensitivity category under --published (e.g. 'local path', 'private network'); repeat as needed\n",
   );
 }
@@ -187,6 +194,7 @@ function lintOne(file) {
   // Covers querySelectorAll and compound selectors whose LEADING token is an id
   // (no closing-quote anchor, so '#chart .bar' still yields `chart`).
   // Dynamic ids — getElementById(varName) — remain unverifiable by a static scan.
+  checkMarkup(html, fails, warns);
   checkPrompt(html, scriptSrc, file, fails);
   feedbackIds(html, fails);
   const idAttrs = collectIds(html);
@@ -272,8 +280,110 @@ function checkPrompt(html, src, file, fails) {
     if (target !== expected) fails.push(`copy-as-prompt target "${target}" must be the filename "${expected}"`);
 }
 
+// Static fragments live in markup, not in JS examples, comments or CSS strings.
+function decodeAttribute(value) {
+  const named = { amp: '&', lt: '<', gt: '>', quot: '"', apos: "'" };
+  return value.replace(/&(amp|lt|gt|quot|apos|#\d+|#x[\da-f]+);/gi, (raw, name) => {
+    if (name[0] !== '#') return named[name.toLowerCase()];
+    const n = name[1].toLowerCase() === 'x' ? parseInt(name.slice(2), 16) : Number(name.slice(1));
+    return n <= 0x10ffff ? String.fromCodePoint(n) : raw;
+  });
+}
+
+function checkMarkup(html, fails, warns) {
+  const targets = new Set(), anchors = new Set(), styles = [];
+  const markup = html.replace(/<!--[\s\S]*?-->|(<(style|script|textarea|title)\b[^>]*>)([\s\S]*?)<\/\2\s*>/gi,
+    (_, open, tag, body) => {
+      if (tag?.toLowerCase() === 'style') styles.push(body);
+      return open || '';
+    });
+  for (const [tag] of markup.matchAll(/<[a-z][\w:-]*(?:"[^"]*"|'[^']*'|[^"'<>])*>/gi)) {
+    const id = attrValue(tag, 'id');
+    if (id) targets.add(decodeAttribute(id));
+    const style = attrValue(tag, 'style');
+    if (style) styles.push((id ? '#' + id : tag.match(/^<[\w:-]+/)[0].slice(1)) + '{' + style + '}');
+    if (!/^<(?:a|area)(?=[\s>])/i.test(tag)) continue;
+    const name = attrValue(tag, 'name');
+    if (name) targets.add(decodeAttribute(name));
+    const href = decodeAttribute(attrValue(tag, 'href')).trim();
+    if (href.startsWith('#') && href.length > 1) anchors.add(href);
+  }
+  for (const href of anchors) {
+    const raw = href.slice(1).split(':~:')[0];
+    if (!raw || targets.has(raw)) continue;
+    try {
+      const decoded = decodeURIComponent(raw);
+      if (targets.has(decoded) || decoded.toLowerCase() === 'top') continue;
+    } catch { /* malformed escapes with no literal target */ }
+    fails.push('local anchor ' + href + ' has no target');
+  }
+  checkFocusAndAccent(styles.join('\n'), fails, warns);
+}
+
+function checkFocusAndAccent(css, fails, warns) {
+  const hidden = new Map(), visible = new Set();
+  const reset = /(?:^|;)\s*outline\s*:\s*(?:none|0(?:px)?)\s*(?:!important\s*)?(?:;|$)/i;
+  const accent = /(?:^|;)\s*color\s*:\s*var\(\s*--accent-2\s*[,)]/i;
+  const indicator = /(?:^|;)\s*(?:outline|box-shadow|background(?:-color)?|border(?:-color)?|text-decoration)\s*:\s*(?!(?:none|transparent|0(?:px)?)\s*(?:!important\s*)?(?:;|$))\S/i;
+  let warnAccent = false;
+  const source = css.replace(/\/\*[\s\S]*?\*\//g, '');
+  for (const [, selectors, body] of source.matchAll(/([^{}]+)\{([^{}]*)\}/g)) {
+    for (const selector of selectors.split(',').map(s => s.trim())) {
+      const base = selector.replace(/:(?:hover|focus-visible|focus)(?![\w-])/gi, '').trim() || '*';
+      if (reset.test(body)) hidden.set(base, /(?:^|;)\s*display\s*:\s*none\b/i.test(body));
+      if (/:focus(?:-visible)?(?![\w-])/i.test(selector) && indicator.test(body)) visible.add(base);
+      if (accent.test(body) && !/(?:^|[.#-])star(?:s|-btn|-button|-icon)?(?=[:[.\s]|$)/i.test(selector))
+        warnAccent = true;
+    }
+  }
+  for (const [selector, initiallyHidden] of hidden) {
+    if (visible.has(selector) || visible.has('*')) continue;
+    const issue = selector + ' removes the outline without a visible focus treatment. Add :focus-visible styling.';
+    (initiallyHidden ? warns : fails).push(issue);
+  }
+  if (warnAccent) warns.push('color: var(--accent-2) on non-star text may have insufficient contrast');
+}
+
+// Only compare static localStorage keys. Comments, string examples, dynamic
+// concatenations and computed expressions must not become migration promises.
+function storageKeys(html) {
+  const keys = new Set(), constants = new Map();
+  const token = /\/\/[^\r\n]*|\/\*[\s\S]*?\*\/|"(?:\\.|[^"\\])*"|'(?:\\.|[^'\\])*'|\x60(?:\\.|[^\x60\\])*\x60|[\w$]+|\?\.|[^\s]/g;
+  const literal = s => {
+    if (!s || !/^['"\x60]/.test(s) || (s[0] === '\x60' && s.includes('${'))) return;
+    return s.slice(1, -1).replace(/\\(['"\\\x60])/g, '$1');
+  };
+  for (const script of inlineScripts(html)) {
+    const tokens = (script.match(token) || []).filter(s => !s.startsWith('//') && !s.startsWith('/*'));
+    for (let i = 0; i < tokens.length; i++) {
+      const name = tokens[i];
+      if (tokens[i + 1] === '=' && /^[\w$]+$/.test(name)) {
+        const value = literal(tokens[i + 2]);
+        if (value !== undefined && tokens[i + 3] !== '+') constants.set(name, value);
+        else constants.delete(name);
+      }
+      if (name !== 'localStorage') continue;
+      const bracket = tokens[i + 1] === '[';
+      if (!bracket && !(['.', '?.'].includes(tokens[i + 1]) &&
+          ['getItem', 'setItem'].includes(tokens[i + 2]) && tokens[i + 3] === '(')) continue;
+      const pos = i + (bracket ? 2 : 4);
+      if (bracket ? tokens[pos + 1] !== ']' : ![',', ')'].includes(tokens[pos + 1])) continue;
+      const key = literal(tokens[pos]) ?? constants.get(tokens[pos]);
+      if (key !== undefined) keys.add(key);
+    }
+  }
+  return keys;
+}
+
 function againstFails(priorHtml, nextHtml) {
   const fails = [];
+  const shape = html => attrValue(html.replace(/<!--[\s\S]*?-->/g, '').match(/<html\b[^>]*>/i)?.[0] || '', 'data-shape');
+  const before = shape(priorHtml), after = shape(nextHtml);
+  if (before && before !== after) fails.push('update changed data-shape from ' + before + ' to ' + (after || '(missing)'));
+  const kept = storageKeys(nextHtml);
+  for (const key of storageKeys(priorHtml)) {
+    if (!kept.has(key) && !opts.allowDroppedKeys.has(key)) fails.push('dropped localStorage key: ' + key);
+  }
   const feedback = feedbackIds(nextHtml);
   for (const id of feedbackIds(priorHtml)) {
     if (!feedback.has(id) && !opts.allowDroppedIds.has(id)) fails.push('dropped feedback id: ' + id);
