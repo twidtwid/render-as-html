@@ -61,9 +61,9 @@ body {
 
 /* ── Layout ── */
 .page-wrap {
-  max-width: 1280px;
+  max-width: clamp(1200px, 94vw, 2160px);
   margin: 0 auto;
-  padding: 0 16px 80px;
+  padding: 0 16px 28px;
 }
 
 /* ── Sticky header strip ── */
@@ -76,7 +76,7 @@ body {
   padding: 10px 0 8px;
 }
 .sticky-header-inner {
-  max-width: 1280px;
+  max-width: clamp(1200px, 94vw, 2160px);
   margin: 0 auto;
   padding: 0 16px;
   display: flex;
@@ -149,10 +149,8 @@ h1 {
   color: var(--ink-soft);
   max-width: 780px;
   line-height: 1.6;
-  padding: 10px 14px;
-  background: var(--paper-tint);
-  border-radius: 6px;
-  border-top: 2px solid var(--accent);
+  padding-left: 14px;
+  border-left: 2px solid var(--accent);
 }
 
 /* ── Winner banner ── */
@@ -163,11 +161,10 @@ h1 {
   font-size: 13px;
   font-weight: 600;
   color: var(--ok);
-  padding: 8px 14px;
-  background: var(--winner-bg);
-  border: 1px solid var(--winner-border);
-  border-radius: 6px;
-  margin: 12px 0 16px;
+  flex-wrap: wrap;
+  padding: 8px 0;
+  border-top: 1px solid var(--winner-border);
+  margin: 0 0 16px;
   transition: opacity 0.2s;
 }
 .winner-banner .winner-name { font-weight: 700; }
@@ -177,8 +174,7 @@ h1 {
 .table-scroll {
   overflow-x: auto;
   -webkit-overflow-scrolling: touch;
-  border: 1px solid var(--rule);
-  border-radius: 8px;
+  border-block: 1px solid var(--rule);
 }
 table {
   width: 100%;
@@ -388,19 +384,6 @@ td.agg-winner {
 }
 
 /* Copy prompt area */
-.copy-prompt-section {
-  margin-top: 24px;
-  padding: 16px;
-  background: var(--paper-card);
-  border: 1px solid var(--rule);
-  border-radius: 8px;
-}
-.copy-prompt-section h3 {
-  font-size: 13px;
-  font-weight: 700;
-  color: var(--ink-soft);
-  margin-bottom: 8px;
-}
 #prompt-output {
   width: 100%;
   min-height: 80px;
@@ -414,12 +397,6 @@ td.agg-winner {
   resize: vertical;
   display: none;
 }
-.copy-row {
-  display: flex;
-  gap: 8px;
-  align-items: center;
-  flex-wrap: wrap;
-}
 .copy-status {
   font-size: 11px;
   color: var(--ok);
@@ -431,7 +408,6 @@ td.agg-winner {
 
 /* Footer */
 .page-footer {
-  margin-top: 40px;
   padding-top: 12px;
   border-top: 1px solid var(--rule);
   font-size: 11px;
@@ -442,7 +418,40 @@ td.agg-winner {
   flex-wrap: wrap;
 }
 
+@media (min-width: 1180px) {
+  #main-content {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(560px, 1.1fr);
+    column-gap: 4%;
+  }
+  .donut-wrap {
+    grid-area: 1 / 2 / 3;
+    justify-content: space-evenly;
+    gap: 12px;
+    margin: 16px 0;
+  }
+  .table-scroll, #prompt-output { grid-column: 1 / -1; }
+}
+@media (min-width: 1520px) {
+  h1 { font-size: 30px; }
+  .tldr, .winner-banner, .score-num { font-size: 15px; }
+  th, td { padding: 12px 18px; }
+  .donut-item svg { width: 78px; height: auto; }
+  .donut-label { font-size: 13px; }
+  .score-bar-wrap { width: 88px; }
+}
+@media (min-width: 1720px) {
+  .donut-item svg { width: 96px; }
+  .score-bar-wrap { width: 120px; height: 7px; }
+  .col-criterion { min-width: 240px; }
+  .agg-score { font-size: 19px; }
+  th, td { padding: 14px 22px; }
+}
+
 /* Mobile */
+@media (max-height: 640px) {
+  .sticky-header { position: static; }
+}
 @media (max-width: 700px) {
   h1 { font-size: 18px; }
   .sticky-header-inner { gap: 8px; }
@@ -514,9 +523,14 @@ a:focus-visible, button:focus-visible, input:focus-visible, textarea:focus-visib
 @media print {
   :root { --paper: #fff; --paper-tint: #f7f7f7; --paper-card: #fff; --ink: #000; --ink-soft: #222; --muted: #555; --rule: #ccc; --rule-soft: #e5e5e5; --accent: #8a3a1a; }
   body { background: #fff !important; color: #000 !important; }
-  .skip-link, .topbar, .copy-box, .btn, #prompt-output { display: none !important; }
+  .skip-link, .controls-row, .btn, #prompt-output { display: none !important; }
   .page-wrap { max-width: none !important; padding: 0 !important; }
-  .table-wrap { overflow: visible !important; }
+  .table-scroll { overflow: visible !important; }
+  .sticky-header, thead { position: static; }
+  table { min-width: 0; }
+  .col-criterion, .col-weight, .col-item { min-width: 0; }
+  th, td { padding: 4px; }
+  .score-bar-wrap { width: 32px; }
   .winner-banner, tr { break-inside: avoid; }
 }
 </style>
@@ -533,6 +547,7 @@ a:focus-visible, button:focus-visible, input:focus-visible, textarea:focus-visib
         Must-have: round-trips to LLM
       </label>
       <button class="btn btn-accent" onclick="copyRecommendation()">copy as recommendation</button>
+      <span class="copy-status" id="copy-status" role="status" aria-live="polite">Copied!</span>
     </div>
   </div>
 </div>
@@ -577,14 +592,7 @@ a:focus-visible, button:focus-visible, input:focus-visible, textarea:focus-visib
     </table>
   </div>
 
-  <div class="copy-prompt-section">
-    <h3>Copy as recommendation prompt</h3>
-    <div class="copy-row">
-      <button class="btn btn-accent" onclick="copyRecommendation()">copy prompt</button>
-      <span class="copy-status" id="copy-status" role="status" aria-live="polite">Copied!</span>
-    </div>
-    <textarea id="prompt-output" readonly aria-label="Recommendation prompt output"></textarea>
-  </div>
+  <textarea id="prompt-output" readonly aria-label="Recommendation prompt output"></textarea>
 
 </div>
 

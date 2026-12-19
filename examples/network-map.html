@@ -67,15 +67,13 @@ body {
   line-height: 1.5;
   color: var(--ink);
   background: var(--paper);
-  min-height: 100vh;
-  min-height: 100dvh;
-  display: flex;
-  flex-direction: column;
+  max-width: clamp(1200px, 94vw, 2160px);
+  margin-inline: auto;
 }
 
 /* ─── Header ─────────────────────────────── */
 .site-header {
-  background: var(--paper-card);
+  background: var(--paper);
   border-bottom: 1px solid var(--rule);
   padding: 10px 16px;
   position: sticky;
@@ -171,53 +169,35 @@ body {
 
 /* ─── Body layout ─────────────────────────── */
 .layout {
-  display: flex;
-  flex: 1;
-  min-height: 0;
-  overflow: hidden;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) clamp(280px, 21vw, 440px);
+  align-items: start;
 }
 
 .graph-area {
-  flex: 1;
-  position: relative;
-  overflow: hidden;
-  background: var(--paper);
+  min-width: 0;
 }
 
 #graph-svg {
-  width: 100%;
-  height: 100%;
   display: block;
+  width: 100%;
+  height: auto;
 }
 
 .hint {
-  position: absolute;
-  bottom: 12px;
-  left: 50%;
-  transform: translateX(-50%);
+  padding: 8px 16px 16px;
+  text-align: center;
   font-size: 12px;
   color: var(--muted);
-  pointer-events: none;
-  background: var(--paper-card);
-  padding: 4px 12px;
-  border-radius: 100px;
-  border: 1px solid var(--rule-soft);
-  white-space: nowrap;
-  transition: opacity 0.3s;
 }
-.hint.hidden { opacity: 0; }
+.graph-area:has(.node-group.focused) .hint, .inspect-link { display: none; }
 
 /* ─── Right rail ──────────────────────────── */
 .rail {
-  width: 280px;
-  flex: 0 0 280px;
+  min-width: 0;
+  overflow-wrap: anywhere;
   border-left: 1px solid var(--rule);
-  background: var(--paper-card);
-  padding: 16px;
-  overflow-y: auto;
-  display: flex;
-  flex-direction: column;
-  gap: 14px;
+  padding: 20px;
 }
 
 .rail-empty {
@@ -331,7 +311,10 @@ body {
   font-family: var(--font-sans);
   font-size: 11px;
   fill: var(--ink);
-  pointer-events: none;
+  paint-order: stroke;
+  stroke: var(--paper);
+  stroke-width: 4;
+  stroke-linejoin: round;
   font-weight: 500;
 }
 .edge-path {
@@ -343,8 +326,12 @@ body {
 }
 .edge-label {
   font-family: var(--font-mono);
-  font-size: 9px;
+  font-size: 10px;
   fill: var(--muted);
+  opacity: 0;
+  paint-order: stroke;
+  stroke: var(--paper);
+  stroke-width: 3;
   pointer-events: none;
 }
 .edge-arrow {
@@ -390,17 +377,35 @@ footer {
 }
 
 /* ─── Mobile ──────────────────────────────── */
-@media (max-width: 700px) {
-  .layout { flex-direction: column; overflow: visible; }
-  .graph-area { height: 60vmax; overflow: auto; }
-  .rail {
-    width: 100%;
-    flex: none;
-    border-left: none;
-    border-top: 1px solid var(--rule);
+@media (min-width: 1520px) {
+  .rail { padding: 28px; }
+  .rail-node-name { font-size: 20px; }
+  .rail-note, .rail-empty, .edge-item { font-size: 14px; }
+  .node-label { font-size: 12px; }
+}
+@media (min-width: 1720px) {
+  .node-label, .edge-item { font-size: 14px; }
+  .rail-note, .rail-empty { font-size: 16px; }
+  .site-header { padding-block: 18px; gap: 20px; }
+  .site-header h1 { font-size: 20px; }
+}
+@media (max-width: 960px) {
+  .layout { grid-template-columns: minmax(0, 1fr); }
+  .rail { border-left: none; border-top: 1px solid var(--rule); padding: 16px; }
+  .site-header { position: static; }
+  .site-header h1 { font-size: 14px; }
+  .edge-label.highlighted { opacity: 0 !important; }
+  .graph-area:has(.node-group.focused) .inspect-link {
+    position: sticky;
+    bottom: 8px;
+    display: block;
+    width: fit-content;
+    margin: 8px auto;
+    padding: 10px 16px;
+    background: var(--ink);
+    color: var(--paper);
+    border-radius: 5px;
   }
-  .site-header h1 { font-size: 13px; }
-  #graph-svg { min-width: 760px; }
 }
 
 /* ── iOS / mobile hardening ─────────────────────────────────────── */
@@ -469,8 +474,10 @@ a:focus-visible, button:focus-visible, input:focus-visible, textarea:focus-visib
 @media print {
   :root { --paper: #fff; --paper-tint: #f7f7f7; --paper-card: #fff; --ink: #000; --ink-soft: #222; --muted: #555; --rule: #ccc; --rule-soft: #e5e5e5; --accent: #8a3a1a; }
   body { background: #fff !important; color: #000 !important; }
-  .skip-link, .topbar, #copy-btn, #prompt-output { display: none !important; }
-  .workspace { display: block !important; height: auto !important; }
+  .skip-link, .graph-area .inspect-link, #copy-btn, #prompt-output { display: none !important; }
+  .site-header { position: static; }
+  .layout { display: block; }
+  #graph-svg { max-height: 80vh; break-inside: avoid; }
   .rail { position: static !important; max-height: none !important; overflow: visible !important; border-left: none !important; }
 }
 </style>
@@ -520,14 +527,15 @@ a:focus-visible, button:focus-visible, input:focus-visible, textarea:focus-visib
       <g id="edge-labels-layer"></g>
       <g id="nodes-layer"></g>
     </svg>
-    <div class="hint" id="graph-hint">Click a node to focus · Hover edges to highlight · Search to find · Chips filter clusters</div>
+    <div class="hint" id="graph-hint">Select a node to inspect its connections. Search or filter by cluster to narrow the map.</div>
+    <a class="inspect-link" href="#rail">View selected concept ↓</a>
   </main>
 
   <!-- Right rail -->
-  <aside class="rail" id="rail" aria-label="Concept details">
+  <aside class="rail" id="rail" tabindex="-1" aria-label="Concept details">
     <p class="rail-empty" id="rail-empty">Click any node to see what it is, which cluster it belongs to, and how it connects to the rest of the system.</p>
     <div id="rail-detail" style="display:none">
-      <div class="rail-node-name" id="rail-name"></div>
+      <div class="rail-node-name" id="rail-name" aria-live="polite"></div>
       <span class="rail-cluster-badge" id="rail-badge"></span>
       <p class="rail-note" id="rail-note"></p>
       <div class="rail-section-label" style="margin-top:10px">Connections</div>
@@ -545,7 +553,7 @@ a:focus-visible, button:focus-visible, input:focus-visible, textarea:focus-visib
 <footer aria-label="Artifact metadata">
   <span id="footer-path">network-map.html</span>
   <span id="footer-ts"></span>
-  <span>26 concepts · 4 clusters · hand-positioned layout</span>
+  <span><span id="concept-count"></span> concepts · 4 clusters</span>
 </footer>
 
 <script>
@@ -750,7 +758,11 @@ function makeSvgEl(tag, attrs = {}) {
   return el;
 }
 
+// On small screens keep the broad bands of the original map, but reserve
+// enough space for each node, its label and its keyboard focus ring.
+const compactPositions = new Map();
 function nodePos(id) {
+  if (compactPositions.has(id)) return compactPositions.get(id);
   const [nx, ny] = POS[id] || [0.5, 0.5];
   const pad = 56;
   return [pad + nx * (svgW - pad * 2), pad + ny * (svgH - pad * 2)];
@@ -774,9 +786,23 @@ const edgeEls = {};    // key → { path, label }
 const nodeEls = {};    // id → { g, circle, text }
 
 function measureSvg() {
-  const rect = svg.getBoundingClientRect();
-  svgW = rect.width  || 960;
-  svgH = rect.height || 620;
+  svgW = svg.getBoundingClientRect().width || 960;
+  compactPositions.clear();
+  if (svgW < 1080) {
+    const columns = Math.max(2, Math.floor(svgW / 100));
+    const rowHeight = 88;
+    const ordered = [...NODES].sort((a, b) => POS[a.id][1] - POS[b.id][1]);
+    svgH = Math.ceil(ordered.length / columns) * rowHeight;
+    for (let i = 0; i < ordered.length; i += columns) {
+      const row = ordered.slice(i, i + columns).sort((a, b) => POS[a.id][0] - POS[b.id][0]);
+      row.forEach((n, j) => compactPositions.set(n.id, [
+        (j + 0.5) * svgW / row.length, (i / columns) * rowHeight + 28,
+      ]));
+    }
+  } else {
+    svgH = Math.max(800, svgW * 0.65);
+  }
+  svg.setAttribute('viewBox', `0 0 ${svgW} ${svgH}`);
 }
 
 function buildGraph() {
@@ -826,7 +852,7 @@ function buildGraph() {
       if (!focusedId) {
         path.classList.add('hover-hl');
         path.setAttribute('marker-end', 'url(#arrow-hover)');
-        label.style.fill = 'var(--accent-2)';
+        label.style.fill = 'var(--accent)';
         label.style.opacity = '1';
       }
     });
@@ -857,19 +883,26 @@ function buildGraph() {
       stroke: 'var(--paper)',
     });
 
-    // Label positioning — above when near the bottom edge, else below
-    const labelY = y > svgH * 0.82 ? y - n.r - 5 : y + n.r + 13;
+    const labelY = y + n.r + 13;
     const label = makeSvgEl('text', {
       x: x, y: labelY,
       'text-anchor': 'middle',
       'dominant-baseline': 'middle',
       class: 'node-label',
     });
-    // Shorten the one long lineage label for the canvas; full text stays in the rail
+    // Keep full lineage titles in the inspector.
     const shortLabel = n.id === 'l-article'
       ? 'Unreasonable Effectiveness'
       : (n.id === 'l-dims' ? '8 information dimensions' : n.label);
-    label.textContent = shortLabel;
+    if (compactPositions.size && shortLabel.length > 15) {
+      const split = shortLabel.lastIndexOf(' ', 13) + 1 || shortLabel.indexOf('-') + 1;
+      label.textContent = shortLabel.slice(0, split);
+      const second = makeSvgEl('tspan', {x, dy: 14});
+      second.textContent = shortLabel.slice(split);
+      label.appendChild(second);
+    } else {
+      label.textContent = shortLabel;
+    }
 
     g.appendChild(circle);
     g.appendChild(label);
@@ -889,7 +922,6 @@ function handleNodeClick(id) {
     return;
   }
   focusedId = id;
-  byId('graph-hint').classList.add('hidden');
   applyFocusState();
   updateRail(id);
 }
@@ -1134,6 +1166,7 @@ window.addEventListener('resize', () => {
 });
 
 // ─── FOOTER TIMESTAMP ────────────────────────────────
+byId('concept-count').textContent = NODES.length;
 byId('footer-ts').textContent = 'generated ' + new Date().toLocaleString('en-US', {
   year: 'numeric', month: 'short', day: 'numeric',
   hour: '2-digit', minute: '2-digit',

@@ -84,7 +84,7 @@ body {
   z-index: 100;
 }
 .topbar-inner {
-  max-width: 1280px;
+  max-width: clamp(1200px, 94vw, 2160px);
   margin: 0 auto;
   display: flex;
   align-items: baseline;
@@ -148,37 +148,28 @@ body {
 /* ── Board area ───────────────────────────────────────────── */
 .board-outer {
   flex: 1;
-  overflow-x: auto;
   padding: 16px 20px;
 }
 .board {
-  display: flex;
-  gap: 14px;
-  max-width: 1280px;
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 16px;
+  max-width: clamp(1200px, 94vw, 2160px);
   margin: 0 auto;
-  min-height: 540px;
-  align-items: flex-start;
+  align-items: start;
 }
 
 /* ── Columns ──────────────────────────────────────────────── */
 .col {
-  flex: 1 1 260px;
-  min-width: 240px;
-  max-width: 320px;
-  background: var(--paper-tint);
-  border-radius: 8px;
-  border: 1px solid var(--rule);
-  display: flex;
-  flex-direction: column;
-  min-height: 480px;
+  min-width: 0;
+  overflow-wrap: anywhere;
 }
 .col-header {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  padding: 10px 12px 8px;
+  padding: 10px 0 8px;
   border-bottom: 2px solid var(--col-accent, var(--rule));
-  border-radius: 8px 8px 0 0;
 }
 .col-title {
   font-size: 13px;
@@ -188,6 +179,7 @@ body {
   color: var(--col-accent, var(--ink));
 }
 .col-sub {
+  display: block;
   font-size: 11px;
   color: var(--muted);
   font-weight: 400;
@@ -214,8 +206,7 @@ body {
 [data-col="cut"]   { --col-accent: var(--col-cut); }
 
 .col-body {
-  flex: 1;
-  padding: 8px;
+  padding: 12px 0;
   display: flex;
   flex-direction: column;
   gap: 8px;
@@ -256,7 +247,7 @@ body {
   margin-top: -4px;
 }
 .card-title {
-  font-size: 13px;
+  font-size: 15px;
   font-weight: 600;
   color: var(--ink);
   line-height: 1.35;
@@ -298,26 +289,25 @@ body {
   padding: 1px 5px;
 }
 .card-rationale {
+  display: block;
   width: 100%;
-  background: var(--paper);
-  border: 1px solid var(--rule-soft);
+  background: transparent;
+  border: 1px solid transparent;
   border-radius: 4px;
   padding: 5px 8px;
   font-family: var(--font-sans);
-  font-size: 11px;
+  font-size: 13px;
   color: var(--ink-soft);
   line-height: 1.45;
-  resize: vertical;
-  outline: none;
-  field-sizing: content;        /* auto-grow to fit the full rationale (Chrome 123+) */
-  min-height: 3.1em;            /* ~3 lines even without field-sizing — nothing truncated */
-  max-height: 11em;
-  overflow-y: auto;             /* fallback: scroll, never clip */
+  resize: none;
+  field-sizing: content;
+  min-height: 3.1em;
   white-space: pre-wrap;
   cursor: text;
 }
 .card-rationale::placeholder { color: var(--muted); font-style: italic; }
-.card-rationale:focus { border-color: var(--accent); }
+.card-rationale:hover { border-color: var(--rule); }
+.card-rationale:focus { background: var(--paper); border-color: var(--accent); }
 
 /* Hidden cards (filtered out) */
 .card.hidden { display: none; }
@@ -374,7 +364,7 @@ body {
   flex-wrap: wrap;
 }
 .export-bar-inner {
-  max-width: 1280px;
+  max-width: clamp(1200px, 94vw, 2160px);
   margin: 0 auto;
   width: 100%;
   display: flex;
@@ -490,15 +480,27 @@ body {
 }
 
 /* ── Mobile ───────────────────────────────────────────────── */
+@media (min-width: 1520px) {
+  .board { gap: 24px; }
+  .col-body { gap: 14px; }
+  .col-title { font-size: 15px; }
+  .col-sub { font-size: 13px; }
+  .card { padding: 14px; }
+  .card-title { font-size: 16px; }
+  .card-rationale { font-size: 14px; }
+}
+@media (min-width: 1720px) {
+  .board { gap: 32px; }
+  .card { padding: 18px; }
+  .card-title { font-size: 18px; }
+  .card-rationale { font-size: 15px; }
+}
+@media (max-width: 1080px) {
+  .board { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
 @media (max-width: 700px) {
-  .board {
-    flex-direction: column;
-  }
-  .col {
-    max-width: 100%;
-    min-width: 0;
-    min-height: auto;
-  }
+  .board { grid-template-columns: minmax(0, 1fr); }
+  .topbar, .export-bar { position: static; }
   .topbar-inner { flex-direction: column; gap: 8px; align-items: flex-start; }
   .topbar-inner > * { min-width: 0; max-width: 100%; overflow-wrap: anywhere; }
   .topbar h1 { white-space: normal; }
@@ -1035,6 +1037,23 @@ function stateJSON(state) {
 }
 /* shared:state:end */
 
+// Fit edits and column changes on engines without intrinsic textarea sizing.
+const autoSize = CSS.supports('field-sizing', 'content');
+function fitRationale(field) {
+  if (autoSize || !field.offsetWidth) return;
+  field.style.height = 'auto';
+  field.style.height = (field.scrollHeight + field.offsetHeight - field.clientHeight) + 'px';
+}
+if (!autoSize) {
+  const observer = new ResizeObserver(entries => {
+    for (const {target} of entries) fitRationale(target.querySelector('.card-rationale'));
+  });
+  document.querySelectorAll('.card-rationale').forEach(field => {
+    field.addEventListener('input', () => fitRationale(field));
+    observer.observe(field.closest('.card'));
+  });
+}
+
 let copyGen = 0;
 function invalidatePromptOut() {
   copyGen++;
@@ -1094,7 +1113,9 @@ function resetBoard() {
     if (!card) return;
     const target = document.getElementById(`col-${col}`);
     placeCard(card, target);
-    card.querySelector('.card-rationale').value = rationale;
+    const field = card.querySelector('.card-rationale');
+    field.value = rationale;
+    fitRationale(field);
   });
   undoStack = [];
   const toast = document.getElementById('undo-toast');
