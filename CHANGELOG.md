@@ -4,6 +4,7 @@ Newest first. Format loosely follows [Keep a Changelog](https://keepachangelog.c
 
 ## Unreleased
 
+- Refresh README, DESIGN, SKILL and the reference contracts: fix stale step references, register lists, builder counts and tool descriptions, and tighten prose. Record the GitHub and local-install audit with the release docs.
 - Share clipboard, prompt-state, search and podcast-theme logic at build time. Generate picker tables, galleries and worked shape inventories from the contracts.
 - Shorten always-loaded instructions and add matched, opt-in model-to-artifact trials. The first comparison used fewer input tokens but did not show an overall speedup.
 

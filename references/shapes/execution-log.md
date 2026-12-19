@@ -1,6 +1,6 @@
 # Execution Log Shape Reference
 
-Load before authoring an `execution-log` artifact or changing `examples/execution-log.html`. The compact stub in `SKILL.md` is enough to pick the shape; this file holds the build detail. **The phase strip plus log stream are the shape** — a raw terminal dump is only content.
+Load before authoring an `execution-log` artifact or changing `examples/execution-log.html`. The compact stub in `SKILL.md` is enough to pick the shape; this file holds the build detail. The phase strip and log stream carry the shape; a raw terminal dump is only content.
 
 ## Pick This Shape
 
