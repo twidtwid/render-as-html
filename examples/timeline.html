@@ -884,18 +884,18 @@ function escapeHtml(str) {
 
 function highlightText(rawText, query) {
   if (!query) return escapeHtml(rawText);
-  const safe = escapeHtml(rawText);
+  // Match original text so a query cannot split an HTML entity.
   // Escape regex special chars in query
   const escaped = query.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
   const re = new RegExp(`(${escaped})`, 'gi');
-  return safe.replace(re, '<mark>$1</mark>');
+  return rawText.split(re).map((part, i) => i % 2 ? '<mark>' + escapeHtml(part) + '</mark>' : escapeHtml(part)).join('');
 }
 
 function safeSessionJson(key, fallback) {
   try {
-    return JSON.parse(sessionStorage.getItem(key) || JSON.stringify(fallback));
+    const value = JSON.parse(sessionStorage.getItem(key));
+    return value && typeof value === 'object' && !Array.isArray(value) ? value : fallback;
   } catch {
-    sessionStorage.removeItem(key);
     return fallback;
   }
 }
@@ -949,11 +949,11 @@ function renderTimeline() {
   groups.forEach((group, gi) => {
     const groupId = `week-${group.week.replace(/\W/g,'-')}`;
     const evCount = group.events.length;
-    html += `<div class="week-group" id="${groupId}" data-week="${group.week}">`;
+    html += `<div class="week-group" id="${groupId}" data-week="${escapeHtml(group.week)}">`;
     html += `<div class="week-header" role="button" tabindex="0" aria-expanded="true" aria-controls="${groupId}-events" onclick="toggleWeek('${groupId}')" onkeydown="if(event.key==='Enter'||event.key===' ')toggleWeek('${groupId}')">`;
-    html += `<span class="week-header-date">${group.weekLabel.replace('Week of ','')}</span>`;
+    html += `<span class="week-header-date">${escapeHtml(group.weekLabel.replace('Week of ',''))}</span>`;
     html += `<span class="week-header-rule">`;
-    html += `<span class="week-label">${group.weekLabel}</span>`;
+    html += `<span class="week-label">${escapeHtml(group.weekLabel)}</span>`;
     html += `<span class="week-count-badge">${evCount} event${evCount!==1?'s':''} collapsed</span>`;
     html += `<span class="collapse-icon" aria-hidden="true">▾</span>`;
     html += `</span>`;
@@ -966,14 +966,14 @@ function renderTimeline() {
       const titleHl = highlightText(ev.title, query);
       const bodyHl  = highlightText(ev.body, query);
 
-      html += `<div class="event-row" role="listitem" data-id="${ev.id}">`;
+      html += `<div class="event-row" role="listitem" data-id="${escapeHtml(ev.id)}">`;
       // Spine line
       if (!isLast) html += `<div style="position:absolute;left:calc(var(--spine-w) - 6px);top:24px;bottom:-12px;width:1px;background:var(--rule);z-index:0;pointer-events:none;"></div>`;
 
       // Date col
       html += `<div class="event-date-col">`;
-      html += `<span class="event-timestamp">${ev.monthLabel}</span>`;
-      html += `<span class="event-date-num">${ev.dateLabel}</span>`;
+      html += `<span class="event-timestamp">${escapeHtml(ev.monthLabel)}</span>`;
+      html += `<span class="event-date-num">${escapeHtml(ev.dateLabel)}</span>`;
       html += `<div class="event-dot"></div>`;
       html += `</div>`;
 
@@ -985,13 +985,13 @@ function renderTimeline() {
       html += `<div class="event-footer">`;
       html += `<div class="event-tags">`;
       ev.tags.forEach(t => {
-        html += `<span class="tag" data-tag="${t}">${t}</span>`;
+        html += `<span class="tag" data-tag="${escapeHtml(t)}">${escapeHtml(t)}</span>`;
       });
       html += `</div>`;
-      html += `<button class="copy-quote-btn" onclick="copyQuote('${ev.id}')" aria-label="Copy event as quote">copy quote</button>`;
+      html += `<button class="copy-quote-btn" onclick="copyQuote(this.closest('[data-id]').dataset.id)" aria-label="Copy event as quote">copy quote</button>`;
       html += `</div>`;
-      html += `<div class="copy-fallback-wrap" id="fallback-${ev.id}">`;
-      html += `<textarea class="copy-fallback-textarea" id="fallback-ta-${ev.id}" readonly rows="3" aria-label="Copy fallback text for ${escapeHtml(ev.title)}"></textarea>`;
+      html += `<div class="copy-fallback-wrap" id="fallback-${escapeHtml(ev.id)}">`;
+      html += `<textarea class="copy-fallback-textarea" id="fallback-ta-${escapeHtml(ev.id)}" readonly rows="3" aria-label="Copy fallback text for ${escapeHtml(ev.title)}"></textarea>`;
       html += `</div>`;
       html += `</div>`;
       html += `</div>`;
@@ -1050,7 +1050,7 @@ function toggleWeek(groupId) {
   // Persist
   const collapseState = safeSessionJson('collapseState', {});
   collapseState[groupId] = !isCollapsed;
-  sessionStorage.setItem('collapseState', JSON.stringify(collapseState));
+  try { sessionStorage.setItem('collapseState', JSON.stringify(collapseState)); } catch { /* optional */ }
 }
 
 // ══════════════════════════════════════════
@@ -1062,7 +1062,7 @@ function copyQuote(id) {
   const dateStr = new Date(ev.date + 'T12:00:00').toLocaleDateString('en-US', { month: 'long', day: 'numeric', year: 'numeric' });
   const text = `"${ev.title}" — ${dateStr}\n\n${ev.body}\n\nTags: ${ev.tags.join(', ')}\n\nSource: ${ARTIFACT_PATH}`;
 
-  const btn = document.querySelector(`[data-id="${id}"] .copy-quote-btn`);
+  const btn = document.querySelector(`[data-id="${CSS.escape(id)}"] .copy-quote-btn`);
   const fallbackWrap = document.getElementById(`fallback-${id}`);
   const fallbackTa = document.getElementById(`fallback-ta-${id}`);
 
@@ -1113,7 +1113,7 @@ function buildTagChips() {
     btn.className = 'chip' + (activeTag === tag ? ' active' : '');
     btn.setAttribute('aria-pressed', activeTag === tag ? 'true' : 'false');
     btn.setAttribute('aria-label', `Filter by tag: ${tag}`);
-    btn.innerHTML = `${tag}<span class="chip-clear" aria-hidden="true"> ×</span>`;
+    btn.innerHTML = `${escapeHtml(tag)}<span class="chip-clear" aria-hidden="true"> ×</span>`;
     btn.addEventListener('click', () => {
       activeTag = activeTag === tag ? null : tag;
       buildTagChips();

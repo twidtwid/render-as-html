@@ -40,6 +40,7 @@ Token estimate is len(text)//4 — an approximation consistent with the measured
 from __future__ import annotations
 
 import argparse
+from html.parser import HTMLParser
 import datetime as _dt
 import json
 import re
@@ -449,11 +450,10 @@ def analyze_cli(extra_fixture: Path | None = None) -> dict:
 # navigation, not a request, so it is allowed and not matched here.
 _EXTERNAL_RESOURCE_RES = [
     re.compile(r"""<(?:iframe|img|source)\b[^>]*\s(?:src\s*=\s*["']?\s*|srcset\s*=\s*["']?\s*(?:(?!data:)[^"'<>]*?,\s*|[^"'<>]*?,\s+|[^"'<>]*?\s[\d.]+[wx],\s*)?)(?:https?:)?//""", re.I),
-    re.compile(r"<script[^>]+src=['\"]https?:", re.I),
-    re.compile(r"<link[^>]+href=['\"]https?:", re.I),
-    re.compile(r"@import\s+['\"]?https?:", re.I),
-    re.compile(r"url\(\s*['\"]?https?:", re.I),
-    re.compile(r"fetch\(\s*['\"]https?:", re.I),
+    re.compile(r"""<(?:script|audio|video|track|embed|input|link|image|use|object)\b[^>]*\s(?:src|href|xlink:href|poster|data)\s*=\s*['"]?\s*(?:https?:)?//""", re.I),
+    re.compile(r"@import\s+['\"]?(?:https?:)?//", re.I),
+    re.compile(r"url\(\s*['\"]?(?:https?:)?//", re.I),
+    re.compile(r"fetch\(\s*['\"](?:https?:)?//", re.I),
 ]
 
 
@@ -586,8 +586,20 @@ def _html_artifact_files() -> list[Path]:
     return sorted(files)
 
 
+class _Head(HTMLParser):
+    def __init__(self):
+        super().__init__()
+        self.meta = []
+
+    def handle_starttag(self, tag, attrs):
+        if tag == "meta":
+            self.meta.append(dict(reversed(attrs)))
+
+
 def _has_meta(html: str, attr: str, value: str) -> bool:
-    return re.search(rf"<meta\b[^>]*{attr}=[\"']{re.escape(value)}[\"'][^>]*>", html, re.I) is not None
+    head = _Head()
+    head.feed(re.split(r"</head\s*>", html, maxsplit=1, flags=re.I)[0])
+    return any((tag.get(attr) or "").lower() == value.lower() for tag in head.meta)
 
 
 def _feature_hits(html: str) -> list[str]:

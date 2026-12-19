@@ -20,6 +20,8 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { checkImage, checkPodcast } from './lib/publication.mjs';
 import vm from "node:vm";
+import { sensitive } from "./lib/publication.mjs";
+import { metadata } from "./lib/html-checks.mjs";
 import { REQUIRED_META, FEATURES, SHAPE_FEATURES, EXTERNAL_RESOURCE, hasMeta, attrValue, hasAccessibleName } from "./lib/html-checks.mjs";
 
 const REPO = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
@@ -94,7 +96,9 @@ function lintOne(file) {
   const hasImageCard = /\bog:image\b|\btwitter:image\b|summary_large_image/i.test(html);
   if (opts.published) {
     const head = html.match(/<head\b[^>]*>([\s\S]*?)<\/head>/i)?.[1] || '';
-    const tags = head.match(/<meta\b[^>]*>/gi) || [];
+    const tags = metadata(head);
+    const issue = sensitive(html);
+    if (issue) fails.push(issue);
     for (const key of ['og:image','twitter:image','twitter:card']) {
       const matches = tags.filter(t => attrValue(t, key === 'og:image' ? 'property' : 'name').toLowerCase() === key);
       const value = attrValue(matches[0] || '', 'content').trim();

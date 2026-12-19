@@ -21,13 +21,19 @@
 // candidate probe as bin/og-card.mjs.
 
 import fs from 'node:fs';
+import { readRegular, outputStat, installScreenshot } from './lib/local-files.mjs';
 import os from 'node:os';
 import path from 'node:path';
 import { execFileSync } from 'node:child_process';
 import { pathToFileURL } from 'node:url';
 
 export function findChrome(override = process.env.PHONE_CHECK_CHROME || process.env.OG_CARD_CHROME) {
-  if (override) return fs.existsSync(override) ? override : null;
+  if (override) {
+    try {
+      fs.accessSync(override, fs.constants.X_OK);
+      return fs.statSync(override).isFile() ? path.resolve(override) : null;
+    } catch { return null; }
+  }
   const candidates = [
     '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome',
     '/Applications/Chromium.app/Contents/MacOS/Chromium',
@@ -92,16 +98,23 @@ export function measure(win) {
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
   const args = process.argv.slice(2);
-  const flag = (name) => {
-    const i = args.indexOf(name);
-    return i === -1 ? null : args[i + 1];
-  };
-  const file = args.find((a, i) => !a.startsWith('--') && !['--width', '--height', '--screenshot'].includes(args[i - 1]));
+  const values = new Map();
+  let file, invalid = false;
+  while (args.length) {
+    const arg = args.shift();
+    if (values.has(arg)) invalid = true;
+    else if (arg === '--json') values.set(arg, true);
+    else if (['--width', '--height', '--screenshot'].includes(arg) && args[0] && !args[0].startsWith('--'))
+      values.set(arg, args.shift());
+    else if (!file && !arg.startsWith('--')) file = arg;
+    else invalid = true;
+  }
+  const flag = name => values.get(name);
   const width = Number(flag('--width') ?? 375);
   const height = Number(flag('--height') ?? 812);
   const shot = flag('--screenshot');
-  const asJson = args.includes('--json');
-  if (!file || !Number.isInteger(width) || width < 240 || width > 4096 ||
+  const asJson = values.has('--json');
+  if (invalid || !file || !Number.isInteger(width) || width < 240 || width > 4096 ||
       !Number.isInteger(height) || height < 1 || height > 4096) {
     console.error('usage: phone-check.mjs <artifact.html> [--width 375] [--height 812] [--screenshot out.png] [--json]');
     process.exit(2);
@@ -111,6 +124,17 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
     process.exit(2);
   }
 
+  let source, prior;
+  try {
+    source = readRegular(file, 'utf8');
+    if (shot) {
+      prior = outputStat(shot, true);
+      if (prior && fs.realpathSync(file) === fs.realpathSync(shot)) throw Error('Input and output must differ');
+    }
+  } catch (error) {
+    console.error('phone-check: ' + error.message);
+    process.exit(2);
+  }
   const chrome = findChrome();
   if (!chrome) {
     console.error('phone-check: no Chrome/Chromium found — set PHONE_CHECK_CHROME to a browser binary');
@@ -154,8 +178,8 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
   let result;
   try {
     const baseURL = pathToFileURL(path.resolve(file)).href;
-    const page = instrument(fs.readFileSync(file, 'utf8')).replace('<meta name="task-page">',
-      () => '<base href="' + baseURL + '"><meta name="task-page">');
+    const page = instrument(source).replace('<meta name="task-page">',
+      () => '<base href="' + baseURL.replaceAll('&', '&amp;') + '"><meta name="task-page">');
     fs.writeFileSync(path.join(tmpDir, 'artifact.html'), page);
     fs.writeFileSync(wrapperPath, wrapper(height, 1));
     const dom = run(['--window-size=800,900', '--virtual-time-budget=5000', '--dump-dom']);
@@ -170,17 +194,20 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
       const scale = Math.max(1, 500 / width);
       const frameHeight = Math.min(result.scrollHeight, 12000);
       fs.writeFileSync(wrapperPath, wrapper(frameHeight, scale));
+      const output = path.join(tmpDir, 'capture.png');
       run([
         `--window-size=${Math.max(500, width)},${Math.ceil(frameHeight * scale)}`, '--force-device-scale-factor=2',
-        '--virtual-time-budget=5000', `--screenshot=${path.resolve(shot)}`,
+        '--virtual-time-budget=5000', `--screenshot=${output}`,
       ]);
+      installScreenshot(output, shot, prior);
     }
   } catch (e) {
     console.error(`phone-check: ${e.message}`);
-    fs.rmSync(tmpDir, { recursive: true, force: true });
-    process.exit(2);
+    process.exitCode = 2;
+  } finally {
+    fs.rmSync(tmpDir, { recursive: true, force: true, maxRetries: 5 });
   }
-  fs.rmSync(tmpDir, { recursive: true, force: true });
+  if (process.exitCode === 2) process.exit(2);
 
   const overflow = result.scrollWidth > result.viewport;
   const failed = result.errors.length > 0 || overflow || result.smallControls.length > 0;

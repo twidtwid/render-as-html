@@ -711,6 +711,9 @@ def test_inline_image_data_is_not_a_network_request(tmp_path):
 
 
 @pytest.mark.parametrize("element", ['<iframe src="//example.invalid/view"></iframe>',
+                                    '<script src = "//example.invalid/view"></script>',
+                                    '<video poster=https://example.invalid/video.png></video>',
+                                    '<style>p { background: url(//example.invalid/icon); }</style>',
                                     '<source srcset="small.png 1x,//example.invalid/large.png 2x">',
                                     '<img srcset="small.png 1x, https://example.invalid/large.png 2x">'])
 def test_external_embeds(tmp_path, element):

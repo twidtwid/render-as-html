@@ -1,10 +1,24 @@
 // Build-time only. Delivered HTML never imports these files.
-import fs from 'node:fs';
 import { fileURLToPath } from 'node:url';
+import { readRegular, install, outputStat } from './lib/local-files.mjs';
 process.chdir(fileURLToPath(new URL('..', import.meta.url)));
-const read = file => fs.readFileSync(file, 'utf8');
+const read = file => readRegular(file, 'utf8');
 const {shapes} = JSON.parse(read('contracts/shapes.json'));
 const {primitives} = JSON.parse(read('contracts/primitives.json'));
+// Validate fields used as paths, selectors, numbers or JS identifiers before
+// building the write list. Free-form labels still go through esc/JSON.stringify.
+const slug = s => typeof s === 'string' && /^[a-z0-9][a-z0-9-]*$/.test(s);
+for (const {id, register, href, example, sample} of shapes) {
+  if (!slug(id) || !['reading', 'instrument', 'hybrid'].includes(register) ||
+      href !== id + '.html' || example !== 'examples/' + href || !slug(sample.node) ||
+      !['r', 'prim', 'feat', 'dims', 'kb', 'load'].every(k => Number.isFinite(sample[k])))
+    throw Error('Invalid shape generation fields');
+}
+for (const {id, href, example, gallery} of primitives) {
+  if (!slug(id) || !/^primitives\/\d+-[a-z0-9-]+\.html$/.test(href) || example !== 'examples/' + href ||
+      !slug(gallery.anchor) || !slug(gallery.group) || !Number.isSafeInteger(gallery.height))
+    throw Error('Invalid primitive generation fields');
+}
 const pending = new Map();
 const get = file => pending.get(file) ?? read(file);
 const esc = text => text.replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('"','&quot;');
@@ -103,7 +117,7 @@ block(example('document'), 'bars', ordered.map(({register,sample:s},i) => {
 
 for (const [file, text] of pending) {
   if (text === read(file)) continue;
-  if (process.argv.includes('--write')) fs.writeFileSync(file, text);
+  if (process.argv.includes('--write')) install(file, text, outputStat(file));
   else {
     console.error(file + ': generated content stale; run make sync');
     process.exitCode = 1;

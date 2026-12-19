@@ -24,19 +24,31 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { execFileSync } from 'node:child_process';
 import os from 'node:os';
-import { attrValue } from '../scripts/lib/html-checks.mjs';
+import { pathToFileURL } from 'node:url';
+import { readRegular, outputStat, install, installScreenshot } from '../scripts/lib/local-files.mjs';
+import { attrValue, metadata, mapMeta } from '../scripts/lib/html-checks.mjs';
 
 const file = process.argv[2];
 const inject = process.argv.includes('--inject');
 const noScreenshot = process.argv.includes('--no-screenshot');
-if (!file) { console.error('usage: og-card.mjs <artifact.html> [--inject]'); process.exit(2); }
-let html = fs.readFileSync(file, 'utf8');
+if (!file || file.startsWith('--') || process.argv.slice(3).some(arg => !['--inject', '--no-screenshot'].includes(arg))) {
+  console.error('usage: og-card.mjs <artifact.html> [--inject] [--no-screenshot]');
+  process.exit(2);
+}
+let html, original;
+try {
+  if (inject) original = outputStat(file);
+  html = readRegular(file, 'utf8');
+} catch (error) {
+  console.error('og-card: ' + error.message);
+  process.exit(1);
+}
 const pick = (rx, d = '') => (html.match(rx)?.[1] ?? d).trim();
 // Retain complete entities for a single decode by the card's HTML parser.
 const esc = s => s.replace(/&(?!(?:#\d+|#x[\da-f]+|[a-z][a-z0-9]+);)/gi, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
 const head = html.match(/<head\b[^>]*>([\s\S]*?)<\/head>/i)?.[1];
-const meta = /<meta\b[^>]*>/gi;
-const tags = head?.match(meta) || [];
+if (inject && head == null) { console.error('og-card: missing head'); process.exit(1); }
+const tags = metadata(head || '');
 const keyOf = tag => (attrValue(tag, 'property') || attrValue(tag, 'name')).toLowerCase();
 const valueOf = key => attrValue(tags.find(t => keyOf(t) === key) || '', 'content').trim();
 
@@ -60,7 +72,7 @@ p{font-size:30px;line-height:1.4;color:${muted};max-width:1000px}
 </style></head><body>
 <div><div class="kick">${esc(kicker)}</div></div>
 <div><div class="rule"></div><h1>${esc(title)}</h1></div>
-<div class="foot">${esc(desc.slice(0, 120))}</div>
+<div class="foot">${esc([...desc].slice(0, 120).join(''))}</div>
 </body></html>`;
 
 // Per-artifact name so a shared reports dir doesn't collide (report-portal
@@ -72,29 +84,35 @@ const out = path.join(path.dirname(path.resolve(file)), cardName);
 import { findChrome } from '../scripts/phone-check.mjs';
 
 if (!noScreenshot) {
+  let prior;
+  try { prior = outputStat(out, true); }
+  catch (error) { console.error('og-card: ' + error.message); process.exit(1); }
   const chrome = findChrome(process.env.OG_CARD_CHROME);
   if (!chrome) {
     console.error('og-card: no Chrome/Chromium found — set OG_CARD_CHROME to a browser binary');
     process.exit(1);
   }
   const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'og-card-'));
-  const tmp = path.join(tmpDir, path.basename(file) + '.html');
-  fs.writeFileSync(tmp, card);
+  const tmp = path.join(tmpDir, 'card.html');
+  const capture = path.join(tmpDir, 'capture.png');
   try {
+    fs.writeFileSync(tmp, card);
     execFileSync(chrome, ['--headless=new', '--disable-gpu', '--hide-scrollbars', '--force-device-scale-factor=1',
-      '--window-size=1200,630', `--screenshot=${out}`, `file://${tmp}`], { stdio: 'ignore' });
+      '--no-first-run', '--user-data-dir=' + path.join(tmpDir, 'profile'),
+      '--window-size=1200,630', '--screenshot=' + capture, pathToFileURL(tmp).href],
+      { stdio: 'ignore', timeout: 60000 });
+    installScreenshot(capture, out, prior);
     console.log('wrote ' + out);
   } catch (e) {
     console.error('og-card: screenshot failed: ' + e.message);
     process.exitCode = 1;
   } finally {
-    fs.rmSync(tmpDir, { recursive: true, force: true });
+    fs.rmSync(tmpDir, { recursive: true, force: true, maxRetries: 5 });
   }
   if (process.exitCode === 1) process.exit(1);
 }
 
 if (inject) {
-  if (head == null) { console.error('og-card: missing head'); process.exit(1); }
   const local = encodeURIComponent(cardName);
   const remote = key => /^https?:\/\//i.test(valueOf(key)) ? valueOf(key) : '';
   const fallback = remote('og:image') || remote('twitter:image') || local;
@@ -106,7 +124,7 @@ if (inject) {
   const tagFor = (key, value) =>
     `<meta ${key === 'og:image' ? 'property' : 'name'}="${key}" content="${esc(value).replace(/"/g, '&quot;')}">`;
   const seen = new Set();
-  let updated = head.replace(meta, tag => {
+  let updated = mapMeta(head, tag => {
     const key = keyOf(tag);
     if (!required.has(key)) return tag;
     if (seen.has(key)) return '';
@@ -115,7 +133,7 @@ if (inject) {
   });
   for (const [key, value] of required) if (!seen.has(key)) updated += '\n' + tagFor(key, value);
   if (updated !== head) {
-    fs.writeFileSync(file, html.replace(/(<head\b[^>]*>)[\s\S]*?<\/head>/i, (_, start) => start + updated + '</head>'));
+    install(file, html.replace(/(<head\b[^>]*>)[\s\S]*?<\/head>/i, (_, start) => start + updated + '</head>'), original);
     console.log('Updated card metadata in ' + path.basename(file));
   } else console.log('og:image already present');
 }

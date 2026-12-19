@@ -18,6 +18,7 @@ import os
 import sys
 import re
 import tempfile
+from urllib.parse import urlsplit, unquote
 from pathlib import Path
 
 # Must match SKILL.md frontmatter — enforced by scripts/check-versions.mjs
@@ -52,6 +53,8 @@ def load_template_style() -> str:
 def public_package(pkg):
     """Project before rendering, not just before serializing the data island."""
     def fields(row, keys):
+        if not isinstance(row, dict):
+            raise ValueError("Invalid public row")
         result = {}
         for key in keys:
             if key not in row:
@@ -69,10 +72,18 @@ def public_package(pkg):
     out = fields(pkg, contract["root"])
     out["episode"] = fields(pkg["episode"], contract["episode"])
     for key, names in contract["rows"].items():
+        rows = pkg.get(key)
+        if rows is not None and not isinstance(rows, list):
+            raise ValueError("Invalid public collection")
         out[key] = [row if key == "takeaways" and isinstance(row, str) else fields(row, names)
-                    for row in pkg.get(key) or []]
-    if re.search(r"(?:/Users/|/home/|~/|file://|[A-Za-z]:\\\\Users\\\\)", json.dumps(out), re.I):
-        raise ValueError("Local path in public data")
+                    for row in rows or []]
+    patterns = json.loads((_repo_root() / "contracts/public-sensitivity.json").read_text(encoding="utf-8"))
+    text = json.dumps(out, ensure_ascii=False, allow_nan=False)
+    for _ in range(3):
+        for kind, pattern in patterns.items():
+            if re.search(pattern, text, re.I):
+                raise ValueError("Sensitive public data: " + kind)
+        text = html.unescape(unquote(text))
     return out
 
 
@@ -102,7 +113,7 @@ def episode_data_island(pkg: dict) -> str:
     # to be shared, so keep only the directory name.
     if isinstance(pkg.get("episode_dir"), str):
         pkg = {**pkg, "episode_dir": Path(pkg["episode_dir"]).name}
-    data = json.dumps(pkg, ensure_ascii=False, separators=(",", ":"))
+    data = json.dumps(pkg, ensure_ascii=False, allow_nan=False, separators=(",", ":"))
     data = data.replace("&", "\\u0026").replace("<", "\\u003c").replace(">", "\\u003e")
     return f'<script type="application/json" id="episode-data">{data}</script>'
 
@@ -275,7 +286,18 @@ def safe_url(url: str | None) -> str:
     (javascript:, data:, vbscript:, protocol-relative tricks) renders as
     plain text instead of a link."""
     u = (url or "").strip()
-    return u if u.lower().startswith(_SAFE_URL_SCHEMES) else ""
+    if (not u.lower().startswith(_SAFE_URL_SCHEMES) or "\\" in u
+            or any(c.isspace() or ord(c) < 32 for c in u)):
+        return ""
+    try:
+        parsed = urlsplit(u)
+        if parsed.scheme == "mailto":
+            return u if parsed.path and not parsed.netloc else ""
+        if parsed.hostname and parsed.username is None and parsed.port != 0:
+            return u
+    except ValueError:
+        pass
+    return ""
 
 
 def fmt_duration(seconds: int | None) -> str:
@@ -870,8 +892,8 @@ def main(argv: list[str] | None = None) -> int:
 
     try:
         pkg = load_package(package_path)
-    except json.JSONDecodeError as e:
-        print(f"invalid JSON in {package_path}: {e}", file=sys.stderr)
+    except (OSError, ValueError, RecursionError):
+        print(f"invalid JSON in {package_path}", file=sys.stderr)
         return 1
     if not isinstance(pkg, dict) or not isinstance(pkg.get("episode"), dict):
         print(f"package missing top-level 'episode' object: {package_path}", file=sys.stderr)
@@ -896,7 +918,7 @@ def main(argv: list[str] | None = None) -> int:
     except FileExistsError:
         print("Output differs. Edit the HTML directly, use a fresh directory, or explicitly --replace.", file=sys.stderr)
         return 1
-    except (OSError, ValueError, TypeError, KeyError, AttributeError) as exc:
+    except (OSError, ValueError, TypeError, KeyError, AttributeError, RecursionError, OverflowError) as exc:
         print(f"Cannot build podcast pair ({type(exc).__name__}); check input fields and output directory.", file=sys.stderr)
         return 1
     print(briefing_path)

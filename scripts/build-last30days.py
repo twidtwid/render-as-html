@@ -45,6 +45,7 @@ def script_json(value: object) -> str:
 def link_start(url: str) -> str:
     parsed = urlsplit(url)
     if (parsed.scheme not in {"http", "https"} or not parsed.hostname
+            or parsed.username is not None or parsed.port == 0 or "\\" in url
             or any(c.isspace() or ord(c) < 32 for c in url)):
         raise ValueError("citations require an absolute HTTP(S) URL")
     return f'<a href="{E(url)}" target="_blank" rel="noopener noreferrer">'

@@ -1,6 +1,7 @@
 #!/usr/bin/env node
 // First renders only. After handoff edit the HTML, never regenerate over it.
 import fs from 'node:fs';
+import { checkDirectory, readRegular } from './lib/local-files.mjs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { execFileSync } from 'node:child_process';
@@ -26,7 +27,7 @@ function filterSections() {
   query.addEventListener('input', () => {
     const term = query.value.trim();
     reset.hidden = !query.value;
-    const matcher = term && new RegExp(term.replace(/[.*+?^${()|[\]\\]/g, '\\$&'), 'gi');
+    const matcher = term && new RegExp(term.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'gi');
     let count = 0;
     for (const section of document.querySelectorAll('.section')) {
       let found = false;
@@ -60,7 +61,7 @@ function render(spec, name) {
   const title = escape(spec.title);
   const description = escape(spec.description);
   const { sections, date } = spec;
-  if (!/^\d{4}-\d\d-\d\d$/.test(date) || new Date(date).toISOString().slice(0, 10) !== date)
+  if (typeof date !== 'string' || !/^\d{4}-\d\d-\d\d$/.test(date) || new Date(date).toISOString().slice(0, 10) !== date)
     throw Error('Expected date YYYY-MM-DD');
   if (!Array.isArray(sections) || !sections.length) throw Error('Missing sections');
   const ids = new Set(['toc-nav', 'gen-timestamp', 'query', 'matches', 'clear']);
@@ -141,7 +142,8 @@ ${script}
 try {
   const [src, dest, extra] = process.argv.slice(2);
   if (!dest || extra) throw Error('usage: node scripts/build-document.mjs spec.json new.html');
-  const page = render(JSON.parse(fs.readFileSync(src, 'utf8')), path.basename(dest));
+  checkDirectory(dest);
+  const page = render(JSON.parse(readRegular(src, 'utf8')), path.basename(dest));
   fs.writeFileSync(dest, page, { flag: 'wx' });
 } catch (error) {
   console.error('build-document: ' + error.message);

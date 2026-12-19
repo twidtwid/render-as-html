@@ -2,6 +2,32 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { isDeepStrictEqual } from 'node:util';
 import { attrValue } from './html-checks.mjs';
+import { readRegular } from './local-files.mjs';
+
+const rules = Object.entries(JSON.parse(fs.readFileSync(
+  new URL('../../contracts/public-sensitivity.json', import.meta.url)
+))).map(([kind, pattern]) => [kind, new RegExp(pattern, 'i')]);
+
+// High-confidence publication guard, not a substitute for editorial review.
+// Preserve matching locations without printing the matched string.
+export function sensitive(html) {
+  let text = html;
+  for (let i = 0; i < 3; i++) {
+    for (const [kind, pattern] of rules) {
+      const index = text.search(pattern);
+      if (index !== -1) return 'Sensitive ' + kind + ' near line ' + text.slice(0, index).split('\n').length;
+    }
+    const decoded = text.replace(/\\u([\da-f]{4})|\\x([\da-f]{2})|%([\da-f]{2})|&#x([\da-f]{1,6});?|&#(\d{1,7});?/gi,
+      (raw, u, x, pct, hex, dec) => {
+        const n = dec ? Number(dec) : parseInt(u || x || pct || hex, 16);
+        return n <= 0x10ffff ? String.fromCodePoint(n) : raw;
+      }).replaceAll('\\/', '/').replaceAll('&sol;', '/').replaceAll('&colon;', ':')
+      .replaceAll('&period;', '.').replaceAll('&commat;', '@').replaceAll('&amp;', '&');
+    if (decoded === text) break;
+    text = decoded;
+  }
+  return '';
+}
 
 const fields = JSON.parse(fs.readFileSync(new URL('../../contracts/podcast-public.json', import.meta.url)));
 export const pair = ['podcast-at-a-glance.html', 'annotated-transcript.html'];
@@ -14,10 +40,9 @@ export function checkImage(file, value) {
     return;
   }
   const name = decodeURIComponent(value);
-  if (name !== path.basename(name)) throw Error();
+  if (!name || name !== path.basename(name) || /[\\:\x00-\x1f]/.test(name) || /[?#]/.test(value)) throw Error();
   const src = path.join(path.dirname(file), name);
-  if (!fs.lstatSync(src).isFile()) throw Error();
-  const b = fs.readFileSync(src);
+  const b = readRegular(src);
   if (/\.png$/i.test(name) && b.length >= 57 && b.toString('hex', 0, 16) === '89504e470d0a1a0a0000000d49484452'
       && b.readUInt32BE(16) && b.readUInt32BE(20) && b.includes('IDAT') && b.includes('IEND')) return;
   if (/\.jpe?g$/i.test(name) && b.length > 12 && b.toString('hex', 0, 3) === 'ffd8ff'
@@ -47,7 +72,7 @@ function island(html) {
     delete root[key];
   }
   if (!projected(episode, fields.episode) || !projected(root, fields.root)
-      || /\/Users\/|\/home\/|~\/|file:\/\/|[A-Za-z]:\\\\Users\\\\/i.test(JSON.stringify(data))) throw Error();
+      || sensitive(JSON.stringify(data))) throw Error();
   return data;
 }
 
@@ -57,7 +82,8 @@ export function checkPodcast(file, html) {
   const other = pair.find(page => page !== name);
   const sibling = path.join(path.dirname(file), other);
   if (!pair.includes(name) || !fs.lstatSync(sibling).isFile()) throw Error();
-  const peer = fs.readFileSync(sibling, 'utf8');
+  const peer = readRegular(sibling, 'utf8');
+  if (sensitive(peer)) throw Error();
   if (!isDeepStrictEqual(island(html), island(peer))) throw Error();
   const pages = new Map([[name, html], [other, peer]]);
   const anchors = new Map();
@@ -70,7 +96,8 @@ export function checkPodcast(file, html) {
     if (!links.includes(filename === name ? other : name)) throw Error();
     for (const href of links) {
       if (/^(?:https?:\/\/|mailto:)/i.test(href)) continue;
-      const [dest, fragment] = href.split('#', 2);
+      const [dest, ...parts] = href.split('#');
+      const fragment = parts.length ? parts.join('#') : undefined;
       if (!href || (dest && !pages.has(dest))) throw Error();
       if (fragment !== undefined && !anchors.get(dest || filename).has(decodeURIComponent(fragment))) throw Error();
     }

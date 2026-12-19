@@ -38,20 +38,35 @@ export const SHAPE_FEATURES = {
 // Resource-LOADING external refs only. Anchor href="https://" is navigation, allowed.
 export const EXTERNAL_RESOURCE = [
   /<(?:iframe|img|source)\b[^>]*\s(?:src\s*=\s*["']?\s*|srcset\s*=\s*["']?\s*(?:(?!data:)[^"'<>]*?,\s*|[^"'<>]*?,\s+|[^"'<>]*?\s[\d.]+[wx],\s*)?)(?:https?:)?\/\//i,
-  /<script[^>]+src=['"]https?:/i,
-  /<link[^>]+href=['"]https?:/i,
-  /@import\s+['"]?https?:/i,
-  /url\(\s*['"]?https?:/i,
-  /fetch\(\s*['"]https?:/i,
+  /<(?:script|audio|video|track|embed|input|link|image|use|object)\b[^>]*\s(?:src|href|xlink:href|poster|data)\s*=\s*['"]?\s*(?:https?:)?\/\//i,
+  /@import\s+['"]?(?:https?:)?\/\//i,
+  /url\(\s*['"]?(?:https?:)?\/\//i,
+  /fetch\(\s*['"](?:https?:)?\/\//i,
 ];
 
+// Ignore comments, raw text and quoted attributes on other tags.
+export function mapMeta(head, visit) {
+  return head.replace(/<!--[\s\S]*?-->|<(script|style|title)\b[^>]*>[\s\S]*?<\/\1\s*>|<[a-z](?:"[^"]*"|'[^']*'|[^"'<>])*>/gi,
+    tag => /^<meta(?:\s|\/?>)/i.test(tag) ? visit(tag) : tag);
+}
+
+export function metadata(head) {
+  const tags = [];
+  mapMeta(head, tag => { tags.push(tag); return tag; });
+  return tags;
+}
+
 export function hasMeta(html, attr, value) {
-  const rx = new RegExp(`<meta\\b[^>]*${attr}=["']${value.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}["'][^>]*>`, "i");
-  return rx.test(html);
+  const head = html.match(/<head\b[^>]*>([\s\S]*?)<\/head>/i)?.[1] ?? html;
+  return metadata(head).some(tag => attrValue(tag, attr).toLowerCase() === value.toLowerCase());
 }
 
 export function attrValue(tag, attr) {
-  return tag.match(new RegExp('\\s' + attr + '\\s*=\\s*(["\\x27])([\\s\\S]*?)\\1', 'i'))?.[2] || "";
+  // Consume full values including whitespace and the opposite quote.
+  for (const m of tag.matchAll(/\s+([^\s"'<>/=]+)(?:\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s"'=<>\x60]+)))?/g)) {
+    if (m[1].toLowerCase() === attr.toLowerCase()) return m[2] ?? m[3] ?? m[4] ?? '';
+  }
+  return '';
 }
 
 export function hasAccessibleName(html, tag) {
