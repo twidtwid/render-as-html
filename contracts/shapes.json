@@ -14,7 +14,7 @@
     {
       "id": "document",
       "task": "consult prose",
-      "pickWhen": "Plans, specs, briefings, essays, brainstorms, meeting notes — prose-heavy where you'd read paragraph-to-paragraph",
+      "pickWhen": "Plans, specs, technical briefings, brainstorms, meeting notes — prose-heavy reference docs read paragraph-to-paragraph",
       "register": "reading",
       "requiredFeatures": [],
       "example": "examples/document.html",
@@ -91,7 +91,7 @@
     {
       "id": "editorial",
       "task": "weigh an argument",
-      "pickWhen": "Argument-driven long-form where the reader absorbs a sustained position",
+      "pickWhen": "Article summaries, essays, roundups, and argument-driven long-form where the reader absorbs claims, entities, and sources",
       "register": "reading",
       "requiredFeatures": ["search", "copy_as_prompt", "thesis"],
       "example": "examples/editorial.html",

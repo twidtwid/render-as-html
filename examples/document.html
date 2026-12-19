@@ -269,11 +269,27 @@
 
   p:last-child { margin-bottom: 0; }
 
-  /* ── Copy-as-prompt button (hover-revealed) ──────────────────────── */
+  .section-heading-wrap {
+    display: flex;
+    align-items: baseline;
+    flex-wrap: wrap;
+    gap: 0.5rem 0.75rem;
+    padding-bottom: 0.5rem;
+    border-bottom: 2px solid var(--rule);
+    margin-bottom: 1.15rem;
+  }
+
+  .section-heading-wrap h2 {
+    flex: 1 1 16rem;
+    margin: 0;
+    padding-bottom: 0;
+    border-bottom: none;
+  }
+
+  /* ── Copy-as-prompt button (always visible) ──────────────────────── */
   .copy-section-btn {
-    position: absolute;
-    right: 0;
-    bottom: 0.35rem;
+    position: static;
+    flex-shrink: 0;
     font-family: var(--font-sans);
     font-size: 11px;
     font-weight: 600;
@@ -284,18 +300,20 @@
     border: 1px solid var(--rule);
     padding: 3px 8px;
     cursor: pointer;
-    opacity: 0;
-    transition: opacity 0.15s, color 0.15s;
+    opacity: 0.9;
+    transition: opacity 0.15s, color 0.15s, border-color 0.15s;
     white-space: nowrap;
   }
 
-  .section-heading-wrap:hover .copy-section-btn {
+  .section-heading-wrap:hover .copy-section-btn,
+  .copy-section-btn:focus-visible {
     opacity: 1;
   }
 
   .copy-section-btn:hover {
     color: var(--accent);
     border-color: var(--accent);
+    opacity: 1;
   }
 
   .copy-section-btn.copied {
@@ -1276,7 +1294,7 @@
             <tr>
               <td>document</td>
               <td>Reading</td>
-              <td>Plans, specs, briefings, essays, brainstorms, meeting notes — prose-heavy where you'd read paragraph-to-paragraph</td>
+              <td>Plans, specs, technical briefings, brainstorms, meeting notes — prose-heavy reference docs read paragraph-to-paragraph</td>
               <td data-v="3">3 / TOC + per-section copy + footnotes</td>
             </tr>
             <tr>
@@ -1288,7 +1306,7 @@
             <tr>
               <td>editorial</td>
               <td>Reading</td>
-              <td>Argument-driven long-form where the reader absorbs a sustained position</td>
+              <td>Article summaries, essays, roundups, and argument-driven long-form where the reader absorbs claims, entities, and sources</td>
               <td data-v="4">4 / search + entity cross-highlight + copy</td>
             </tr>
             <tr>

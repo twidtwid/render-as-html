@@ -18,7 +18,9 @@ Never render off a WebFetch summary. Fetch the **full source** with `curl -fsSL 
 
 ## Output
 
-- Default path: `~/Reports/<YYYY-MM-DD>-<slug>.html`. Configurable.
+- **User preferences (`node scripts/config.mjs show`):** Stored outside the repo at `~/.config/render-as-html/config.json` (or `$RENDER_AS_HTML_CONFIG`). Supports 7 publish destinations (`local`, `tailscale-internal`, `tailscale-funnel`, `ht-ml.app`, `fly-sprite`, `cloudflare-pages`, `github-pages`; override via `RENDER_AS_HTML_DESTINATION`) and **illo** hero artwork defaults (`enabled: true`, `character: cadence`; override via `RENDER_AS_HTML_ILLO=0` to disable and `RENDER_AS_HTML_ILLO_CHARACTER=<name>`).
+- Default local path: `output_dir/<YYYY-MM-DD>-<slug>.html` (default `~/Reports`).
+- **Editorial illustration (illo default):** When `illo.enabled` is true (default) and the `illo` skill is available, generate one hero illustration with the configured character (`cadence` by default), compress and embed it inline as `data:image/jpeg;base64,...` (`bin/og-card.mjs` frames it on the social card automatically). Skip cleanly when `RENDER_AS_HTML_ILLO=0` or `illo` is unavailable.
 - Slug: kebab-case from the artifact title.
 - Auto-`open` the file at the end when the environment allows it. The browser is where this thing lives.
 - Footer shows the artifact's filename and generated/updated timestamp. Use the bare filename there and in `ARTIFACT_PATH`, never `~/Reports/…` or an absolute path: a local path in the page fails the publish-time sensitivity scan (2026-11-09).
@@ -56,14 +58,14 @@ Collect edits into a precise instruction targeting the delivered HTML, not a sid
 | id | Reader task | Pick when | Register |
 |---|---|---|---|
 | `dashboard` | filter records | Network scans, system reports, device lists, ops data — anything tabular with categories that benefit from filtering | instrument |
-| `document` | consult prose | Plans, specs, briefings, essays, brainstorms, meeting notes — prose-heavy where you'd read paragraph-to-paragraph | reading |
+| `document` | consult prose | Plans, specs, technical briefings, brainstorms, meeting notes — prose-heavy reference docs read paragraph-to-paragraph | reading |
 | `timeline` | trace dates | Dated logs, diaries, retrospectives, project histories, trip journals | reading |
 | `runbook` | execute steps | Disaster recovery, deploy guides, machine rebuilds — sequential procedure being executed not read | instrument |
 | `comparison` | compare options | X vs Y vs Z decision matrices, model comparisons, vendor pickers | instrument |
 | `network-map` | trace connections | People/relationships, brain backlinks, dependencies — connections matter | instrument |
 | `triage-board` | assign buckets | Bucketing items into 3–5 columns (Now/Next/Later/Cut), inbox triage, GTD reorg | instrument |
 | `developer` | review code | PR writeups, code review, explain this code — annotated diff with severity findings | instrument |
-| `editorial` | weigh an argument | Argument-driven long-form where the reader absorbs a sustained position | reading |
+| `editorial` | weigh an argument | Article summaries, essays, roundups, and argument-driven long-form where the reader absorbs claims, entities, and sources | reading |
 | `execution-log` | monitor progress | Live or snapshot execution telemetry — branch status, plan progress, event stream, observed state | instrument |
 | `deck-review` | approve slides | Slide deck review/approval surfaces — status memo, slide preview, per-slide notes, send-back workflow | hybrid |
 | `podcast` | explore an episode | A podcast episode rendered as a briefing alongside a transcript browser | hybrid |
@@ -167,6 +169,7 @@ Dark (via prefers-color-scheme):
 
 - Three font stacks only. No JS framework. No CDN fonts. No copy-as-markdown.
 - No left-handle accent bars. No artifact-counting hero stats. No category-label titles.
+- Never hide `copy as prompt` behind `opacity: 0` hover-only CSS, and never put a filter box on a `<6`-row table. Route article summaries and multi-item roundups to `editorial`.
 
 ## Rendering process
 
