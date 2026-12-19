@@ -241,6 +241,53 @@ def test_build_card_html_podcast_illo_and_rejects_unsafe_art():
     assert "https://evil.example" not in _build_card_html(remote_doc)
 
 
+def test_podcast_card_title_is_the_clean_episode_title():
+    """The eyebrow names the show, so the card title must not repeat it."""
+    import re
+
+    def title_of(doc):
+        return re.search(r"<h1>(.*?)</h1>", _build_card_html(doc), re.S)[1]
+
+    def page(episode):
+        return (
+            '<!doctype html><html lang="en" data-shape="podcast"><head>'
+            '<title>Deep Work, Rebuilt — Science Pod</title>'
+            '<meta property="og:title" content="Deep Work, Rebuilt — Science Pod">'
+            '<meta property="og:site_name" content="Science Pod">'
+            '</head><body>'
+            f'<script id="episode-data" type="application/json">{{"episode":{episode}}}</script>'
+            '</body></html>'
+        )
+
+    # short_title wins over the og:title that carries the show name.
+    assert title_of(page('{"short_title":"Deep Work, Rebuilt","title":"Long form","podcast_title":"Science Pod"}')) == "Deep Work, Rebuilt"
+    # Without short_title, the " — <podcast_title>" suffix is cut from the title.
+    assert title_of(page('{"title":"Deep Work, Rebuilt — Science Pod","podcast_title":"Science Pod"}')) == "Deep Work, Rebuilt"
+    # A dash inside the title that is not the show suffix stays.
+    assert title_of(page('{"title":"Deep Work — Rebuilt","podcast_title":"Science Pod"}')) == "Deep Work — Rebuilt"
+    # The gallery example has no data island: the show name comes from its kicker.
+    example = _build_card_html((REPO / "examples/podcast.html").read_text())
+    assert re.search(r"<h1>(.*?)</h1>", example, re.S)[1] == "The instrument you keep"
+    assert "Ada Linn (host)" in example and "2026-05-24" in example
+
+
+def test_card_artwork_is_contained_not_cropped():
+    """16:9 and 1:1 hero art must keep its left and right edges in the frame."""
+    import re
+    fake_jpg = "data:image/jpeg;base64," + ("A" * 5000)
+    doc = (
+        '<!doctype html><html lang="en"><head><title>Art</title></head><body>'
+        f'<script id="episode-data" type="application/json">{{"episode":{{"title":"Art"}},"illo":{{"src":"{fake_jpg}"}}}}</script>'
+        '</body></html>'
+    )
+    for theme, ground in (("light", "#fffdf9"), ("dark", "#26221c")):
+        card = _build_card_html(doc, theme)
+        img_rule = re.search(r"\.art-img-wrap img\{(.*?)\}", card, re.S)[1]
+        assert "object-fit:contain" in img_rule and "cover" not in img_rule
+        wrap_rule = re.search(r"\.art-img-wrap\{(.*?)\}", card, re.S)[1]
+        assert f"background:{ground}" in wrap_rule, theme  # the paper-card ground
+
+
 def test_build_card_html_shapes_extract_real_signals():
     pod_card = _build_card_html((REPO / "examples/podcast.html").read_text())
     assert "Key Takeaways" in pod_card

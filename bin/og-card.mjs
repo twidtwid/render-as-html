@@ -202,6 +202,15 @@ function extractEmbeddedRaster(html, episodeData) {
   return null;
 }
 
+// "Episode — Show" (also with an en dash, hyphen, pipe or colon) becomes "Episode".
+function stripShowSuffix(title, show) {
+  const t = String(title ?? '').trim();
+  const name = String(show ?? '').trim();
+  if (!t || !name) return t;
+  const tail = new RegExp('\\s+[—–|:-]\\s+' + name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '\\s*$', 'i');
+  return t.replace(tail, '').trim() || t;
+}
+
 function extractPodcastDom(html) {
   const body = html.replace(/<script\b[^>]*>[\s\S]*?<\/script>|<style\b[^>]*>[\s\S]*?<\/style>/gi, '');
   const takeaways = [];
@@ -219,8 +228,12 @@ function extractPodcastDom(html) {
   const showName = kickerParts[0] || '';
   const durPart = kickerParts.find(p => /\b\d+\s*(?:h|hr|m|min)\b/i.test(p)) || '';
   const metaParts = metaRow.split(/\s*[·|]\s*/).filter(Boolean);
-  const datePart = metaParts.find(p => /\b20\d{2}\b/.test(p)) || '';
-  const people = metaParts.filter(p => p !== datePart).join('  ·  ');
+  // The briefing masthead puts the date in the kicker and the people in pills;
+  // older pages used a meta row for both.
+  const datePart = [...metaParts, ...kickerParts.slice(1)].find(p => /\b20\d{2}\b/.test(p)) || '';
+  const pills = [...body.matchAll(/<li\b[^>]*class=["'][^"']*\bperson-pill\b[^"']*["'][^>]*>\s*<span\b[^>]*>([\s\S]*?)<\/span>([\s\S]*?)<\/li>/gi)]
+    .map(m => `${stripTags(m[2]).trim()} (${stripTags(m[1]).trim().toLowerCase()})`);
+  const people = (pills.length ? pills : metaParts.filter(p => p !== datePart)).join('  ·  ');
   return { takeaways, showName, duration: durPart, date: datePart, byline: people };
 }
 
@@ -428,7 +441,12 @@ export function buildCardHtml(html, { theme = 'light' } = {}) {
 
   const podDom = shape === 'podcast' && !ep ? extractPodcastDom(html) : null;
 
-  const rawTitle = valueOf('og:title') || ep?.short_title || ep?.title || pick(/<title>([\s\S]*?)<\/title>/i, 'Untitled');
+  // Podcast pages: the eyebrow already names the show, so the title is the clean
+  // episode title, never "<episode> — <show>".
+  const showName = ep?.podcast_title || podDom?.showName || '';
+  const episodeTitle = shape === 'podcast' ? stripShowSuffix(ep?.short_title || ep?.title, showName) : '';
+  const pageTitle = valueOf('og:title') || ep?.short_title || ep?.title || pick(/<title>([\s\S]*?)<\/title>/i, 'Untitled');
+  const rawTitle = episodeTitle || (shape === 'podcast' ? stripShowSuffix(pageTitle, showName) : pageTitle);
   const title = truncateWords(rawTitle, 92);
   const rawDesc = valueOf('og:description') || valueOf('description') || ep?.description || '';
   const desc = truncateWords(rawDesc, 190);
@@ -736,13 +754,15 @@ h1{
   height:316px;
   border-radius:8px;
   overflow:hidden;
-  background:${paperTint};
+  background:${paperCard};
   border:1px solid ${ruleSoft};
 }
 .art-img-wrap img{
   width:100%;
   height:100%;
-  object-fit:cover;
+  /* contain: 16:9 and 1:1 artwork keeps its left and right edges; the frame's
+     paper-card ground fills what is left. */
+  object-fit:contain;
   display:block;
 }
 .art-cap{
