@@ -2,9 +2,10 @@
 // Trusted local candidates only: lint the entire set before executing any scripts.
 import path from 'node:path';
 import fs from 'node:fs';
-import { checkDirectory, outputStat } from './lib/local-files.mjs';
+import { createHash } from 'node:crypto';
+import { checkDirectory, outputStat, readRegular } from './lib/local-files.mjs';
 import { fileURLToPath } from 'node:url';
-import { spawnSync } from 'node:child_process';
+import { spawn } from 'node:child_process';
 import { pair } from './lib/publication.mjs';
 import { resolveConfig } from './config.mjs';
 import { attrValue } from './lib/html-checks.mjs';
@@ -73,17 +74,58 @@ try {
   process.exit(2);
 }
 
+// Lint and the phone check each read the candidate by path. Record what was on
+// disk before the first read and confirm it after the last one, so exit 0 means
+// that both steps saw the same bytes.
+const digest = file => createHash('sha256').update(readRegular(file)).digest('hex');
+const digests = new Map();
+try {
+  for (const file of files) digests.set(file, digest(file));
+} catch (error) {
+  console.error('validate: ' + error.message);
+  process.exit(2);
+}
+function unchanged() {
+  for (const [file, before] of digests) {
+    let after;
+    try { after = digest(file); } catch { /* missing or no longer a regular file */ }
+    if (after !== before) {
+      console.error('validate: ' + path.basename(file) + ' changed during validation; run validate again');
+      process.exit(2);
+    }
+  }
+}
+
+// A signal goes to the running step, which removes its own Chrome and profile.
+// validate exits only after that step has ended.
+let current, stopped = 0;
+for (const [signal, code] of [['SIGINT', 130], ['SIGTERM', 143]]) {
+  process.on(signal, () => {
+    stopped ||= code;
+    if (current) current.kill(signal);
+    else process.exit(stopped);
+  });
+}
 function run(script, args) {
   const src = fileURLToPath(new URL(script, import.meta.url));
-  const result = spawnSync(process.execPath, [src, ...args], { stdio: 'inherit' });
-  if (result.status !== 0) process.exit(result.status ?? 2);
+  return new Promise(resolve => {
+    current = spawn(process.execPath, [src, ...args], { stdio: 'inherit' });
+    current.on('error', () => process.exit(2));
+    current.on('close', status => {
+      current = undefined;
+      if (stopped) process.exit(stopped);
+      if (status !== 0) process.exit(status ?? 2);
+      resolve();
+    });
+  });
 }
 if (prior) {
   for (const file of files) {
-    run('lint-artifact.mjs', [...flags, '--against', baselineFor(file), file]);
+    await run('lint-artifact.mjs', [...flags, '--against', baselineFor(file), file]);
   }
-} else run('lint-artifact.mjs', [...flags, ...files]);
-run('phone-check.mjs', [...files, ...phone]);
+} else await run('lint-artifact.mjs', [...flags, ...files]);
+await run('phone-check.mjs', [...files, ...phone]);
+unchanged();
 
 // Non-blocking reminder when illo is enabled in user config/env and a reading/hybrid
 // artifact has no embedded raster hero illustration yet.

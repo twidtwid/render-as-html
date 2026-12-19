@@ -17,7 +17,10 @@
 // Saved mode: 'auto' (follow the system), 'light' or 'dark', in 'render-as-html.theme'.
 (function () {
   var mode = null;
-  try { mode = localStorage.getItem('render-as-html.theme') || localStorage.getItem('l30-theme'); } catch (e) {}
+  try {
+    mode = localStorage.getItem('render-as-html.theme');
+    if (mode === null) mode = localStorage.getItem('l30-theme');
+  } catch (e) {}
   if (mode !== 'light' && mode !== 'dark') {
     mode = window.matchMedia && matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
   }
@@ -537,32 +540,35 @@ for (const sec of sections) spy.observe(sec);
 
 apply();
 
-// Theme sync: every frame follows the gallery's theme, including frames that load later.
-// The frames style dark mode with prefers-color-scheme only. Two things make them follow a
-// forced theme: color-scheme on the <iframe> (works across origins and for local files), and,
-// where the frame document can be reached, its prefers-color-scheme rules switched on or off.
-const schemeRules = new WeakMap();
+// Theme sync: every frame follows the gallery's theme, including frames that load later
+// and opaque-origin file:// iframes via postMessage + :root[data-theme] in each primitive.
+function syncFrame(frame, theme) {
+  if (!theme) return;
+  frame.style.colorScheme = theme;
+  try {
+    const doc = frame.contentDocument;
+    if (doc && doc.documentElement) doc.documentElement.setAttribute('data-theme', theme);
+  } catch (e) {}
+  try {
+    if (frame.contentWindow) frame.contentWindow.postMessage({ type: 'render-as-html:theme', theme }, '*');
+  } catch (e) {}
+}
 function syncFrames() {
   const theme = document.documentElement.getAttribute('data-theme');
-  for (const frame of document.querySelectorAll('iframe')) {
-    frame.style.colorScheme = theme;
-    try {
-      const doc = frame.contentDocument;
-      doc.documentElement.setAttribute('data-theme', theme);
-      if (!schemeRules.has(doc)) {
-        schemeRules.set(doc, [...doc.styleSheets].flatMap(sheet => [...sheet.cssRules])
-          .filter(rule => rule.media && rule.conditionText.includes('prefers-color-scheme'))
-          .map(rule => [rule, rule.conditionText]));
-      }
-      for (const [rule, condition] of schemeRules.get(doc)) {
-        rule.media.mediaText = condition.replace(/\(prefers-color-scheme:\s*(dark|light)\)/g,
-          (match, scheme) => scheme === theme ? 'all' : 'not all');
-      }
-    } catch (e) {}
-  }
+  for (const frame of document.querySelectorAll('iframe')) syncFrame(frame, theme);
 }
 document.addEventListener('themechange', syncFrames);
-for (const frame of document.querySelectorAll('iframe')) frame.addEventListener('load', syncFrames);
+for (const frame of document.querySelectorAll('iframe')) {
+  frame.addEventListener('load', () => syncFrame(frame, document.documentElement.getAttribute('data-theme')));
+}
+window.addEventListener('message', (e) => {
+  if (!e.data || e.data.type !== 'render-as-html:theme-ready') return;
+  const theme = document.documentElement.getAttribute('data-theme');
+  if (!theme) return;
+  for (const frame of document.querySelectorAll('iframe')) {
+    if (frame.contentWindow === e.source) { syncFrame(frame, theme); break; }
+  }
+});
 /* shared:theme:begin */
 // Theme, part 2 (end of <body>): #theme-toggle cycles Auto -> Light -> Dark.
 // Icons are inline SVG: the Unicode sun, moon and half-circle glyphs fall back to a wrong glyph on iOS.
@@ -611,7 +617,7 @@ for (const frame of document.querySelectorAll('iframe')) frame.addEventListener(
   });
   if (media && media.addEventListener) media.addEventListener('change', apply);
   window.addEventListener('storage', event => {
-    if (event.key === KEY || event.key === null) { mode = read(); apply(); }
+    if (event.key === KEY || event.key === OLD || event.key === null) { mode = read(); apply(); }
   });
   apply();
 })();

@@ -17,7 +17,10 @@
 // Saved mode: 'auto' (follow the system), 'light' or 'dark', in 'render-as-html.theme'.
 (function () {
   var mode = null;
-  try { mode = localStorage.getItem('render-as-html.theme') || localStorage.getItem('l30-theme'); } catch (e) {}
+  try {
+    mode = localStorage.getItem('render-as-html.theme');
+    if (mode === null) mode = localStorage.getItem('l30-theme');
+  } catch (e) {}
   if (mode !== 'light' && mode !== 'dark') {
     mode = window.matchMedia && matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
   }
@@ -133,10 +136,11 @@ footer{display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap;margin
         <button class="chip" type="button" data-filter="FAIL" aria-pressed="false">FAIL</button>
       </div>
       <div class="chips">
+        <button id="clear-filters" type="button" hidden>× clear</button>
         <button id="copy" type="button">copy snapshot</button>
       </div>
     </div>
-    <p class="statusline" id="statusline">12 visible events · snapshot mode</p>
+    <p class="statusline"><span id="statusline">12 visible events · snapshot mode</span><span id="copy-status" aria-live="polite"></span></p>
   </section>
 
   <div class="table-wrap">
@@ -203,7 +207,7 @@ footer{display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap;margin
   });
   if (media && media.addEventListener) media.addEventListener('change', apply);
   window.addEventListener('storage', event => {
-    if (event.key === KEY || event.key === null) { mode = read(); apply(); }
+    if (event.key === KEY || event.key === OLD || event.key === null) { mode = read(); apply(); }
   });
   apply();
 })();
@@ -257,6 +261,10 @@ const tbody = document.getElementById('tbody');
 const search = document.getElementById('search');
 const chips = [...document.querySelectorAll('.chip')];
 const statusline = document.getElementById('statusline');
+const copyStatus = document.getElementById('copy-status');
+const clearFiltersBtn = document.getElementById('clear-filters');
+const expandedIds = new Set();
+let copyGen = 0;
 
 function escapeHTML(s) {
   return String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -273,7 +281,7 @@ function activeLevels() {
 function visibleLogs() {
   const term = search.value.trim().toLowerCase();
   const levels = activeLevels();
-  return LOGS.filter(row => {
+  return LOGS.map((row, id) => ({ ...row, id: 'ev-' + id })).filter(row => {
     const hay = (row.at + ' ' + row.level + ' ' + row.message + ' ' + row.detail).toLowerCase();
     return (!term || hay.includes(term)) && (!levels.length || levels.includes(row.level));
   });
@@ -298,17 +306,27 @@ function renderDonut() {
 function renderRows() {
   const term = search.value.trim();
   const rows = visibleLogs();
-  tbody.innerHTML = rows.map((row, ix) => {
-    return `<tr data-row="${ix}" data-level="${row.level}">
+  tbody.innerHTML = rows.map((row) => {
+    const isOpen = expandedIds.has(row.id);
+    return `<tr data-row="${row.id}" data-level="${row.level}"${isOpen ? ' class="detail"' : ''}>
       <td class="time">${mark(row.at, term)}</td>
       <td><span class="pill ${row.level}">${row.level}</span></td>
       <td class="message">${mark(row.message, term)}</td>
-      <td><button class="detail-btn" type="button" data-detail="${ix}" aria-expanded="false">open</button></td>
+      <td><button class="detail-btn" type="button" data-detail="${row.id}" aria-expanded="${isOpen ? 'true' : 'false'}">${isOpen ? 'close' : 'open'}</button></td>
     </tr>
-    <tr class="detail-row" data-detail-row="${ix}" hidden><td colspan="4"><pre>${mark(row.detail, term)}</pre></td></tr>`;
+    <tr class="detail-row" data-detail-row="${row.id}"${isOpen ? '' : ' hidden'}><td colspan="4"><pre>${mark(row.detail, term)}</pre></td></tr>`;
   }).join('');
   const levels = activeLevels();
   statusline.textContent = `${rows.length} visible event${rows.length === 1 ? '' : 's'} · ${RUN.mode} mode${levels.length ? ' · ' + levels.join(' + ') : ''}`;
+  if (clearFiltersBtn) clearFiltersBtn.hidden = !(term || levels.length);
+  copyGen++;
+  const fallbackWrap = document.getElementById('fallback-wrap');
+  if (fallbackWrap) fallbackWrap.classList.remove('visible');
+}
+function resetFilters() {
+  search.value = '';
+  chips.forEach(c => c.setAttribute('aria-pressed', 'false'));
+  renderRows();
 }
 function snapshotText() {
   const data = stateJSON({
@@ -329,6 +347,13 @@ renderDonut();
 renderRows();
 
 search.addEventListener('input', renderRows);
+search.addEventListener('keydown', e => {
+  if (e.key === 'Escape' && (search.value || activeLevels().length)) {
+    e.preventDefault();
+    resetFilters();
+  }
+});
+if (clearFiltersBtn) clearFiltersBtn.addEventListener('click', () => { resetFilters(); search.focus(); });
 chips.forEach(chip => chip.addEventListener('click', () => {
   chip.setAttribute('aria-pressed', chip.getAttribute('aria-pressed') === 'true' ? 'false' : 'true');
   renderRows();
@@ -337,27 +362,33 @@ chips.forEach(chip => chip.addEventListener('click', () => {
 tbody.addEventListener('click', e => {
   const btn = e.target.closest('[data-detail]');
   if (!btn) return;
-  const row = tbody.querySelector(`[data-detail-row="${btn.dataset.detail}"]`);
+  const id = btn.dataset.detail;
+  const row = tbody.querySelector(`[data-detail-row="${id}"]`);
   const open = btn.getAttribute('aria-expanded') === 'true';
+  if (open) expandedIds.delete(id);
+  else expandedIds.add(id);
   btn.setAttribute('aria-expanded', open ? 'false' : 'true');
   btn.textContent = open ? 'open' : 'close';
   row.hidden = open;
   btn.closest('tr').classList.toggle('detail', !open);
 });
 document.getElementById('copy').addEventListener('click', async () => {
+  const gen = ++copyGen;
   const text = snapshotText();
   const fallbackWrap = document.getElementById('fallback-wrap');
   const fallback = document.getElementById('fallback');
   fallback.value = text;
   try {
     await writeClipboard(text);
-    statusline.textContent = 'Snapshot copied · paste it into the next edit request.';
+    if (gen !== copyGen) return;
+    if (copyStatus) copyStatus.textContent = ' · Snapshot copied · paste it into the next edit request.';
     fallbackWrap.classList.remove('visible');
   } catch (err) {
+    if (gen !== copyGen) return;
     fallbackWrap.classList.add('visible');
     fallback.focus();
     fallback.select();
-    statusline.textContent = 'Clipboard blocked · fallback text selected.';
+    if (copyStatus) copyStatus.textContent = ' · Clipboard blocked · fallback text selected.';
   }
 });
 </script>
