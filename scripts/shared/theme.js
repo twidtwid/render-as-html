@@ -2,7 +2,10 @@
 // Saved mode: 'auto' (follow the system), 'light' or 'dark', in 'render-as-html.theme'.
 (function () {
   var mode = null;
-  try { mode = localStorage.getItem('render-as-html.theme') || localStorage.getItem('l30-theme'); } catch (e) {}
+  try {
+    mode = localStorage.getItem('render-as-html.theme');
+    if (mode === null) mode = localStorage.getItem('l30-theme');
+  } catch (e) {}
   if (mode !== 'light' && mode !== 'dark') {
     mode = window.matchMedia && matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
   }
@@ -56,7 +59,7 @@
   });
   if (media && media.addEventListener) media.addEventListener('change', apply);
   window.addEventListener('storage', event => {
-    if (event.key === KEY || event.key === null) { mode = read(); apply(); }
+    if (event.key === KEY || event.key === OLD || event.key === null) { mode = read(); apply(); }
   });
   apply();
 })();
