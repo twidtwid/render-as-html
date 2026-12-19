@@ -19,19 +19,26 @@ function compileRules(entries) {
 const FAIL_RULES = compileRules(SENSITIVITY.rules);
 const WARN_RULES = compileRules(SENSITIVITY.warnings);
 
-const NAMED_ENTITIES = {
-  sol: '/',
-  colon: ':',
-  period: '.',
-  commat: '@',
-  amp: '&',
-  lowbar: '_',
-  bsol: '\\',
-  hyphen: '-',
-  dash: '-',
-  num: '#',
-  tilde: '~',
+// Every HTML5 named reference that a browser shows as ASCII or as white space,
+// grouped by what it expands to. Names are case-sensitive. References that expand
+// to other characters (for example &tilde; U+02DC and &hyphen; U+2010) stay as
+// text, as they do in bin/render-podcast's html.unescape reader.
+const ENTITY_GROUPS = {
+  '\t': 'Tab', '\n': 'NewLine', '!': 'excl', '"': 'QUOT quot', '#': 'num', '$': 'dollar',
+  '%': 'percnt', '&': 'AMP amp', "'": 'apos', '(': 'lpar', ')': 'rpar', '*': 'ast midast',
+  '+': 'plus', ',': 'comma', '.': 'period', '/': 'sol', ':': 'colon', ';': 'semi',
+  '<': 'LT lt', '=': 'equals', '>': 'GT gt', '?': 'quest', '@': 'commat', '[': 'lbrack lsqb',
+  '\\': 'bsol', ']': 'rbrack rsqb', '^': 'Hat', '_': 'UnderBar lowbar',
+  '`': 'DiacriticalGrave grave', 'fj': 'fjlig', '{': 'lbrace lcub',
+  '|': 'VerticalLine verbar vert', '}': 'rbrace rcub',
+  '\u00a0': 'NonBreakingSpace nbsp', '\u2002': 'ensp', '\u2003': 'emsp', '\u2004': 'emsp13',
+  '\u2005': 'emsp14', '\u2007': 'numsp', '\u2008': 'puncsp', '\u2009': 'ThinSpace thinsp',
+  '\u200a': 'VeryThinSpace hairsp', '\u205f': 'MediumSpace', '\u205f\u200a': 'ThickSpace',
 };
+const NAMED_ENTITIES = new Map(Object.entries(ENTITY_GROUPS)
+  .flatMap(([text, names]) => names.split(' ').map(name => [name, text])));
+// The references a browser also accepts with no semicolon.
+const LEGACY_ENTITY = /&(nbsp|amp|AMP|lt|LT|gt|GT|quot|QUOT)(?!;)/g;
 
 function decodeStep(text) {
   return text
@@ -41,7 +48,8 @@ function decodeStep(text) {
         return Number.isFinite(n) && n <= 0x10ffff ? String.fromCodePoint(n) : raw;
       })
     .replaceAll('\\/', '/')
-    .replace(/&([a-z]+);/gi, (raw, name) => NAMED_ENTITIES[name.toLowerCase()] ?? raw);
+    .replace(/&([A-Za-z][A-Za-z\d]*);/g, (raw, name) => NAMED_ENTITIES.get(name) ?? raw)
+    .replace(LEGACY_ENTITY, (raw, name) => NAMED_ENTITIES.get(name));
 }
 
 function stripUrls(text) {
