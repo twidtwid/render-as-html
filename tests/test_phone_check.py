@@ -123,11 +123,23 @@ def test_explicit_viewport(tmp_path):
 
 
 @needs_chrome
+def test_screenshot_with_unicode_and_url_punctuation(tmp_path):
+    page = tmp_path / "résumé #1 & 東京.html"
+    page.write_text(_HEAD + "<p>text</p></body></html>")
+    shot = tmp_path / "preview #1.png"
+    result = _run(str(page), "--screenshot", str(shot), "--json")
+    assert result.returncode == 0, result.stderr
+    assert shot.read_bytes().startswith(b"\x89PNG\r\n\x1a\n")
+
+
+@needs_chrome
 def test_batch_geometry_and_events(tmp_path):
     scripts = tmp_path / "scripts"
     scripts.mkdir()
     for script in (SCRIPT, BATCH):
         shutil.copy(script, scripts)
+    (scripts / "lib").mkdir()
+    shutil.copy(BATCH.parent / "lib/local-files.mjs", scripts / "lib")
     (tmp_path / "examples/primitives").mkdir(parents=True)
     fixtures = {
         "index.html": '<div style="overflow:auto"><table style="width:1500px">'
@@ -157,3 +169,12 @@ def test_batch_geometry_and_events(tmp_path):
     for file, action in [("hidden", "clipped"), ("covered", "hit"), ("error", "JavaScript error")]:
         assert any(file in f["file"] and action in f["action"] for f in failures), failures
     assert all({"size", "actual", "expected"} <= f.keys() for f in failures)
+
+
+def test_symlinked_cli_invocation_executes(tmp_path):
+    link = tmp_path / "skill-link"
+    link.symlink_to(REPO, target_is_directory=True)
+    missing = tmp_path / "does-not-exist.html"
+    r = subprocess.run([NODE, str(link / "scripts" / "phone-check.mjs"), str(missing)],
+                       capture_output=True, text=True)
+    assert r.returncode == 2 and "no such file" in r.stderr.lower()

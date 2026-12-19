@@ -84,7 +84,7 @@
 <div class="stage">
   <div class="tile">
     <div class="tile-head">
-      <div class="tile-title">Port scan · 10.0.0.0/24</div>
+      <div class="tile-title">Port scan · 198.51.100.0/24</div>
       <div class="tile-meta">2026-05-20 14:32 · nmap -sV</div>
     </div>
     <div class="toolbar">
@@ -118,20 +118,20 @@
 </div>
 <script>
   const rows = [
-    { host:'10.0.0.4',  port:22,   service:'ssh',         status:'open',     latency:12,   seen:30 },
-    { host:'10.0.0.4',  port:80,   service:'http',        status:'open',     latency:18,   seen:30 },
-    { host:'10.0.0.4',  port:443,  service:'https',       status:'open',     latency:22,   seen:30 },
-    { host:'10.0.0.11', port:22,   service:'ssh',         status:'filtered', latency:null, seen:45 },
-    { host:'10.0.0.11', port:5432, service:'postgresql',  status:'open',     latency:14,   seen:45 },
-    { host:'10.0.0.11', port:6379, service:'redis',       status:'filtered', latency:null, seen:45 },
-    { host:'10.0.0.18', port:80,   service:'http',        status:'closed',   latency:null, seen:60 },
-    { host:'10.0.0.18', port:8080, service:'http-proxy',  status:'closed',   latency:null, seen:60 },
-    { host:'10.0.0.22', port:25,   service:'smtp',        status:'filtered', latency:null, seen:30 },
-    { host:'10.0.0.22', port:587,  service:'submission',  status:'closed',   latency:null, seen:30 },
-    { host:'10.0.0.31', port:9090, service:'prometheus',  status:'error',    latency:2841, seen:90 },
-    { host:'10.0.0.31', port:3000, service:'grafana',     status:'closed',   latency:null, seen:90 },
-    { host:'10.0.0.48', port:22,   service:'ssh',         status:'closed',   latency:null, seen:30 },
-    { host:'10.0.0.48', port:443,  service:'https',       status:'closed',   latency:null, seen:30 },
+    { host:'198.51.100.4',  port:22,   service:'ssh',         status:'open',     latency:12,   seen:30 },
+    { host:'198.51.100.4',  port:80,   service:'http',        status:'open',     latency:18,   seen:30 },
+    { host:'198.51.100.4',  port:443,  service:'https',       status:'open',     latency:22,   seen:30 },
+    { host:'198.51.100.11', port:22,   service:'ssh',         status:'filtered', latency:null, seen:45 },
+    { host:'198.51.100.11', port:5432, service:'postgresql',  status:'open',     latency:14,   seen:45 },
+    { host:'198.51.100.11', port:6379, service:'redis',       status:'filtered', latency:null, seen:45 },
+    { host:'198.51.100.18', port:80,   service:'http',        status:'closed',   latency:null, seen:60 },
+    { host:'198.51.100.18', port:8080, service:'http-proxy',  status:'closed',   latency:null, seen:60 },
+    { host:'198.51.100.22', port:25,   service:'smtp',        status:'filtered', latency:null, seen:30 },
+    { host:'198.51.100.22', port:587,  service:'submission',  status:'closed',   latency:null, seen:30 },
+    { host:'198.51.100.31', port:9090, service:'prometheus',  status:'error',    latency:2841, seen:90 },
+    { host:'198.51.100.31', port:3000, service:'grafana',     status:'closed',   latency:null, seen:90 },
+    { host:'198.51.100.48', port:22,   service:'ssh',         status:'closed',   latency:null, seen:30 },
+    { host:'198.51.100.48', port:443,  service:'https',       status:'closed',   latency:null, seen:30 },
   ];
   let sortCol = null, sortDir = 0;
   let filterStatus = null;

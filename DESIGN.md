@@ -10,9 +10,10 @@
 #
 # Format: github.com/google-labs-code/design.md  ·  spec: docs/spec.md
 overview:
-  personality: Warm, editorial, non-corporate. Two registers — a serif "reading"
-    voice for long-form and a dense sans "instrument" voice for data — sharing one
-    palette so a dashboard and an essay feel like the same system.
+  personality: Warm, editorial, non-corporate. Two primary registers (a serif
+    "reading" voice for long-form and a dense sans "instrument" voice for data)
+    and a hybrid for deck review and podcast pages share one palette so a
+    dashboard and an essay feel like the same system.
   modes: [light, dark]
 
 colors:
@@ -51,8 +52,9 @@ typography:
     sans:  'ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", sans-serif'
     mono:  'ui-monospace, "SF Mono", Menlo, Consolas, monospace'
   registers:
-    reading:    { shapes: [document, editorial, timeline], display: serif, body: serif, size: 17-18px, line-height: 1.6, measure: 46rem }
-    instrument: { shapes: [dashboard, comparison, developer, runbook, triage-board, network-map], display: sans, body: sans, size: 14-15px, line-height: 1.5, cell-padding: "8px 10px" }
+    reading:    { shapes: [document, editorial, timeline, last30days], display: serif, body: serif, size: 17-18px, line-height: 1.6, measure: 46rem }
+    instrument: { shapes: [dashboard, comparison, developer, runbook, triage-board, network-map, execution-log], display: sans, body: sans, size: 14-15px, line-height: 1.5, cell-padding: "8px 10px" }
+    hybrid:     { shapes: [deck-review, podcast], display: serif, body: sans, size: 14-17px, line-height: 1.5 }
   numerics: tabular-nums on every table and numeric column
 
 rounded:
@@ -72,7 +74,7 @@ This is the single source of truth for render-as-html's palette and type system,
 
 ## Why design.md format, but not design.md philosophy
 
-design.md exists to make a design system a *portable, configurable* thing — many tools and agents read the same tokens and render consistently, and the design is a variable. render-as-html's entire thesis is the opposite: **the design is not a variable.** One palette, two registers, application determined by the page shape, never chosen ad hoc. The fixed taste is the product.
+design.md exists to make a design system a *portable, configurable* thing — many tools and agents read the same tokens and render consistently, and the design is a variable. render-as-html's entire thesis is the opposite: **the design is not a variable.** One palette, three registers (reading, instrument, and hybrid for deck review and podcast pages), applied by page shape rather than chosen ad hoc. The fixed taste is the product.
 
 So we adopt the *format* (a clean, machine-readable token file) without the *configurability*. `DESIGN.md` is an internal build input — the canonical place the palette lives — not a knob the user turns. Generated artifacts never read it at runtime; they inline their own copy of these values.
 

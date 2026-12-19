@@ -184,10 +184,10 @@ function escapeHTML(s) {
   return String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 }
 function mark(text, term) {
-  const clean = escapeHTML(text);
-  if (!term) return clean;
-  const rx = new RegExp(term.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'ig');
-  return clean.replace(rx, m => '<mark>' + m + '</mark>');
+  if (!term) return escapeHTML(text);
+  const literal = term.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  return text.split(new RegExp('(' + literal + ')', 'iu')).map((part, i) =>
+    i % 2 ? '<mark>' + escapeHTML(part) + '</mark>' : escapeHTML(part)).join('');
 }
 function activeLevels() {
   return chips.filter(c => c.getAttribute('aria-pressed') === 'true').map(c => c.dataset.filter);

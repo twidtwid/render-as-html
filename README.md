@@ -1,6 +1,6 @@
 # render-as-html
 
-> A Claude Code / Codex skill that treats the HTML file as the artifact, not an export of one. Filters, sortable tables, SVG charts, drag-and-drop boards, copy-as-prompt buttons. You edit the page in the browser, paste an instruction back, the model updates the file.
+> A Claude Code / Codex skill for HTML files that are the artifact itself. Filters, sortable tables, SVG charts, drag-and-drop boards, copy-as-prompt buttons. You edit the page in the browser, paste an instruction back, and the model updates the file.
 >
 > Inspired by [@trq212's "Unreasonable Effectiveness of HTML"](https://x.com/trq212/status/2052809885763747935).
 
@@ -23,25 +23,25 @@ git clone https://github.com/twidtwid/render-as-html "${CODEX_HOME:-$HOME/.codex
 
 Restart the agent. Then say `make an HTML artifact for this`, `turn this into an interactive HTML file`, `update this HTML artifact`, or `/render-as-html`.
 
-Output lands at `~/Reports/<YYYY-MM-DD>-<slug>.html` and opens in your browser. That file is the thing — edit it directly, or feed it back to the model with a follow-up.
+Output lands at `~/Reports/<YYYY-MM-DD>-<slug>.html` and opens in your browser. That file is the artifact: edit it directly, or feed it back to the model with a follow-up.
 
 To update later: `git -C <install-path> pull`.
 
 ## Why this exists
 
-This repo is an implementation of [@trq212's HTML-artifact philosophy](https://x.com/trq212/status/2052809885763747935), not an attempt to rebrand it. The claim I'm borrowing: HTML can be the file you keep, not an export, preview, or PDF-like rendering of another canonical document. The browser artifact becomes the working surface and the source of truth.
+This repo builds on [@trq212's HTML-artifact philosophy](https://x.com/trq212/status/2052809885763747935). The claim I'm borrowing: HTML can be the file you keep, rather than an export, preview, or PDF-like rendering of another canonical document. The browser artifact becomes the working surface and the source of truth.
 
-Thariq's key move is that HTML lets the artifact control layout, styling, state, interaction, and round-trip edits directly. Use the browser for the parts where it's clearly better: live filters, sortable headers, SVG charts, cross-highlighting, drag-and-drop, sliders, checkboxes, copy-as-prompt buttons. You mutate state in the browser, copy a precise instruction, paste it into the model, update the `.html` file, keep going.
+Thariq's key move is that HTML lets the artifact control layout, styling, state, interaction, and round-trip edits directly. The browser handles the parts it does better: live filters, sortable headers, SVG charts, cross-highlighting, drag-and-drop, sliders, checkboxes, copy-as-prompt buttons. You mutate state in the browser, copy a precise instruction, paste it into the model, update the `.html` file, and keep going.
 
-My contribution is the opinionated design system and page-shape contracts around that idea. Not a prettier document — a local, inspectable, editable HTML file that's still useful the second time you open it.
+My contribution is the design system and page-shape contracts around that idea: a local, inspectable, editable HTML file that still works the second time you open it.
 
 ## Scope
 
-`render-as-html` is a design system and skill for writing and updating standalone HTML artifacts. It does not fetch URLs, parse arbitrary exports, or crawl repos. Three first-render builders handle structured inputs: podcast packages, completed research, and sectioned prose. For other work the agent authors or edits HTML directly.
+`render-as-html` is a design system and skill for writing and updating standalone HTML artifacts. No bundled script fetches URLs, parses arbitrary exports, or crawls repos; when the user supplies a URL, the agent fetches the full source as `SKILL.md` describes. Three first-render builders handle structured inputs: podcast packages, completed research, and sectioned prose. For other work the agent authors or edits HTML directly.
 
 ## Architecture
 
-Input → shape routing in `SKILL.md` → one of two render paths → a self-contained HTML file that round-trips back through copy-as-prompt:
+Input → shape routing in `SKILL.md` → one of four routes (custom HTML, podcast builder, research builder, or document builder) → a self-contained HTML file that round-trips back through copy-as-prompt:
 
 ```mermaid
 flowchart LR
@@ -63,26 +63,30 @@ Contracts load **on demand** from `references/`. The delivered HTML remains the 
 
 ## What's in here
 
-- `SKILL.md` — read this first. Page shapes, design system, canonical primitives, copy-as-prompt, the "would this die outside HTML?" bar. Each shape and primitive carries a compact inline stub; the full contract loads on demand from `references/`.
+- `SKILL.md` — read this first. Page shapes, design system, canonical primitives, copy-as-prompt, and the "flatten it to static text: what disappears?" bar. Each shape and primitive has a picker entry in the generated tables; the full contract loads on demand from `references/`.
 - `DESIGN.md` — the canonical design tokens in the [design.md](https://github.com/google-labs-code/design.md) format. The single source of truth for the palette/type that `SKILL.md` and `index.html` derive from. Internal build input, not a user-tunable knob.
 - `index.html` — the design system as a single file (the live link above).
-- `examples/` — sixteen self-contained artifacts: one per page shape (with `podcast-transcript.html` as the podcast sibling view), plus the checklist sub-pattern and canonical-primitives reference. Browse the [example gallery](https://twidtwid.github.io/render-as-html/examples/).
+- `examples/` — the gallery (`index.html`) plus sixteen self-contained artifacts: one per page shape (with `podcast-transcript.html` as the podcast sibling view), the `checklist` sub-pattern, and the canonical-primitives reference. Browse the [example gallery](https://twidtwid.github.io/render-as-html/examples/).
+- `contracts/` — the shape and primitive registry (`shapes.json`, `primitives.json`), `podcast-public.json`, and `public-sensitivity.json`; `scripts/sync-generated.mjs` writes the generated picker, gallery and inventory blocks from them.
+- `references/` — on-demand contracts for shape references, primitives, the detailed design rules, and the two editing recipes (`alternatives.html`, `config.html`).
 - `bin/render-podcast` — Python CLI that consumes podcastify's `episode.package.json` and writes a `podcast-at-a-glance.html` + `annotated-transcript.html` pair matching the canonical examples. Usage: `uv run python bin/render-podcast <package.json> [-o OUT_DIR]`. Changed destinations are protected unless `--replace` is explicit. For sharing, generate `--public -o shared/` and [review the pair](references/shapes/podcast.md).
 - `scripts/build-document.mjs` creates a new prose document with section filtering, evidence disclosures, linked contents and per-section prompts. Try `node scripts/build-document.mjs tests/fixtures/document.json pilot.html`. [Spec example](tests/fixtures/document.json). Text fields are literal; use a custom document for markup, charts or linked sources.
 - `scripts/build-last30days.py` builds a [research brief](references/shapes/last30days.md) at a new path. Usage: `uv run python scripts/build-last30days.py spec.json brief.html`.
-- `bin/og-card.mjs` — renders a 1200×630 social-card PNG from an artifact's own title/description/design tokens via headless Chrome, and with `--inject` writes `og:image`/`twitter:image` into the artifact `<head>` (`node bin/og-card.mjs <artifact.html> --inject`). Required by the publish flow in `SKILL.md` step 8.
-- `tests/` — pytest suite (`uv run --with pytest pytest tests/ -v`) plus the fixture both canonical podcast examples render from.
-- `scripts/perf_harness.py` — optimization harness for skill-token load, renderer speed, primitive coverage, and HTML source-document invariants (`uv run python scripts/perf_harness.py --check`).
-- `scripts/lint-artifact.mjs` — runs the mechanical subset of the SKILL pre-save checklist against a *generated* artifact at any path (`node scripts/lint-artifact.mjs <file.html>`). Turns "enforced by me" into "enforced by a tool".
-- `scripts/check-tokens.mjs` — asserts the palette in `SKILL.md` and `index.html` has not drifted from `DESIGN.md` (`node scripts/check-tokens.mjs`).
-- `scripts/review-contracts.mjs` — accessibility / contract lint over the repo's own example HTML.
+- `bin/og-card.mjs` — renders a 1200×630 social-card PNG from an artifact's own title/description/design tokens via headless Chrome, and with `--inject` writes `og:image`/`twitter:image` into the artifact `<head>` (`node bin/og-card.mjs <artifact.html> --inject`). Required by the publish flow in `SKILL.md` step 6.
+- `tests/` — pytest suite (`uv run --isolated --with pytest==9.2.0 python -m pytest tests/ -q`, plus `make test-phone` for browser checks) and the fixture both canonical podcast examples render from.
+- `scripts/perf_harness.py` — optimization harness for skill-token load, renderer speed, shape and primitive coverage, and HTML source-document invariants (`uv run python scripts/perf_harness.py --check`).
+- `scripts/lint-artifact.mjs` — runs the mechanical contract checks against any artifact path (`node scripts/lint-artifact.mjs <file.html>`). `--against prior.html` checks an update, `--longform` enforces the 30 KB floor, and `--published` checks a public copy, its cards, and high-confidence sensitivity rules (`--allow-sensitive <kind>` overrides one category when intentional).
+- `scripts/check-tokens.mjs` — hard-fails when the palette in `SKILL.md` drifts from `DESIGN.md`, and warns about canonical values missing from `index.html` (`node scripts/check-tokens.mjs`).
+- `scripts/review-contracts.mjs` — accessibility and markup contract lint over the repo's example HTML.
+- `scripts/validate.mjs` — runs the static linter, then Chrome checks at 375px for trusted candidates; see [Validate a candidate](#validate-a-candidate).
+- `scripts/browser-tasks.mjs` — interactive browser suite over the trusted examples (`make browser-tasks`, with `--generated --round-trip` for the generated fixtures and round-trip module).
 - `LICENSE` — MIT.
 
 ## Page shapes
 
 Pick the shape by the reader's task and source evidence. [The picker](SKILL.md#page-shapes-pick-before-designing) mirrors the registry. For structured inputs, `node scripts/route.mjs '{"task":"compare options"}'` resolves a task, optional package schema, finished research flag (`researchComplete`) or explicit `override`; unresolved requests return `ask`. See [two tested editing recipes](references/edit-recipes.md).
 
-Thirteen shapes, each with a contract — layout, required primitives, density, what to avoid:
+Thirteen shapes, each with a contract covering layout, required primitives, density and what to avoid:
 
 | Shape | For | Distinct because |
 |---|---|---|
@@ -106,20 +110,20 @@ The page shapes are built out of ten reusable chart and table primitives. They s
 
 | Primitive | Pick when |
 |---|---|
-| `donut` | Up to 5 slices of one total, share matters more than order |
-| `ranked-bar` | "What's biggest" beats "what share" — bars sorted descending, labels in their own column |
-| `sparkline-cluster` | Direction across many series in a header strip |
-| `stacked-bar` | Composition over time, ≤4 segments |
-| `topology` | Structure or routing matters more than count |
-| `scatter` | Two well-spread dimensions, ≥10 points — the trade-off is the signal, not a ranking |
-| `dense-table` | The reader needs to scan and compare specific rows |
-| `comparison-matrix` | Trade-off across >2 options against shared criteria, items as columns |
-| `annotated-diff` | A change that needs commentary, not just inspection |
-| `log-stream` | Ongoing events matter more than aggregates |
+| `donut` | 2–5 mutually exclusive categories where the proportion matters at a glance |
+| `bar` | ≤12 items where order matters and one magnitude per item is the signal |
+| `sparkline` | 2–4 hero metrics where the current value and recent trend are the one-glance read |
+| `stacked-bar` | Categories sum to a meaningful whole each period; 7–30 periods |
+| `topology` | Connections are the point and there are ≤30 nodes |
+| `dense-ops-table` | A flat list of records keyed by an identifier, with ≥6 rows and filter/sort as the central interaction |
+| `comparison-matrix` | An X vs Y vs Z decision matrix with shared criteria and live weight tuning |
+| `annotated-diff` | Code changes or line-anchored critique where the diff and its comments sit together |
+| `log-stream` | A tail of timestamped events with a categorical level, read newest first |
+| `scatter` | Two well-spread dimensions across ≥10 points where the relationship is the signal |
 
-Each one has a live reference with code at [`examples/primitives.html`](https://twidtwid.github.io/render-as-html/examples/primitives.html). The contracts (when to pick, what to avoid, required interactions) live in `SKILL.md` and in the [design system page](https://twidtwid.github.io/render-as-html/#charts).
+Each one has a live reference with code at [`examples/primitives.html`](https://twidtwid.github.io/render-as-html/examples/primitives.html). Its full contract (when to pick, required pieces, interactions, what to avoid) lives in `references/primitives/<id>.md`; `SKILL.md` carries the generated picker. The referenced [design system page](https://twidtwid.github.io/render-as-html/#charts) shows the live primitives.
 
-Five rules cut across all of them: one palette, subgrid for cross-row column alignment, every filter has a visible clear, color is never the only signal, counts reflect underlying data — not the filtered view.
+Five rules cut across all of them: one palette, subgrid for cross-row column alignment, every filter has a visible clear, color is never the only signal, and counts reflect the underlying data rather than the filtered view.
 
 ## Validate a candidate
 
@@ -127,7 +131,7 @@ Run `node scripts/validate.mjs candidate/review.html` on **trusted local HTML on
 
 - Updates: add `--against prior/review.html` with a separate, immutable prior. Keep the intended basename. Use `--allow-dropped-id ID` only for intentional removals. The validator never replaces the original.
 - Long sources: add `--longform` for the 30 KB floor.
-- Publishing: add `--published` after injecting cards. Pass either generated podcast page to validate both, with matching prior filenames for updates. This checks card metadata, local image signatures, the public field list, matching embedded data and sibling links. It does not fetch URLs, decode images or redact sensitive prose. Review both pages and verify hosted assets separately.
+- Publishing: add `--published` after injecting cards. Pass either generated podcast page to validate both, with matching prior filenames for updates. This checks card metadata, local image signatures, high-confidence sensitivity rules (`contracts/public-sensitivity.json` — local paths, private/tailnet networks, URL credentials, common secret formats as hard fails; non-example emails/phone numbers as warnings; repeat `--allow-sensitive <kind>` when intentional), the public field list, matching embedded data and sibling links. It is a heuristic guard for trusted local HTML — it does not fetch URLs, decode images or replace editorial review of confidential prose. Review both pages and verify hosted assets separately.
 
 ## Optimization guard
 
@@ -135,21 +139,21 @@ Check installation drift without writing: run `node scripts/check-versions.mjs` 
 
 Edit the picker and example metadata in `contracts/{shapes,primitives}.json` and reusable JavaScript in `scripts/shared/`. Run `make sync` and commit the generated sections with their sources. Only marked sections are rewritten; the HTML stays directly editable and needs no runtime imports. `make generated` checks drift without writing.
 
-For opt-in model timing and results, see [controlled trials](plans/README.md#controlled-trials). These calls consume model usage and never run in CI.
+For opt-in model timing and results, see [controlled trials](plans/README.md#controlled-trials). Those calls consume model usage and never run in CI.
 
-Run `make check` before changing the skill contract, examples, primitives, or `bin/render-podcast` — it runs the pytest suite, the perf harness, and the three Node linters; CI runs the same command on every push. The harness times the podcast renderer on the small fixture, a scaled fixture, and a complex synthetic Lenny's Podcast fixture based on public episode metadata from ["How to build a company that withstands any era"](https://www.lennysnewsletter.com/p/how-to-build-a-company-that-withstands). It also audits shape/primitive registration and the "HTML is the source document" contract.
+Run `make check` before changing the skill contract, examples, primitives, or `bin/render-podcast`. It checks generated sections for drift, runs the pytest suite and the perf harness, checks tokens, versions and contracts, and lints the example artifacts. CI runs the same command on every push to `main` and every PR, plus a separate browser job that runs the phone-check tests and `make browser-tasks BROWSER_TASK_FLAGS="--generated --round-trip"`. The harness times the podcast renderer on the small fixture, a scaled fixture, and a complex synthetic Lenny's Podcast fixture based on public episode metadata from ["How to build a company that withstands any era"](https://www.lennysnewsletter.com/p/how-to-build-a-company-that-withstands). It also audits shape/primitive registration and the "HTML is the source document" contract.
 
 Compare `uv run python scripts/perf_harness.py --route document` with `--route document --fast` for approximate authoring context. `--fast` skips reading full examples for document, podcast and last30days first renders. These estimates exclude the user’s source material and do not measure elapsed model time.
 
 ## The bar
 
-Ask what would disappear if this were flattened into a static text document. If only the SVG diagram disappears, it's styled prose, not a real HTML artifact. Try again. Aim for at least three HTML-native features: live filter, click-to-cross-highlight, inline charts, toggles, copy-as-prompt, drag-and-drop — pick your three.
+Ask what would disappear if this were flattened into a static text document. If only the SVG diagram disappears, it's styled prose, not a real HTML artifact. Try again. Aim for at least three HTML-native features: a live filter, click-to-cross-highlight, inline charts, toggles, copy-as-prompt, drag-and-drop. Pick the three the task needs.
 
 ## Sharing the output
 
-The skill emits a vanilla `.html` file. Serve it however you want — locally, Tailscale Serve / Funnel, GitHub Pages, S3, `uv run python -m http.server`, whatever. By default, generated artifacts should be self-contained and make no external network requests.
+The skill emits a vanilla `.html` file. Serve it locally, over Tailscale Serve / Funnel, on GitHub Pages or S3, with `uv run python -m http.server`, or however else you host static files. By default, generated artifacts should be self-contained and make no external network requests.
 
-Treat generated HTML as sensitive. It can embed private report text, file paths, internal hostnames, local IPs, account names, or other details that got pulled in while building the artifact. `SKILL.md` sketches a private-by-default, publish-on-explicit-trigger pattern if you want one.
+Treat generated HTML as sensitive. It can embed private report text, file paths, internal hostnames, local IPs, account names, or other details that got pulled in while building the artifact. `SKILL.md` covers the publish-only scan and validation steps for pages you choose to share.
 
 ## Credits
 

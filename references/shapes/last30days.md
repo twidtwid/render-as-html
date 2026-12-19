@@ -4,7 +4,7 @@ Load before building a `last30days` brief. Gold file: `examples/last30days.html`
 
 ## When
 
-A finished `/last30days` run: the engine's compact output plus the host's synthesis (stories, pulled quotes, Polymarket odds, footer). Not for other research; use `document` or `editorial` for those.
+A finished `/last30days` run: the engine's compact output plus the host's synthesis (stories, pulled quotes, Polymarket odds, footer). Use `document` or `editorial` for other research.
 
 ## How to build
 
@@ -16,7 +16,7 @@ node scripts/lint-artifact.mjs ~/Reports/<file>.html
 node scripts/phone-check.mjs ~/Reports/<file>.html --screenshot /tmp/<slug>-phone.png
 ```
 
-**After delivery the HTML is the source of truth.** Update a candidate copy of that HTML with the same basename. Keep an unchanged prior copy, preserve story and watch IDs (including through moves), then lint with `--against prior/brief.html candidate/brief.html` and reopen before replacing. A new research run may seed a separate candidate, but reconcile hand edits and review notes before adopting it. The checked-in example is a reproducible fixture, not a user report.
+**After delivery the HTML is the source of truth.** Update a candidate copy of that HTML with the same basename. Keep an unchanged prior copy, preserve story and watch IDs (including through moves), then lint with `--against prior/brief.html candidate/brief.html` and reopen before replacing. A new research run may seed a separate candidate; reconcile hand edits and review notes before adopting it. The checked-in example is a reproducible fixture, not a user report.
 
 To publish, inject the image into the reviewed HTML with `node bin/og-card.mjs <file> --inject` and run published lint and the sensitivity scan in SKILL.md. Do not rebuild from the spec to add metadata.
 

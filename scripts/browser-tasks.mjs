@@ -362,6 +362,8 @@ async function suite(files, sizes, measure, fixtures, roundTripTasks) {
   await fetch('/result', { method: 'POST', body: JSON.stringify(report) });
 }
 
+const scriptJSON = value => JSON.stringify(value).replaceAll('<', '\\u003c');
+
 async function pages() {
   let tasks = {};
   if (!process.argv.includes('--fixtures')) {
@@ -415,8 +417,8 @@ async function pages() {
     <style>body{margin:0}iframe{border:none}pre{white-space:pre-wrap}</style>
     <pre></pre><iframe></iframe><script type="module">
     ${present ? "import { roundTripTasks } from '/" + extra + "';" : 'const roundTripTasks = null;'}
-    const tasks = ${JSON.stringify(tasks)};
-    (${suite})(${JSON.stringify(files)}, ${JSON.stringify(sizes)}, ${measure},
+    const tasks = ${scriptJSON(tasks)};
+    (${suite})(${scriptJSON(files)}, ${scriptJSON(sizes)}, ${measure},
       ${process.argv.includes('--fixtures')}, roundTripTasks);
     </script>`);
   return pages;
@@ -444,8 +446,13 @@ async function main() {
   const routes = await pages();
   const server = http.createServer((req, res) => {
     if (req.method === 'POST' && req.url === '/result') {
+      if (req.headers.origin !== url.slice(0, -1)) return res.writeHead(403).end();
+      req.setEncoding('utf8');
       let body = '';
-      req.on('data', chunk => { body += chunk; });
+      req.on('data', chunk => {
+        body += chunk;
+        if (body.length > 8 * 1024 * 1024) req.destroy();
+      });
       req.on('end', () => {
         res.end();
         server.emit('result', body);
@@ -482,7 +489,7 @@ async function main() {
         ' round-trip); ' + report.failures.length + ' failures');
       for (const row of [...report.measurements, ...report.failures]) console.log(JSON.stringify(row));
     }
-    if (!report.pass) process.exitCode = 1;
+    if (report.pass !== true || report.failures.length || report.cases !== report.files.length * report.sizes.length) process.exitCode = 1;
   } finally {
     clearTimeout(timer);
     server.close();

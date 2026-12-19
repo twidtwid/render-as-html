@@ -33,6 +33,7 @@
 // For tests; not part of the builder contract.
 
 import fs from 'node:fs';
+import { readRegular } from './lib/local-files.mjs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -102,13 +103,13 @@ const shapesOnDisk = () => {
 
 // The shape is a bare name, never a path: no reads outside the examples dir.
 const file = path.join(examplesDir, `${opts.shape}.html`);
-if (!/^[a-z0-9][a-z0-9-]*$/.test(opts.shape) || !fs.existsSync(file)) {
+if (!/^[a-z0-9][a-z0-9-]*$/.test(opts.shape) || !fs.lstatSync(file, { throwIfNoEntry: false })?.isFile()) {
   fail(2, `unknown shape "${opts.shape}": no ${opts.shape}.html in ${examplesDir}\n  shapes: ${shapesOnDisk().join(', ') || '(none)'}`);
 }
 
 const rel = path.relative(process.cwd(), file);
 const label = rel && !rel.startsWith('..') ? rel : file;
-const parts = readParts(fs.readFileSync(file, 'utf8'), label);
+const parts = readParts(readRegular(file, 'utf8'), label);
 if (parts.size === 0) {
   fail(1, `${label} has no scaffold markers (this shape has not opted in). Add /* scaffold:<part>:begin */ … /* scaffold:<part>:end */ comments to it.`);
 }

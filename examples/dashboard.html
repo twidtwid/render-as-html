@@ -919,9 +919,9 @@ function applyFilters() {
 
     if (q && searchOk && orig.toLowerCase().includes(q)) {
       const idx = orig.toLowerCase().indexOf(q);
-      nameEl.innerHTML = orig.slice(0,idx) +
-        `<mark>${orig.slice(idx,idx+q.length)}</mark>` +
-        orig.slice(idx+q.length);
+      const mark = document.createElement('mark');
+      mark.textContent = orig.slice(idx, idx + q.length);
+      nameEl.replaceChildren(orig.slice(0, idx), mark, orig.slice(idx + q.length));
     } else {
       nameEl.textContent = orig;
     }

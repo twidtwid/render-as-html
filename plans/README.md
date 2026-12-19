@@ -18,7 +18,9 @@ Two failures on `ec1d69f` motivated these changes. A reader could lose notes eve
 | 019 | Validate a trusted candidate, updates and publication in one command | P1 | M | 015 | Implemented in `scripts/validate.mjs` |
 | 020 | Measure matched synthetic model-to-artifact workflows | P2 | M | 014 | Baseline and rerun complete; no overall speedup demonstrated |
 
-Use `make check` for the regular gates and `make browser-tasks` for interactive checks. The browser job exercises trusted repo examples in a fresh Chrome profile. The July update proposal below was partly implemented via `--against`. Plan 011 requires an independent prior copy for that comparison.
+Use `make check` for the regular gates and `make browser-tasks` for interactive checks. The browser job exercises trusted repo examples in a fresh Chrome profile. The July update proposal below was partly implemented via `--against`; plan 011 requires an independent prior copy for that comparison.
+
+Status on 2026-12-19: `make check` passes with 13 shapes, 10 primitives, publication sensitivity self-checks on all shipped pages, and canonical version 2.8.2. The dates and counts in the sections below record the runs when they happened; they are not current totals.
 
 ### Verification on 2026-12-14
 
@@ -34,7 +36,7 @@ Release follow-up: test physical folding, native rotation and multitasking, keyb
 
 The 012–014 suite exercises 33 pages at 17 sizes with generated fixtures. The two [edit recipes](../references/edit-recipes.md) export under denied clipboard access, merge into a cloned source document and reopen at 375 and 1180 px. These are synthetic interactions, not physical touch tests.
 
-The base skill went from roughly 7,789 to 7,407 tokens (characters / 4) relative to `ac20432`. Use `uv run python scripts/perf_harness.py --route comparison --primitive comparison-matrix --design` to include example and reference reads. `make perf` times deterministic rendering separately.
+For that 2026-12-14 suite, the base skill went from roughly 7,789 to 7,407 tokens (characters / 4) relative to `ac20432`; the later 020 trials below measured the current 4,005-token skill. Use `uv run python scripts/perf_harness.py --route comparison --primitive comparison-matrix --design` to include example and reference reads. `make perf` times deterministic rendering separately.
 
 ### Validation for 017, 018 and 020
 
@@ -102,7 +104,7 @@ Status values: TODO | IN PROGRESS | DONE | BLOCKED (with one-line reason) | REJE
 
 Two grounded strategic directions surfaced by the audit, deliberately NOT turned into plans (they are design spikes, not mechanical work — say the word and a spike plan gets written):
 
-- **A. First-class artifact UPDATE contract.** "update this HTML" is an advertised trigger (`SKILL.md:4`), but the whole update contract is two sentences (`SKILL.md:21`, `:382`) and `lint-artifact.mjs` is stateless/single-file — it cannot detect that an update dropped a working control, orphaned a localStorage key, or broke copy-as-prompt. Spike: an "Updating an existing artifact" SKILL section + a `lint-artifact --against <prior.html>` diff mode that warns on dropped ids/state keys.
+- **A. First-class artifact UPDATE contract.** "update this HTML" is an advertised trigger (`SKILL.md:4`). The update guidance lives in `SKILL.md:75` and `SKILL.md:173`, and `lint-artifact.mjs` is stateless/single-file. Plan 013/019 added `--against prior.html` (it fails on dropped ids, copy-as-prompt and all inline scripts), but a dedicated "Updating an existing artifact" section is still unwritten, and the diff mode does not warn on every dropped working control or orphaned localStorage key. Spike: an update section in SKILL plus a richer `--against` diff mode.
 - **B. Inline JSON source island for all shapes.** The podcast path already proves it (`episode-data` island → deterministic re-render); editorial computes rich intermediates (entities, themes, chapter summaries) and throws them away. An `application/json` island would make updates lossless and copy-as-prompt exact — at the cost of artifact size and extending the publish-time sensitivity scan to the island. Prototype on `editorial` first.
 
 ## Findings considered and rejected

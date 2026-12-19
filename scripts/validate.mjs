@@ -1,11 +1,13 @@
 #!/usr/bin/env node
 // Trusted local candidates only: lint the entire set before executing any scripts.
 import path from 'node:path';
+import fs from 'node:fs';
+import { checkDirectory } from './lib/local-files.mjs';
 import { fileURLToPath } from 'node:url';
 import { spawnSync } from 'node:child_process';
 import { pair } from './lib/publication.mjs';
 
-const usage = 'usage: node scripts/validate.mjs [--against prior.html] [--allow-dropped-id ID] [--longform] [--published] candidate.html [more.html ...]';
+const usage = 'usage: node scripts/validate.mjs [--against prior.html] [--allow-dropped-id ID] [--allow-sensitive KIND] [--longform] [--published] candidate.html [more.html ...]';
 const files = new Set();
 const flags = [];
 const args = process.argv.slice(2);
@@ -18,7 +20,7 @@ while (args.length) {
   const arg = args.shift();
   if (arg === '--help') { console.log(usage); process.exit(0); }
   if (arg === '--published' || arg === '--longform') flags.push(arg);
-  else if (arg === '--against' || arg === '--allow-dropped-id') {
+  else if (arg === '--against' || arg === '--allow-dropped-id' || arg === '--allow-sensitive') {
     if (!args[0] || args[0].startsWith('--')) invalid();
     if (arg === '--against') {
       if (prior) invalid();
@@ -37,6 +39,19 @@ for (const file of [...files]) {
   }
 }
 
+const baselineFor = file => file === first ? prior : path.join(path.dirname(prior), path.basename(file));
+const inputs = new Set(files);
+if (prior) for (const file of files) inputs.add(baselineFor(file));
+try {
+  for (const file of inputs) {
+    const target = checkDirectory(file);
+    if (!fs.lstatSync(target).isFile()) throw Error('Expected regular files for all candidates and priors');
+  }
+} catch (error) {
+  console.error('validate: ' + error.message);
+  process.exit(2);
+}
+
 function run(script, args) {
   const src = fileURLToPath(new URL(script, import.meta.url));
   const result = spawnSync(process.execPath, [src, ...args], { stdio: 'inherit' });
@@ -44,8 +59,7 @@ function run(script, args) {
 }
 if (prior) {
   for (const file of files) {
-    const baseline = file === first ? prior : path.join(path.dirname(prior), path.basename(file));
-    run('lint-artifact.mjs', [...flags, '--against', baseline, file]);
+    run('lint-artifact.mjs', [...flags, '--against', baselineFor(file), file]);
   }
 } else run('lint-artifact.mjs', [...flags, ...files]);
 for (const file of files) run('phone-check.mjs', [file]);

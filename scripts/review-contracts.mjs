@@ -1,6 +1,7 @@
 import fs from "node:fs";
 import path from "node:path";
 import { REQUIRED_META, hasMeta, attrValue, hasAccessibleName } from "./lib/html-checks.mjs";
+import { sensitive } from "./lib/publication.mjs";
 
 const root = process.cwd();
 const htmlFiles = [
@@ -43,6 +44,10 @@ for (const file of htmlFiles) {
   }
   if (!/<link\b[^>]*\brel=["']icon["'][^>]*\bhref=["']data:,["'][^>]*>/i.test(html)) {
     fail(file, "missing blank data favicon link");
+  }
+  const sensitiveHit = sensitive(html);
+  if (sensitiveHit) {
+    fail(file, `shipped page fails publication sensitivity guard: ${sensitiveHit}`);
   }
 
   const ids = new Set([...html.matchAll(/\bid=["']([^"']+)["']/g)].map((m) => m[1]));

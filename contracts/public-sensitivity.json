@@ -1,0 +1,38 @@
+{
+  "rules": [
+    {
+      "kind": "credential",
+      "caseSensitive": false,
+      "pattern": "-----BEGIN (?:[A-Z0-9]+ )*PRIVATE KEY(?: BLOCK)?-----|\\b(?:gh[pousr]_[A-Za-z0-9]{30,}|github_pat_[A-Za-z0-9_]{32,}|(?:AKIA|ASIA)[A-Z0-9]{16}|xox[baprs]-[A-Za-z0-9-]{10,}|AIza[0-9A-Za-z_-]{35}|sk_live_[A-Za-z0-9]{16,}|sk-(?:proj-|live-|test-)?(?=[A-Za-z0-9_-]*\\d)[A-Za-z0-9_-]{18,}|eyJ[A-Za-z0-9_-]{10,}\\.eyJ[A-Za-z0-9_-]{10,}\\.[A-Za-z0-9_-]{10,})\\b|Authorization\\s*:\\s*Bearer\\s+[A-Za-z0-9._~+/=-]{16,}"
+    },
+    {
+      "kind": "URL credentials",
+      "caseSensitive": false,
+      "pattern": "\\b[a-z][a-z0-9+.-]*://[^/\\s\"'<>?#@]+@"
+    },
+    {
+      "kind": "local path",
+      "stripUrls": true,
+      "caseSensitive": true,
+      "pattern": "(?:(?<![A-Za-z0-9._-])/(?:Users|home|Volumes)/[A-Za-z0-9._-]+/|(?<![A-Za-z0-9._-])/root/[A-Za-z0-9._-]+|(?:^|[\\s\"'>])~/(?=[A-Za-z0-9._-])|file:/+[^\\s/\"'<>])"
+    },
+    {
+      "kind": "local path",
+      "stripUrls": true,
+      "caseSensitive": false,
+      "pattern": "[A-Za-z]:[\\\\/]+Users[\\\\/]+[A-Za-z0-9._-]+"
+    },
+    {
+      "kind": "private network",
+      "caseSensitive": false,
+      "pattern": "(?<![A-Za-z0-9_.-])(?<![A-Za-z]/)(?:(?:10|127)\\.(?:25[0-5]|2[0-4]\\d|1?\\d?\\d)|192\\.168|169\\.254|172\\.(?:1[6-9]|2\\d|3[01])|100\\.(?:6[4-9]|[7-9]\\d|1[01]\\d|12[0-7]))(?:\\.(?:25[0-5]|2[0-4]\\d|1?\\d?\\d)){2}(?![\\w.-])|https?://\\[::1\\]|\\bfd[0-9a-f]{2}:[0-9a-f:]+\\b|\\b[a-z0-9-]+\\.(?:ts\\.net|local|internal)\\b|(?:https?://|\\b)localhost(?::\\d+)?\\b"
+    }
+  ],
+  "warnings": [
+    {
+      "kind": "PII",
+      "caseSensitive": false,
+      "pattern": "\\b[A-Za-z0-9._%+-]+@(?!example\\.(?:com|org|net)\\b)[A-Za-z0-9.-]+\\.[A-Za-z]{2,}\\b|(?:\\+1[\\s.-]?)?\\(?\\d{3}\\)?[\\s.-]\\d{3}[\\s.-]\\d{4}\\b"
+    }
+  ]
+}
