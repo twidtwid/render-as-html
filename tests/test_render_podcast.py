@@ -456,3 +456,95 @@ def test_pair_chapter_projection_and_navigation(tmp_path):
         if directory == public:
             assert len(chapter_targets) == len(pkg["chapters"]) - 1
             assert re.findall(r'href="annotated-transcript.html#([^"]+)"', page) == chapter_targets
+
+
+def test_public_pair_serializes_and_preserves_modes(tmp_path):
+    import fcntl
+    import subprocess
+
+    out = tmp_path / "public"
+    out.mkdir()
+    pages = [out / name for name in ("podcast-at-a-glance.html", "annotated-transcript.html")]
+    for page in pages:
+        page.write_text("edited")
+        page.chmod(0o600)
+    with (out / ".podcast.lock").open("w") as lock:
+        fcntl.flock(lock, fcntl.LOCK_EX)
+        with subprocess.Popen([sys.executable, RENDERER, FIXTURE, "--public", "--replace", "-o", out]) as proc:
+            try:
+                proc.wait(timeout=0.5)
+            except subprocess.TimeoutExpired:
+                assert all(p.read_text() == "edited" for p in pages)
+            else:
+                raise AssertionError("writer ignored held directory lock")
+            finally:
+                fcntl.flock(lock, fcntl.LOCK_UN)
+            assert proc.wait(timeout=5) == 0
+    assert [p.stat().st_mode & 0o777 for p in pages] == [0o600, 0o600]
+    assert not list(tmp_path.rglob("*.prior"))
+
+
+def test_rollback_keeps_competing_page_and_prior(tmp_path, monkeypatch):
+    rp = _load_renderer()
+    out = tmp_path / "public"
+    out.mkdir()
+    first = out / "podcast-at-a-glance.html"
+    second = out / "annotated-transcript.html"
+    first.write_text("hand edit")
+    second.write_text("second")
+    replace = rp.os.replace
+
+    def clash(src, dst):
+        if dst == second:
+            other = tmp_path / "other"
+            other.write_text("winner")
+            replace(other, first)
+            raise OSError("second failed")
+        replace(src, dst)
+
+    monkeypatch.setattr(rp.os, "replace", clash)
+    assert rp.main([str(FIXTURE), "--public", "--replace", "-o", str(out)]) == 1
+    assert first.read_text() == "winner"
+    assert not list(out.rglob("*.prior"))
+    assert "hand edit" in [p.read_text() for p in tmp_path.rglob("*.prior")]
+
+
+def test_create_rollback_does_not_unlink_competing_page(tmp_path, monkeypatch):
+    rp = _load_renderer()
+    first = tmp_path / "podcast-at-a-glance.html"
+    link = rp.os.link
+
+    def clash(src, dst):
+        if dst.name == "annotated-transcript.html":
+            other = tmp_path / "other"
+            other.write_text("winner")
+            other.replace(first)
+            raise OSError("second failed")
+        link(src, dst)
+
+    monkeypatch.setattr(rp.os, "link", clash)
+    assert rp.main([str(FIXTURE), "-o", str(tmp_path)]) == 1
+    assert first.read_text() == "winner"
+
+
+def test_failed_restore_retains_private_stage(tmp_path, monkeypatch, capsys):
+    rp = _load_renderer()
+    out = tmp_path / "public"
+    out.mkdir()
+    first = out / "podcast-at-a-glance.html"
+    second = out / "annotated-transcript.html"
+    first.write_text("hand edit")
+    second.write_text("second")
+    replace = rp.os.replace
+
+    def fail(src, dst):
+        if dst == second or src.name.endswith(".prior"):
+            raise OSError("device error")
+        replace(src, dst)
+
+    monkeypatch.setattr(rp.os, "replace", fail)
+    assert rp.main([str(FIXTURE), "--public", "--replace", "-o", str(out)]) == 1
+    assert not list(out.rglob("*.prior"))
+    prior = next(tmp_path.rglob(first.name + ".prior"))
+    assert prior.read_text() == "hand edit"
+    assert str(prior.parent) in capsys.readouterr().err
