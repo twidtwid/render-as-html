@@ -282,16 +282,31 @@ function setBadge() {
   const n = noteCount();
   $('badge').textContent = n === 0 ? 'no notes yet' : n + (n === 1 ? ' slide noted' : ' slides noted');
 }
+function statusContent(html) {
+  // Only carry formatting across the data boundary. Never mount payload nodes.
+  const template = document.createElement('template');
+  template.innerHTML = html;
+  function copy(node) {
+    if (node.nodeType === Node.TEXT_NODE) return document.createTextNode(node.data);
+    const el = ['p', 'strong', 'em', 'ul', 'ol', 'li', 'br', 'b', 'i', 'h3'].includes(node.localName)
+      ? document.createElement(node.localName) : document.createDocumentFragment();
+    for (const child of node.childNodes) el.append(copy(child));
+    return el;
+  }
+  return copy(template.content);
+}
 function slideSVG(s) {
-  const accent = s.accent || '#8a3a1a';
-  return `<svg viewBox="0 0 1600 900" role="img" aria-label="Slide ${view}: ${s.title}">
+  const text = value => String(value).replaceAll('&', '&amp;').replaceAll('<', '&lt;')
+    .replaceAll('>', '&gt;').replaceAll('"', '&quot;');
+  const accent = /^#[0-9a-f]{6}$/i.test(s.accent) ? s.accent : '#8a3a1a';
+  return `<svg viewBox="0 0 1600 900" role="img" aria-label="Slide ${view}: ${text(s.title)}">
     <rect width="1600" height="900" fill="#fffefd"></rect>
     <rect x="0" y="0" width="1600" height="900" fill="#f7f2e8"></rect>
     <rect x="84" y="84" width="1432" height="732" rx="24" fill="#fffefd" stroke="#d9d1c2" stroke-width="3"></rect>
-    <text x="150" y="185" font-family="ui-monospace, SF Mono, Menlo, monospace" font-size="32" letter-spacing="8" fill="#736d62">${s.kicker.toUpperCase()}</text>
-    <text x="150" y="330" font-family="ui-sans-serif, system-ui" font-size="82" font-weight="850" fill="#1a1815">${s.headline}</text>
+    <text x="150" y="185" font-family="ui-monospace, SF Mono, Menlo, monospace" font-size="32" letter-spacing="8" fill="#736d62">${text(s.kicker.toUpperCase())}</text>
+    <text x="150" y="330" font-family="ui-sans-serif, system-ui" font-size="82" font-weight="850" fill="#1a1815">${text(s.headline)}</text>
     <rect x="152" y="390" width="540" height="12" rx="6" fill="${accent}"></rect>
-    <foreignObject x="150" y="455" width="620" height="210"><div xmlns="http://www.w3.org/1999/xhtml" style="font:34px/1.3 system-ui;color:#4a443c">${s.body}</div></foreignObject>
+    <foreignObject x="150" y="455" width="620" height="210"><div xmlns="http://www.w3.org/1999/xhtml" style="font:34px/1.3 system-ui;color:#4a443c">${text(s.body)}</div></foreignObject>
     <rect x="930" y="254" width="390" height="390" rx="24" fill="${accent}" opacity=".12"></rect>
     <circle cx="1125" cy="449" r="128" fill="${accent}" opacity=".72"></circle>
     <path d="M1062 456l46 46 92-118" fill="none" stroke="#fffefd" stroke-width="24" stroke-linecap="round" stroke-linejoin="round"></path>
@@ -311,7 +326,11 @@ function renderSlide() {
   $('slide-kicker').textContent = 'Slide ' + String(view).padStart(2, '0') + ' of ' + slides.length;
   $('slide-title').textContent = s.title;
   $('duration').textContent = s.time ? s.time + ' spoken' : '';
-  $('track').innerHTML = s.lines.map(line => '<p>' + line + '</p>').join('');
+  $('track').replaceChildren(...s.lines.map(line => {
+    const p = document.createElement('p');
+    p.textContent = line;
+    return p;
+  }));
   $('note').dataset.slideId = s.id;
   $('note').value = notes[s.id] || '';
   $('saved').textContent = saveStatus;
@@ -418,7 +437,7 @@ async function unlock(pass, quiet=false) {
     loadNotes();
     $('brand').textContent = DATA.deck.title;
     $('status-kicker').textContent = DATA.deck.version + ' · for ' + DATA.deck.recipient;
-    $('status-body').innerHTML = DATA.statusHtml;
+    $('status-body').replaceChildren(statusContent(DATA.statusHtml));
     try { sessionStorage.setItem(SKEY, pass); } catch { /* Unlock again on reload. */ }
     document.body.classList.remove('locked');
     boot();

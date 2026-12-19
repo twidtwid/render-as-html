@@ -1,6 +1,8 @@
 #!/usr/bin/env node
 // Trusted local candidates only: lint the entire set before executing any scripts.
 import path from 'node:path';
+import fs from 'node:fs';
+import { checkDirectory } from './lib/local-files.mjs';
 import { fileURLToPath } from 'node:url';
 import { spawnSync } from 'node:child_process';
 import { pair } from './lib/publication.mjs';
@@ -37,6 +39,19 @@ for (const file of [...files]) {
   }
 }
 
+const baselineFor = file => file === first ? prior : path.join(path.dirname(prior), path.basename(file));
+const inputs = new Set(files);
+if (prior) for (const file of files) inputs.add(baselineFor(file));
+try {
+  for (const file of inputs) {
+    checkDirectory(file);
+    if (!fs.lstatSync(file).isFile()) throw Error('Expected regular files for all candidates and priors');
+  }
+} catch (error) {
+  console.error('validate: ' + error.message);
+  process.exit(2);
+}
+
 function run(script, args) {
   const src = fileURLToPath(new URL(script, import.meta.url));
   const result = spawnSync(process.execPath, [src, ...args], { stdio: 'inherit' });
@@ -44,8 +59,7 @@ function run(script, args) {
 }
 if (prior) {
   for (const file of files) {
-    const baseline = file === first ? prior : path.join(path.dirname(prior), path.basename(file));
-    run('lint-artifact.mjs', [...flags, '--against', baseline, file]);
+    run('lint-artifact.mjs', [...flags, '--against', baselineFor(file), file]);
   }
 } else run('lint-artifact.mjs', [...flags, ...files]);
 for (const file of files) run('phone-check.mjs', [file]);

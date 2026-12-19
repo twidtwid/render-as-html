@@ -1,8 +1,9 @@
 # Quality gates for render-as-html. `make check` is THE pre-push answer to
 # "does the repo pass?" — CI runs exactly this.
 SHELL := /bin/bash
+PYTEST := uv run --isolated --with pytest==9.2.0 python -m pytest
 
-.PHONY: sync generated check test perf tokens versions contracts lint-examples phone browser-tasks
+.PHONY: sync generated check test test-phone perf tokens versions contracts lint-examples phone browser-tasks
 
 sync:
 	node scripts/sync-generated.mjs --write
@@ -14,7 +15,10 @@ check: generated test perf tokens versions contracts lint-examples
 	@echo "make check: all gates green"
 
 test:
-	uv run --with pytest==9.2.0 pytest tests/ -q
+	$(PYTEST) tests/ -q
+
+test-phone:
+	$(PYTEST) tests/test_phone_check.py -q
 
 perf:
 	uv run python scripts/perf_harness.py --check --no-report
@@ -40,7 +44,7 @@ lint-examples:
 # Phone-width check of every example (375px: sideways scroll, controls that
 # zoom iOS). Needs a local Chrome, so it is not part of `check`/CI.
 phone:
-	@fail=0; for f in index.html examples/*.html; do node scripts/phone-check.mjs $$f || fail=1; done; exit $$fail
+	@fail=0; for f in index.html examples/*.html; do node scripts/phone-check.mjs "$$f" || fail=1; done; exit $$fail
 
 BROWSER_TASK_FLAGS ?=
 browser-tasks:

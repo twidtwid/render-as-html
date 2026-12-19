@@ -13,6 +13,27 @@ export async function roundTripTasks(open, check) {
     field.dispatchEvent(new frame.Event(event, { bubbles: true }));
   }
 
+  for (const [name, fn] of [['timeline', 'highlightText'], ['execution-log', 'mark']]) {
+    frame = await open('examples/' + name + '.html', 375, 812);
+    if (name === 'timeline') {
+      const storage = frame.Storage.prototype;
+      const getItem = storage.getItem;
+      storage.getItem = () => { throw Error('denied'); };
+      try {
+        equal('storage denied preserves timeline', frame.safeSessionJson('collapseState', {}), {});
+      } finally {
+        storage.getItem = getItem;
+      }
+    }
+    const box = frame.document.createElement('div');
+    const sample = 'R&D <draft> [東京]';
+    for (const term of ['&', '<', '[東京]', 'amp']) {
+      box.innerHTML = frame[fn](sample, term);
+      equal(name + ' literal text', box.textContent, sample);
+      equal(name + ' literal mark', box.querySelector('mark')?.textContent || '', term === 'amp' ? '' : term);
+    }
+  }
+
   async function denied(button, selector) {
     const out = get(selector);
     let attempted;
@@ -108,6 +129,11 @@ export async function roundTripTasks(open, check) {
   try {
     await deck(testId);
     const [first, second] = payload.slides;
+    const box = frame.document.createElement('div');
+    box.innerHTML = frame.slideSVG({...first, headline: 'A <draft> & B', title: '" quoted'});
+    equal('slide data stays text', box.querySelector('draft') === null && box.textContent.includes('A <draft> & B'), true);
+    box.replaceChildren(frame.statusContent('<p id="extra"><strong>label</strong><button>plain</button></p>'));
+    equal('status formatting only', box.innerHTML, '<p><strong>label</strong>plain</p>');
     const storage = frame.Storage.prototype;
     const write = storage.setItem;
     storage.setItem = function(k, v) {
