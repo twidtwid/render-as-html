@@ -220,10 +220,6 @@ def test_rendered_briefing_structurally_matches_canonical_example(tmp_path):
         # matched via the combined "folder-tab active" token check, but kept
         # here defensively per the plan's original allowlist.
         "active",
-        # Term-category dot variant (.term-row .dot.article): dot_class() emits
-        # it only when the package has book/article terms; the fixture has none
-        # (Concepts/People/Tools only). Data-dependent, not structural drift.
-        "article",
         # Regex artifact, not a selector: "editorial.html" inside a CSS comment
         # in the example's <style> matches the \.token pattern.
         "html",
@@ -327,7 +323,9 @@ def test_transcript_tools_and_copy_prompts(tmp_path):
     # The examples carry the same scripts as the renderer.
     example = (REPO / "examples" / "podcast.html").read_text(encoding="utf-8")
     assert rp.COPY_PROMPT_JS.strip() in example and rp.BRIEFING_JS.strip() in example
-    assert rp.TRANSCRIPT_JS.strip() in (REPO / "examples" / "podcast-transcript.html").read_text(encoding="utf-8")
+    transcript_example = (REPO / "examples" / "podcast-transcript.html").read_text(encoding="utf-8")
+    copy_function = rp.COPY_PROMPT_JS[rp.COPY_PROMPT_JS.index("function copyPrompt"):].strip()
+    assert copy_function in transcript_example and rp.TRANSCRIPT_JS.strip() in transcript_example
 
 
 def test_one_speaker_and_reserved_anchors(tmp_path):
@@ -454,7 +452,8 @@ def test_pair_chapter_projection_and_navigation(tmp_path):
         assert "private" not in island and "notes" not in island["turns"][0]
         assert "NOT-FOR-PUBLICATION" not in page and "/Users/" not in page
     briefing = (public / "podcast-at-a-glance.html").read_text()
-    assert "Second Host (host)" in briefing and ">Second Host</div>" in briefing
+    assert '<li class="person-pill" data-role="host"><span class="role-tag">Host</span>Second Host</li>' in briefing
+    assert ">Second Host</div>" in briefing
     assert "rail and search" not in briefing
     for directory, first, second in [(public, "podcast-at-a-glance.html", "annotated-transcript.html"),
                                      (REPO / "examples", "podcast.html", "podcast-transcript.html")]:
@@ -467,7 +466,14 @@ def test_pair_chapter_projection_and_navigation(tmp_path):
         chapter_targets = [t for t in targets if t != "main"]
         if directory == public:
             assert len(chapter_targets) == len(pkg["chapters"]) - 1
-            assert re.findall(r'href="annotated-transcript.html#([^"]+)"', page) == chapter_targets
+            # The chapter map lists every mapped chapter twice (SVG segment, then
+            # pill), both in transcript order, and nothing else links a chapter.
+            links = re.findall(r'href="annotated-transcript.html#([^"]+)"', page)
+            segments = re.findall(r'<a class="chapter-seg" href="annotated-transcript.html#([^"]+)"', page)
+            pills = re.findall(r'<a class="chapter-pill" href="annotated-transcript.html#([^"]+)"', page)
+            assert segments == pills and links == segments + pills
+            assert sorted(pills) == sorted(chapter_targets)
+            assert pills[:3] == ["ch-thesis", "chapter-4", "chapter-5"]  # turn order, ties in package order
 
 
 def test_public_pair_serializes_and_preserves_modes(tmp_path):
@@ -620,3 +626,251 @@ def test_hero_illo_renders_safe_data_uri_and_rejects_svg_or_remote(tmp_path):
         priv_out = tmp_path / ("priv_" + ("svg" if "svg" in bad else "url"))
         assert rp.main([str(bad_src), "-o", str(priv_out)]) == 0
         assert "hero-illo" not in (priv_out / "podcast-at-a-glance.html").read_text(encoding="utf-8")
+
+
+# ── Rich briefing: masthead, chapter map, pins, filters, composer ──────────
+
+BANNED_CHROME = (
+    "Copy turn", "audio navigation", "overflow: auto", "max-height: 360px", "TOPIC LENSES", "Topic Lenses",
+    "Conversation arc", "CONVERSATION ARC", "Who's talking", "WHO'S TALKING", "AT A GLANCE", "Speaker share",
+    "Built for",
+)
+TINY_PNG = "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII="
+
+
+def _render(work, pkg=None):
+    """Render the fixture (or a changed copy) into work/out. Returns (module, briefing, transcript)."""
+    rp = _load_renderer()
+    work.mkdir(parents=True, exist_ok=True)
+    source = FIXTURE
+    if pkg is not None:
+        source = work / "episode.package.json"
+        source.write_text(json.dumps(pkg), encoding="utf-8")
+    out = work / "out"
+    assert rp.main([str(source), "-o", str(out)]) == 0
+    return rp, (out / "podcast-at-a-glance.html").read_text(encoding="utf-8"), \
+        (out / "annotated-transcript.html").read_text(encoding="utf-8")
+
+
+def test_no_banned_chrome_strings(tmp_path):
+    _, briefing, transcript = _render(tmp_path)
+    pages = {
+        "podcast-at-a-glance.html": briefing,
+        "annotated-transcript.html": transcript,
+        "examples/podcast.html": (REPO / "examples/podcast.html").read_text(encoding="utf-8"),
+        "examples/podcast-transcript.html": (REPO / "examples/podcast-transcript.html").read_text(encoding="utf-8"),
+        "bin/render-podcast": RENDERER.read_text(encoding="utf-8"),
+    }
+    for name, text in pages.items():
+        for banned in BANNED_CHROME:
+            assert banned not in text, f"{name}: banned chrome string {banned!r}"
+
+
+def test_masthead_sits_above_the_grid(tmp_path):
+    _, briefing, _ = _render(tmp_path)
+    start = briefing.index('<header class="masthead">')
+    masthead = briefing[start:briefing.index("</header>", start)]
+    assert start < briefing.index('<div class="studio">')
+    assert '<p class="kicker">Files of Record (fictional) · 2026-04-12 · 47 min</p>' in masthead
+    assert "<h1>The instrument you keep</h1>" in masthead and briefing.count("<h1") == 1
+    assert '<p class="summary">A fictional episode' in masthead
+    assert '<li class="person-pill" data-role="host"><span class="role-tag">Host</span>Mara Ito</li>' in masthead
+    assert '<li class="person-pill" data-role="guest"><span class="role-tag">Guest</span>Vikram Shah</li>' in masthead
+    # The old left rail is gone: main column and inspector only.
+    assert "col-episode" not in briefing and "episode-hero" not in briefing
+
+
+def test_long_title_and_missing_fields_degrade_cleanly(tmp_path):
+    pkg = json.loads(FIXTURE.read_text(encoding="utf-8"))
+    pkg["episode"]["short_title"] = "A very long episode title that keeps going well past sixty-four characters in all"
+    for key in ("hosts", "guests", "description", "published_at", "duration_seconds", "podcast_title"):
+        pkg["episode"].pop(key, None)
+    _, briefing, _ = _render(tmp_path, pkg)
+    assert "<h1 data-long>" in briefing
+    for absent in ('class="kicker"', 'class="summary"', 'class="people-strip"', 'class="card profile-card"',
+                   'class="chapter-axis"'):
+        assert absent not in briefing, absent
+
+
+def test_thesis_card_and_illo_showcase(tmp_path):
+    _, briefing, _ = _render(tmp_path / "plain")
+    showcase = briefing[briefing.index('<div class="showcase">'):briefing.index('<section class="card chapter-map">')]
+    assert '<section class="card thesis-card">' in showcase and "hero-illo" not in briefing
+    example = (REPO / "examples/podcast.html").read_text(encoding="utf-8")
+    thesis_rule = example[example.index(".thesis-card {"):example.index("}", example.index(".thesis-card {"))]
+    assert "border-left: 4px solid var(--accent);" in thesis_rule
+    # With an illo the two sit side by side from 821px. Without one there is no second column.
+    side_by_side = "@media (min-width: 821px) { .showcase { grid-template-columns:"
+    assert side_by_side not in briefing
+    pkg = json.loads(FIXTURE.read_text(encoding="utf-8"))
+    pkg["illo"] = {"src": TINY_PNG}
+    _, with_illo, _ = _render(tmp_path / "illo", pkg)
+    assert side_by_side in with_illo
+    assert with_illo.index('<section class="card thesis-card">') < with_illo.index('<figure class="card hero-illo">') \
+        < with_illo.index('<section class="card chapter-map">')
+
+
+def test_chapter_map_is_proportional_and_deterministic(tmp_path):
+    import re
+    rp = _load_renderer()
+    pkg = json.loads(FIXTURE.read_text(encoding="utf-8"))
+    pkg["turns"] = pkg["turns"] + pkg["turns"]            # 12 turns
+    pkg["chapters"][1]["turn_index"] = 1                   # spans: 1, 3 and 8 turns
+    card = rp.render_chapter_map(pkg, "47 min")
+    assert card == rp.render_chapter_map(pkg, "47 min")
+    assert [span["turns"] for span in rp.chapter_spans(pkg)] == [1, 3, 8]
+    rects = [(float(x), float(w)) for x, w in re.findall(r'<rect x="([\d.]+)" y="0" width="([\d.]+)" height="40"/>', card)]
+    widths = [w for _, w in rects]
+    assert len(rects) == 3 and widths[0] < widths[1] < widths[2]
+    assert abs(widths[2] / widths[1] - 8 / 3) < 0.01
+    assert abs(rects[-1][0] + widths[-1] - 1000) < 0.2    # the bar is filled edge to edge
+    assert all(abs(b[0] - (a[0] + a[1]) - 4) < 0.11 for a, b in zip(rects, rects[1:]))
+    assert 'data-readout="02 · Apps vs instruments · 08:30 · 3 turns"' in card
+    assert 'aria-label="Chapter 1: The thesis, 00:00, 1 turn"' in card
+    assert '<a class="chapter-pill" href="annotated-transcript.html#ch-roundtrip" data-chapter="3">' in card
+    assert '<div class="chapter-axis"><span>00:00</span><span>47 min</span></div>' in card
+    assert "3 chapters · 12 turns" in card
+    # A chapter with no turns of its own still gets a visible, selectable segment.
+    pkg["chapters"].append({"turn_index": 1, "title": "Same turn", "anchor_id": "ch-same"})
+    tiny = rp.render_chapter_map(pkg)
+    assert min(float(w) for w in re.findall(r'width="([\d.]+)" height="40"', tiny)) >= 30
+    # No mapped chapter: no card, and the page still renders.
+    pkg["chapters"] = []
+    assert rp.render_chapter_map(pkg) == ""
+    _, briefing, _ = _render(tmp_path, pkg)
+    assert 'class="card chapter-map"' not in briefing and 'id="composer"' in briefing
+
+
+def test_takeaways_lead_in_and_pins():
+    rp = _load_renderer()
+    assert rp.split_lead("Memory is the moat. Teams that keep one file recover faster.") == \
+        ("Memory is the moat.", "Teams that keep one file recover faster.")
+    assert rp.split_lead("Ship the file: a link beats a screenshot.") == ("Ship the file:", "a link beats a screenshot.")
+    for whole in (
+        "One sentence only, with nothing after it.",
+        "Costs fell a lot, e.g. Storage dropped by half in a year.",
+        "Per researcher M. Sato the format matters more than the content.",
+        "Yes. No.",                                        # too short to stand alone
+        "Version 2.5 shipped without the export step",
+    ):
+        assert rp.split_lead(whole) == ("", whole), whole
+    html = rp.render_takeaways(["Memory is the moat. Teams <win>.", {"takeaway": "Plain one."}])
+    assert html.count('class="takeaway-tile"') == 2
+    assert "<p><strong>Memory is the moat.</strong> Teams &lt;win&gt;.</p>" in html
+    assert "<p>Plain one.</p>" in html
+    assert 'class="pin-btn" data-pin="takeaway:2" aria-pressed="false" aria-label="Pin takeaway 2">+ pin</button>' in html
+
+
+def test_claims_topic_filter_needs_two_topics():
+    rp = _load_renderer()
+    claims = [{"topic": "A & B", "claim": "x", "evidence": "e"}, {"topic": "C", "claim": "y"}, {"topic": "A & B", "claim": "z"}]
+    row, cards = rp.render_claims(claims)
+    assert 'class="chip-row claim-filter"' in row
+    assert 'data-topic="" aria-pressed="true">All <span class="count">3</span>' in row
+    assert 'data-topic="A &amp; B" aria-pressed="false">A &amp; B <span class="count">2</span>' in row
+    assert cards.count('class="claim-card"') == 3 and cards.count('data-topic="A &amp; B"') == 2
+    assert cards.count('class="copy-quote"') == 3 and 'data-pin="claim:3"' in cards
+    assert '<p class="evidence"><strong>Evidence:</strong> e</p>' in cards and cards.count('class="evidence"') == 1
+    row, cards = rp.render_claims([{"topic": "Only", "claim": "x"}, {"topic": "Only", "claim": "y"}])
+    assert row == "" and cards.count('class="claim-card"') == 2
+
+
+def test_entity_inspector_search_chips_and_bar(tmp_path):
+    import re
+    pkg = json.loads(FIXTURE.read_text(encoding="utf-8"))
+    pkg["terms"] += [
+        {"category": "company", "name": "Example Co", "notes": "n"},
+        {"category": "organization", "name": "Example Org", "notes": "n"},
+        {"category": "book", "name": "A Book", "notes": "n"},
+        {"category": "article", "name": "An Article", "notes": "n"},
+        {"category": "unknown-kind", "name": "Odd", "notes": "n"},
+    ]
+    _, briefing, _ = _render(tmp_path / "all", pkg)
+    aside = briefing[briefing.index('<aside class="col-inspector"'):briefing.index("</aside>")]
+    assert '<input type="search" id="term-search"' in aside and 'aria-label="Search terms"' in aside
+    chip = r'class="chip" data-cat="([a-z]+)" aria-pressed="(true|false)">([^<]+) <span class="count">(\d+)</span>'
+    assert re.findall(chip, aside) == [
+        ("all", "true", "All", "9"), ("person", "false", "People", "1"), ("organization", "false", "Organizations", "2"),
+        ("concept", "false", "Concepts", "2"), ("tool", "false", "Tools", "2"), ("reading", "false", "Books &amp; articles", "2"),
+    ]
+    bar = re.search(r'<svg class="cat-bar"[^>]*aria-label="([^"]+)">(.*?)</svg>', aside, re.S)
+    assert bar[1] == "Terms by category: 1 People, 2 Organizations, 2 Concepts, 2 Tools, 2 Books &amp; articles"
+    assert re.findall(r'<rect data-cat="([a-z]+)"', bar[2]) == ["person", "organization", "concept", "tool", "reading"]
+    assert re.findall(r'<p class="group-label">([^<]+)</p>', aside) == [
+        "People", "Organizations", "Concepts", "Tools", "Books &amp; articles"]
+    assert re.findall(r'data-pin="term:(\d+)"', aside) == [str(n) for n in range(1, 10)]
+    # The bio card and read-next follow the inspector card in the same rail.
+    assert aside.index('id="term-search"') < aside.index('class="card profile-card"') < aside.index('class="next-list"')
+    # Only groups with terms get a chip.
+    _, plain, _ = _render(tmp_path / "plain")
+    assert re.findall(r'class="chip" data-cat="([a-z]+)"', plain) == ["all", "person", "concept", "tool"]
+
+
+def test_composer_markup_and_script_contract(tmp_path):
+    import re
+    rp, briefing, transcript = _render(tmp_path)
+    main = briefing[briefing.index('<div class="col-main">'):briefing.index('<aside class="col-inspector"')]
+    composer = main[main.index('<section class="card composer" id="composer"'):]
+    assert composer.count("<section") == 1                 # the composer is the last card of the main column
+    assert re.findall(r'data-preset="([^"]+)"', composer) == ["Deep-dive", "Fact-check", "Action plan", "Write memo"]
+    for needle in ('<ul class="pin-tray" id="pin-tray"', 'id="pin-empty"', '<textarea class="composer-note" id="composer-note"',
+                   '<label class="composer-label" for="composer-note">', 'id="composer-copy">Copy follow-up prompt</button>',
+                   'id="composer-clear" hidden>'):
+        assert needle in composer, needle
+    assert '<a class="composer-jump" id="composer-jump" href="#composer" hidden>' in briefing
+    assert '<template id="pin-chip-template"><li class="pin-chip">' in briefing
+    assert "composer" not in transcript and "pin-btn" not in transcript
+    js = rp.BRIEFING_JS
+    # One prompt through the shared helper: single-line state JSON, fallback only on a clipboard error.
+    assert "copyPrompt(copy, 'write a follow-up from these pinned briefing items.'" in js
+    assert "function copyPrompt(button, action, state, request)" in rp.COPY_PROMPT_JS
+    assert r"'BEGIN ARTIFACT STATE DATA\n' + stateJSON(state) + '\nEND ARTIFACT STATE DATA" in rp.COPY_PROMPT_JS
+    assert rp.COPY_PROMPT_JS.count("out.hidden = false") == 1
+    assert rp.COPY_PROMPT_JS.index(".catch(") < rp.COPY_PROMPT_JS.index("out.hidden = false")
+    # Storage is always guarded.
+    lines = [line.strip() for line in js.splitlines() if "localStorage." in line]
+    assert len(lines) == 2 and all(line.startswith("try {") and line.endswith("catch (e) {}") for line in lines)
+    # '/' focuses the term search, Escape clears it.
+    assert "event.key !== '/'" in js and "event.key === 'Escape'" in js and "field.focus()" in js
+    # Every id the script looks up exists in the page.
+    wanted = re.findall(r"getElementById\('([^']+)'\)", js)
+    assert len(wanted) >= 8 and all(f'id="{name}"' in briefing for name in wanted)
+
+
+def _contrast(a: str, b: str) -> float:
+    def lum(hex_color):
+        channels = [int(hex_color[i:i + 2], 16) / 255 for i in (1, 3, 5)]
+        r, g, bl = [c / 12.92 if c <= 0.03928 else ((c + 0.055) / 1.055) ** 2.4 for c in channels]
+        return 0.2126 * r + 0.7152 * g + 0.0722 * bl
+    hi, lo = sorted((lum(a), lum(b)), reverse=True)
+    return (hi + 0.05) / (lo + 0.05)
+
+
+def test_pressed_controls_keep_aa_contrast_on_hover():
+    """Regression: hovering a pressed speaker chip gave accent text on the ink
+    ground (#8a3a1a on #1a1815, 2.28:1). A pressed control keeps paper text on
+    hover, on a ground that meets WCAG AA in light and in dark."""
+    import re
+    rp = _load_renderer()
+    example = (REPO / "examples/podcast.html").read_text(encoding="utf-8")
+    transcript_example = (REPO / "examples/podcast-transcript.html").read_text(encoding="utf-8")
+    light = dict(re.findall(r"--([a-z0-9-]+):(#[0-9a-f]{6})", example[example.index(":root {"):example.index("--font-serif")]))
+    dark = dict(re.findall(r"--([a-z0-9-]+):(#[0-9a-f]{6})", rp.DARK_CLASS_BLOCK))
+    assert round(_contrast("#8a3a1a", "#1a1815"), 2) == 2.28        # the measured bug
+    rules = {
+        '.t-tools button[aria-pressed="true"]:hover:enabled': (rp.TRANSCRIPT_CSS, transcript_example),
+        '.chip[aria-pressed="true"]:hover': (example,),
+        '.pin-btn[aria-pressed="true"]:hover': (example,),
+    }
+    for selector, sheets in rules.items():
+        for sheet in sheets:
+            body = re.search(re.escape(selector) + r"\s*\{([^}]*)\}", sheet)
+            assert body, selector
+            color = re.search(r"(?<![-\w])color:\s*var\(--([a-z0-9-]+)\)", body[1])[1]
+            ground = re.search(r"background:\s*var\(--([a-z0-9-]+)\)", body[1])[1]
+            assert color == "paper" and "opacity" not in body[1]
+            for theme in (light, dark):
+                assert _contrast(theme[color], theme[ground]) >= 4.5, (selector, ground)
+    # The plain hover rule still sets accent text; the pressed rule outranks it.
+    assert ".t-tools button:hover:enabled { border-color: var(--accent); color: var(--accent); }" in rp.TRANSCRIPT_CSS
+

@@ -720,15 +720,30 @@ Both files are standalone source documents:
 - No `og:image`, `twitter:image` or `summary_large_image` without a real hosted sibling thumbnail.
 - They embed the **same** package JSON (`episode_dir` cut to its basename), or the same public projection, as `<script type="application/json" id="episode-data">`, escaping `<`, `>` and `&` so `</script>` cannot end the island.
 
-CSS: `examples/podcast.html` marks `scaffold:podcast-shared-css` (both pages) and `scaffold:podcast-briefing-css` (briefing only). Transcript CSS and page scripts live in the renderer; never repeat a shared rule there.
+CSS: `examples/podcast.html` marks `scaffold:podcast-shared-css` (both pages) and `scaffold:podcast-briefing-css` (briefing only). Transcript CSS and page scripts live in the renderer; never repeat a shared rule there. The examples carry the renderer's scripts verbatim.
 
 ## Briefing layout
 
-Three zones at `min-width: 1181px`: left rail (hero, host and guest cards), center (thesis, takeaways, claims), right inspector (terms, then read-next). Under `1181px` the inspector drops below the center and its toggle hides. Under `821px`, one column.
+A full-width masthead, then two zones at `min-width: 1181px`: main column and a sticky inspector rail (`--rail-w: 21rem`). Under `1181px` the inspector drops below the main column and its toggle hides. `<main id="main">` wraps the masthead and the grid.
 
-Required: topbar (brand, folder tabs, hide-sidebar toggle, theme toggle); hero (kicker, serif `h1`, one-sentence summary, meta row); host and guest cards when data exists; thesis pull-quote from `bottom_line` (italic serif, left-aligned, no accent bar); numbered takeaways in one column, no tile grid; claim cards (topic, claim, Evidence line, copy-as-prompt); terms grouped People / Organizations / Concepts / Tools / Books and articles; read-next list.
+Required, in order:
 
-Compact: card gap near `0.6rem`, padding near `0.9rem 1.05rem 1rem`, no tall gap between thesis and takeaways.
+- Topbar: brand, folder tabs, hide-sidebar toggle, theme toggle.
+- Masthead: kicker (podcast title · date · duration), display serif `h1` (`data-long` over 64 characters), summary, one pill per host and guest.
+- Thesis card from `bottom_line`: warm tint, accent left border, italic serif. With `illo{src,caption,credit}` (inline JPEG, PNG or WebP data URI) the framed hero illo sits beside it from `821px`; without one, a single column.
+- Chapter map: inline SVG, one linked segment per mapped chapter, as wide as its share of turns (4% floor), in turn order. Hover or focus fills the readout (title, timestamp, turn count). Pills repeat the links. No chapters, no card.
+- Takeaways (`.takeaway-tile`): number, first sentence bold when a second follows (`split_lead`), `+ pin`.
+- Claims (`.claim-card`): topic chips when there are two or more topics, claim, left-bordered Evidence callout, `+ pin`, copy-as-prompt.
+- Follow-up composer (`#composer`, last in the main column): tray of pinned items with remove buttons, four presets, note, "Copy follow-up prompt". A floating pill jumps to it while something is pinned and it is off screen.
+- Inspector: `#term-search` (`/` focuses, Escape clears), category chips with live counts (only groups that have terms), category bar, terms grouped People / Organizations / Concepts / Tools / Books and articles with `+ pin`, host and guest bios, read-next.
+
+Rules:
+
+- State lives in attributes (`aria-pressed`, `hidden`, `data-*`), not classes. Colors by category come from `data-cat`.
+- Every class the example styles must appear in fixture output; JS-built markup comes from a `<template>`.
+- A pressed chip or pin keeps `--paper` text on hover. Accent text on an `--ink` ground fails AA.
+- The composer prompt goes through `copyPrompt` (one line of `stateJSON`); the fallback field shows only on a clipboard error. Pins, preset and note persist in `localStorage` inside `try/catch`.
+- Hero illo CSS ships only with an illo.
 
 ## Transcript layout
 
@@ -760,7 +775,7 @@ Folder tabs keep the same X position on both pages.
 
 ## Scroll and footer
 
-- The inspector is sticky only on the wide layout, as a bounded scrollbox: `max-height: calc(100dvh - <topbar>)`, `overflow-y: auto`, `overscroll-behavior: contain`. The left rail does the same from the two-column breakpoint.
+- The inspector is sticky only on the wide layout, as a bounded scrollbox: `max-height: calc(100dvh - <topbar>)`, `overflow-y: auto`, `overscroll-behavior: contain`.
 - The colophon footer follows the main grid as a sibling. Never put it in the grid with `grid-column: 1 / -1`; sticky rails can paint over it.
 
 ## Avoid
