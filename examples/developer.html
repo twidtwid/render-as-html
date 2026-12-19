@@ -429,14 +429,14 @@ tr.del .diff-sign { color: var(--critical-bd); }
 .kw   { color: #8a3a1a; font-weight: 600; }         /* keyword */
 .fn   { color: #2f6fb3; }                            /* function */
 .str  { color: #2f7d44; }                            /* string */
-.rx   { color: #c2901a; font-weight: 600; }          /* regex / special */
+.rx   { color: var(--warn); font-weight: 600; }          /* regex / special */
 .cm   { color: var(--muted); font-style: italic; }   /* comment */
 .op   { color: var(--muted); }                       /* operator */
 .num  { color: #6b4fa0; font-variant-numeric: tabular-nums; } /* number */
 .prop { color: #1a6b6b; }                            /* property/method */
 .cls  { color: #5b4a98; }                            /* CSS selector/class */
 .val  { color: #8a6020; }                            /* CSS value */
-.var  { color: #c2901a; }                            /* CSS variable name */
+.var  { color: var(--warn); }                            /* CSS variable name */
 .hex  { color: #2f7d44; }                            /* hex color */
 
 @media (prefers-color-scheme: dark) {

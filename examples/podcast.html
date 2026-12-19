@@ -247,6 +247,8 @@ body.inspector-hidden #inspector-toggle .il-show { display: inline; }
   html { scroll-behavior: auto; }
   *, *::before, *::after { transition: none !important; animation: none !important; }
 }
+.skip-link { position: fixed; top: .5rem; left: .5rem; z-index: 9999; padding: .5rem .9rem; background: var(--ink); color: var(--paper); font: 600 13px/1.2 var(--font-sans); text-decoration: none; border-radius: 4px; opacity: 0; pointer-events: none; transform: translateY(-120%); }
+.skip-link:focus, .skip-link:focus-visible { opacity: 1; pointer-events: auto; transform: translateY(0); outline: 2px solid var(--accent); outline-offset: 2px; }
 @media print {
   :root[data-theme] {
     --paper:#fff; --paper-tint:#f3f3f3; --paper-card:#fff;
@@ -257,7 +259,7 @@ body.inspector-hidden #inspector-toggle .il-show { display: inline; }
   }
   body { padding-top: 0; }
   .topbar { position: static; }
-  .folder-tabs, #inspector-toggle, #theme-toggle, .copy-quote, .prompt-fallback { display: none !important; }
+  .skip-link, .folder-tabs, #inspector-toggle, #theme-toggle, .copy-quote, .prompt-fallback { display: none !important; }
 }
 /* scaffold:podcast-shared-css:end */
 /* scaffold:podcast-briefing-css:begin */
@@ -488,6 +490,7 @@ body.inspector-hidden #inspector-toggle .il-show { display: inline; }
 </style>
 </head>
 <body>
+<a class="skip-link" href="#main">Skip to content</a>
 
 <!-- TOPBAR -->
 <header class="topbar">
@@ -534,7 +537,7 @@ body.inspector-hidden #inspector-toggle .il-show { display: inline; }
   </aside>
 
   <!-- ── CENTER: thesis → takeaways → claims (compact) ──────────────── -->
-  <main class="col-main">
+  <main class="col-main" id="main">
 
     <section class="card thesis-card">
       <p class="card-title">The thesis</p>
@@ -681,7 +684,7 @@ body.inspector-hidden #inspector-toggle .il-show { display: inline; }
 
 <!-- COLOPHON: lives OUTSIDE the .studio grid (editorial footer invariant) -->
 <footer class="colophon">
-  <span class="path">examples/podcast.html · v2.8.2 · fictional episode for the gallery</span>
+  <span class="path">examples/podcast.html · v3.0.0 · fictional episode for the gallery</span>
   <a href="https://x.com/trq212/status/2052809885763747935" target="_blank" rel="noopener noreferrer">the unreasonable effectiveness of HTML</a>
 </footer>
 

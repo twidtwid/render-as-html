@@ -22,7 +22,7 @@ from urllib.parse import urlsplit, unquote
 from pathlib import Path
 
 # Must match SKILL.md frontmatter — enforced by scripts/check-versions.mjs
-VERSION = "2.8.2"
+VERSION = "3.0.0"
 
 # Resolve the template path against the repo root (this script lives in <repo>/bin/).
 # Allows the CLI to work from any cwd and from any clone location, with an env
@@ -139,7 +139,7 @@ def public_package(pkg, allow_sensitive: list[str] | tuple[str, ...] = ()):
 def chapter_map(pkg):
     turns = pkg.get("turns") or []
     indices = {t["id"]: i for i, t in enumerate(turns) if t.get("id")}
-    used = {"episode-data", "theme-toggle", "inspector-toggle", "quote-out", "t-search", "t-count",
+    used = {"main", "episode-data", "theme-toggle", "inspector-toggle", "quote-out", "t-search", "t-count",
             "t-prev", "t-next", "t-clear", "t-speaker-clear"}
     chapters = []
     for pos, chapter in enumerate(pkg.get("chapters") or [], 1):
@@ -727,6 +727,7 @@ def render_transcript(package_path: Path, pkg: dict | None = None, style_block: 
 {style_block}
 </head>
 <body>
+<a class="skip-link" href="#main">Skip to content</a>
 {episode_data_island(pkg)}
 
 <header class="topbar">
@@ -755,7 +756,7 @@ def render_transcript(package_path: Path, pkg: dict | None = None, style_block: 
       {"".join(rail_items)}
     </ol>
   </aside>
-  <main class="transcript-body">
+  <main class="transcript-body" id="main">
     <h1 class="sr-only">Annotated transcript: {esc(title)}</h1>
     {tools}
     {"".join(body_parts)}
@@ -912,6 +913,7 @@ def render_briefing(package_path: Path, pkg: dict | None = None, style_block: st
 {style_block}
 </head>
 <body>
+<a class="skip-link" href="#main">Skip to content</a>
 {episode_data_island(pkg)}
 
 <!-- TOPBAR -->
@@ -949,7 +951,7 @@ def render_briefing(package_path: Path, pkg: dict | None = None, style_block: st
   </aside>
 
   <!-- CENTER: thesis → takeaways → claims -->
-  <main class="col-main">
+  <main class="col-main" id="main">
 
     <section class="card thesis-card">
       <p class="card-title">The thesis</p>

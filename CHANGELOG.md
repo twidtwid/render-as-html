@@ -2,7 +2,7 @@
 
 Newest first. Format loosely follows [Keep a Changelog](https://keepachangelog.com/).
 
-## Unreleased
+## 3.0.0 — 2026-12-19
 
 - **Aligned `last30days` shape with `/last30days` v5.0.1:** `scripts/build-last30days.py` now supports all 32 v5 sources and `SEARCH_ALIAS` mappings (with accessible glyphs + labels), audience register badges (`default`/`exec`/`eli5`/`creator`), story uncertainty badges (`single-source`/`thin-evidence`), optional comparison head-to-head tables, hiring/patent signal blocks, inline SVG theme icons (fixing the iOS glyph bug), and guidance on `build-last30days.py` vs. `last30days --emit=html`.
 - **Unified 3-way Auto/Light/Dark theme (`scripts/shared/theme.js`):** Shared `<head>` anti-FOUC + inline SVG toggle (`localStorage['render-as-html.theme']` with `l30-theme` migration) across `last30days`, podcast pair, the 4 formerly light-only pages (`deck-review`, `execution-log`, `alternatives`, `config`), and `examples/primitives.html` (with live iframe theme sync).

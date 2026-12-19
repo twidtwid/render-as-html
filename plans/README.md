@@ -20,7 +20,7 @@ Two failures on `ec1d69f` motivated these changes. A reader could lose notes eve
 
 Use `make check` for the regular gates and `make browser-tasks` for interactive checks. The browser job exercises trusted repo examples in a fresh Chrome profile. The July update proposal below was partly implemented via `--against`; plan 011 requires an independent prior copy for that comparison.
 
-Status on 2026-12-19: `make check` passes with 13 shapes, 10 primitives, publication sensitivity self-checks on all shipped pages, and canonical version 2.8.2. The dates and counts in the sections below record the runs when they happened; they are not current totals.
+Status on 2026-12-19: `make check` passes with 13 shapes, 10 primitives, publication sensitivity self-checks on all shipped pages, and canonical version 3.0.0. The dates and counts in the sections below record the runs when they happened; they are not current totals.
 
 ### Verification on 2026-12-14
 

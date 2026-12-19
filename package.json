@@ -1,5 +1,6 @@
 {
   "name": "render-as-html",
+  "version": "3.0.0",
   "private": true,
   "description": "Design-system skill for self-contained HTML artifacts. Node scripts are stdlib-only by design — no dependencies, no lockfile.",
   "engines": { "node": ">=22" }

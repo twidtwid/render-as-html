@@ -20,8 +20,8 @@ Loaded on demand via preflight READ; the routing stub lives in `SKILL.md` §Desi
 
 ### Interactivity
 
-- **Visible filter clear:** clicking toggles a filter; show a visible `× clear` control whenever active. Never rely on double-click, Escape, or click-outside alone.
-- **Real controls:** use `<input>`, `<select>`, `<button>` for actions. Never attach click gestures to static pills, badges, or stat tiles.
+- **Visible filter clear:** clicking toggles a filter; show a visible `× clear` control whenever active. Never rely on double-click, Escape, or click-outside to reset.
+- **Real controls:** use `<input>`, `<select>`, `<button>` for actions. Never attach click gestures to static pills, badges, or stat tiles. If a pill needs editing, put a real checkbox or button next to it; the pill stays read-only.
 - **Copy fallback:** `navigator.clipboard.writeText()` can fail locally or in restricted contexts. On failure, reveal a visible `<textarea>` with the exact text, focus it, and select it.
 - **In-text `<mark>` search:** wrap actual occurrences with `<mark>` via DOM text nodes and scroll to the first match (never highlight whole blocks or regex-rewrite `innerHTML`). Cache original text (`data-original`) to restore cleanly.
 

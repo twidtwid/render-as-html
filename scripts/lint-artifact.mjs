@@ -247,7 +247,7 @@ function collectIds(html) {
 }
 
 function inlineScripts(html) {
-  return [...html.matchAll(/<script\b([^>]*)>([\s\S]*?)<\/script>/gi)]
+  return [...html.replace(/<!--[\s\S]*?-->/g, '').matchAll(/<script\b([^>]*)>([\s\S]*?)<\/script>/gi)]
     .filter(m => !/\bsrc=/i.test(m[1]) && !/type\s*=\s*["']application\/(json|ld\+json)["']/i.test(m[1]))
     .map(m => m[2]);
 }
@@ -322,9 +322,9 @@ function checkMarkup(html, fails, warns) {
 
 function checkFocusAndAccent(css, fails, warns) {
   const hidden = new Map(), visible = new Set();
-  const reset = /(?:^|;)\s*outline\s*:\s*(?:none|0(?:px)?)\s*(?:!important\s*)?(?:;|$)/i;
-  const accent = /(?:^|;)\s*color\s*:\s*var\(\s*--accent-2\s*[,)]/i;
-  const indicator = /(?:^|;)\s*(?:outline|box-shadow|background(?:-color)?|border(?:-color)?|text-decoration)\s*:\s*(?!(?:none|transparent|0(?:px)?)\s*(?:!important\s*)?(?:;|$))\S/i;
+  const reset = /(?:^|;)\s*outline(?:-style)?\s*:\s*(?:none|0(?:px)?(?:\s+none)?)\s*(?:!important\s*)?(?:;|$)/i;
+  const accent = /(?:^|;)\s*color\s*:\s*(?:var\(\s*--accent-2\s*[,)]|#c2901a\b)/i;
+  const indicator = /(?:^|;)\s*(?:outline(?:-style)?|box-shadow|background(?:-color)?|border(?:-color)?|text-decoration)\s*:\s*(?!(?:none|transparent|0(?:px)?(?:\s+none)?)\s*(?:!important\s*)?(?:;|$))\S/i;
   let warnAccent = false;
   const source = css.replace(/\/\*[\s\S]*?\*\//g, '');
   for (const [, selectors, body] of source.matchAll(/([^{}]+)\{([^{}]*)\}/g)) {

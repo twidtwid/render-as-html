@@ -234,9 +234,12 @@ td.date { font-family:var(--font-mono); font-size:13px; white-space:nowrap; }
   .story, .block, .quote, .claim, tr { break-inside:avoid; }
   .story.dim { opacity:1; } .quote.hidden { display:block; } tr.hidden { display:table-row; }
 }
+.skip-link { position: fixed; top: .5rem; left: .5rem; z-index: 9999; padding: .5rem .9rem; background: var(--ink); color: var(--paper); font: 600 13px/1.2 var(--font-sans); text-decoration: none; border-radius: 4px; opacity: 0; pointer-events: none; transform: translateY(-120%); }
+.skip-link:focus, .skip-link:focus-visible { opacity: 1; pointer-events: auto; transform: translateY(0); outline: 2px solid var(--accent); outline-offset: 2px; }
 </style>
 </head>
 <body>
+<a class="skip-link" href="#main">Skip to content</a>
 <div class="topbar">
   <span class="brand"><b>🌐 last30days</b> · Midjourney body scanner · Nov 14 to Dec 14, 2026</span>
   <details class="mobile-toc" id="mobile-toc"><summary class="btn" role="button">Contents</summary><nav class="toc-pop" aria-label="Contents"><a href="#hardware">More hardware is coming, and the scanner update is “soon”</a><a href="#butterfly">Butterfly Network is the scanner’s loudest promoter</a><a href="#patent">A patent hints at an ultrasound wearable that reads speech</a><a href="#silence">Six months after launch, the crowd is getting impatient</a><a href="#claims">The pitch is ahead of the evidence</a><a href="#spa">The spa is real estate, not yet a product</a><a href="#patterns">Key patterns</a><a href="#where">Where the conversation happened</a><a href="#evidence">Every item behind this brief</a><a href="#watch">What would change the story</a><a href="#followups">Ask a follow-up</a></nav></details>
@@ -244,7 +247,7 @@ td.date { font-family:var(--font-mono); font-size:13px; white-space:nowrap; }
 </div>
 <div class="layout">
   <aside class="rail-left" aria-label="Contents"><nav><div class="rail-label">In this brief</div><a href="#hardware">More hardware is coming, and the scanner update is “soon”</a><a href="#butterfly">Butterfly Network is the scanner’s loudest promoter</a><a href="#patent">A patent hints at an ultrasound wearable that reads speech</a><a href="#silence">Six months after launch, the crowd is getting impatient</a><a href="#claims">The pitch is ahead of the evidence</a><a href="#spa">The spa is real estate, not yet a product</a><a href="#patterns">Key patterns</a><a href="#where">Where the conversation happened</a><a href="#evidence">Every item behind this brief</a><a href="#watch">What would change the story</a><a href="#followups">Ask a follow-up</a></nav></aside>
-  <main>
+  <main id="main">
     <header>
       <div class="badge">🌐 last30days · Midjourney body scanner · Nov 14 to Dec 14, 2026 · v4.10.0</div>
       <h1>Midjourney’s Body Scanner, Six Months In: Big Teases, No New Proof</h1>

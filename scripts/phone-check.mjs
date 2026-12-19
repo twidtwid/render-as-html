@@ -157,11 +157,18 @@ async function* messages(stream) {
 
 async function runCases(child, url, cases, capture) {
   const replies = messages(child.stdio[4]);
+  const queued = [];
   let id = 0, sessionId;
   async function receive(matches) {
+    const hit = queued.findIndex(matches);
+    if (hit !== -1) return queued.splice(hit, 1)[0];
     for (;;) {
       const { value } = await replies.next();
       if (matches(value)) return value;
+      if (value && value.method) {
+        queued.push(value);
+        if (queued.length > 64) queued.shift();
+      }
     }
   }
   async function send(method, params = {}) {
@@ -224,8 +231,10 @@ async function batch(chrome, pages, cases, shot, prior) {
       '--remote-debugging-pipe', '--user-data-dir=' + path.join(profile, 'browser'), 'about:blank'],
       { stdio: ['ignore', 'ignore', 'ignore', 'pipe', 'pipe'] });
     closed = once(child, 'exit');
+    const spawnErr = new Promise((_, reject) => child.once('error', reject));
     const results = await Promise.race([
       runCases(child, url, cases, capture),
+      spawnErr,
       closed.then(() => { throw Error('Chrome exited before reporting'); }),
       once(child.stdio[3], 'error').then(([error]) => { throw error; }),
       new Promise((_, reject) => { timer = setTimeout(() => reject(Error('Chrome timed out')), 60000); }),

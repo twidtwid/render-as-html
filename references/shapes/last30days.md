@@ -30,7 +30,7 @@ To publish, inject the image into the reviewed HTML with `node bin/og-card.mjs <
 | 980–1279px | The left contents rail (sticky, scroll-spy) appears. The at-a-glance card stays inline. |
 | ≥ 1280px | Three columns: contents rail · 46rem prose · sticky at-a-glance rail. |
 
-The theme toggle is the shared one (`scripts/shared/theme.js`): Auto → Light → Dark with inline SVG icons, saved in `localStorage` as `render-as-html.theme`. Auto follows `prefers-color-scheme`. An older `l30-theme` choice is read once and moved to the new key.
+The theme toggle is the shared one (`scripts/shared/theme.js`): Auto → Light → Dark with inline SVG icons, saved in `localStorage` as `render-as-html.theme`. Auto follows `prefers-color-scheme`. An older `l30-theme` choice is read as a fallback and removed on first toggle.
 
 ## Spec fields
 

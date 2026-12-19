@@ -770,7 +770,8 @@ def test_local_storage_key_comparison_and_explicit_overrides(tmp_path):
         const example = "localStorage.getItem('ignored')";
         localStorage.getItem("prefix-" + id);
         sessionStorage.getItem("ignored");
-        </script>"""
+        </script>
+        <!-- <script>localStorage.getItem('commented-out-key');</script> -->"""
     new = """<script>localStorage.setItem('same', 1);
         const KEY = 'replacement';
         localStorage.getItem(KEY);</script>"""
@@ -788,6 +789,8 @@ def test_local_storage_key_comparison_and_explicit_overrides(tmp_path):
 
 @pytest.mark.parametrize("css", ["button{outline:none}", "a:focus { OUTLINE : none !important; }",
                                  "input {outline:0} /* :focus-visible */",
+                                 "button:focus { outline-style: none; }",
+                                 "button:focus { outline: 0 none; }",
                                  "a {outline:none} button:focus-visible {outline: 2px solid red}",
                                  "a:focus-visible {outline:none}"])
 def test_unreplaced_focus_outline_fails(tmp_path, css):
@@ -804,5 +807,8 @@ def test_focus_and_accent_warnings(tmp_path):
     assert r.returncode == 0 and "accent-2" not in r.stdout, r.stdout
     r = _lint_fixture(tmp_path, "<style>.star,.label {color: var( --accent-2 );}</style>", "--json")
     import json
+    assert r.returncode == 0
+    assert any("accent-2" in warning for warning in json.loads(r.stdout)["results"][0]["warns"])
+    r = _lint_fixture(tmp_path, "<style>.label { color: #c2901a; }</style>", "--json")
     assert r.returncode == 0
     assert any("accent-2" in warning for warning in json.loads(r.stdout)["results"][0]["warns"])

@@ -452,6 +452,7 @@ def test_pair_chapter_projection_and_navigation(tmp_path):
         assert len(ids) == len(set(ids))
         targets = re.findall(r'href="#([^"]+)"', transcript)
         assert targets and all(t in ids for t in targets)
+        chapter_targets = [t for t in targets if t != "main"]
         if directory == public:
-            assert len(targets) == len(pkg["chapters"]) - 1
-            assert re.findall(r'href="annotated-transcript.html#([^"]+)"', page) == targets
+            assert len(chapter_targets) == len(pkg["chapters"]) - 1
+            assert re.findall(r'href="annotated-transcript.html#([^"]+)"', page) == chapter_targets

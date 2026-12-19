@@ -94,10 +94,13 @@ footer{display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap;margin
 @media(max-width:640px){.shell{padding:0 12px 36px}.topbar{align-items:flex-start}.summary{gap:14px}.phases{grid-template-columns:1fr}.phase{border-right:0;border-bottom:1px solid var(--rule)}.phase:last-child{border-bottom:0}.controls{grid-template-columns:1fr}.chips{display:grid;grid-template-columns:repeat(2,1fr)}button{width:100%}thead th{top:0}}
 @media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}*,*::before,*::after{transition:none!important;animation:none!important}}
 @media print{:root[data-theme]{--paper:#fff;--tint:#f3f3f3;--card:#fff;--ink:#000;--soft:#222;--muted:#555;--rule:#bbb;--rule-soft:#ddd;--accent:#8a3a1a;--accent-2:#c2901a;--ok:#2f7d44;--warn:#8a5500;--bad:#a33;--info:#2f5f95;--detail:#f7f7f7;color-scheme:light}.topbar{position:static;background:none}#theme-toggle,.controls,.detail-btn,#fallback-wrap{display:none!important}thead th{position:static}.table-wrap{overflow:visible}table{min-width:0}tr,.phase{break-inside:avoid}}
+.skip-link { position: fixed; top: .5rem; left: .5rem; z-index: 9999; padding: .5rem .9rem; background: var(--ink); color: var(--paper); font: 600 13px/1.2 var(--font-sans); text-decoration: none; border-radius: 4px; opacity: 0; pointer-events: none; transform: translateY(-120%); }
+.skip-link:focus, .skip-link:focus-visible { opacity: 1; pointer-events: auto; transform: translateY(0); outline: 2px solid var(--accent); outline-offset: 2px; }
 </style>
 </head>
 <body>
-<main class="shell">
+<a class="skip-link" href="#main">Skip to content</a>
+<main class="shell" id="main">
   <div class="topbar">
     <div class="brand"><span class="dot" aria-hidden="true"></span><span id="mode"></span></div>
     <div class="top-right"><div class="observed" id="observed"></div><button id="theme-toggle" type="button" aria-label="Theme">Theme</button></div>
@@ -148,7 +151,7 @@ footer{display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap;margin
     <textarea id="fallback" readonly aria-label="Copy snapshot fallback text"></textarea>
   </div>
 
-  <footer><span>execution-log.html · v2.8.2</span><span>render-as-html · execution-log shape</span></footer>
+  <footer><span>execution-log.html · v3.0.0</span><span>render-as-html · execution-log shape</span></footer>
 </main>
 
 <script>

@@ -50,7 +50,7 @@ PLATFORMS = {
     "news_rss": ("News RSS", "🗞️"),
     "perplexity": ("Perplexity", "🧠"),
     "trustpilot": ("Trustpilot", "⭐"),
-    "amazon": ("Amazon", "🛒"),
+    "amazon": ("Amazon", "📦"),
     "meta_ads": ("Meta Ads", "📣"),
     "jobs": ("Jobs", "💼"),
     "corpus": ("Your files", "🔒"),
@@ -61,7 +61,7 @@ PLATFORMS = {
     "dripstack": ("DripStack", "💧"),
     "telegram": ("Telegram", "📨"),
     "stocktwits": ("StockTwits", "📈"),
-    "yahoo_finance": ("Yahoo Finance", "💹"),
+    "yahoo_finance": ("Yahoo Finance", "📈"),
 }
 
 # The engine's SEARCH_ALIAS table, plus the ids older specs used.
@@ -789,9 +789,12 @@ def build(spec: dict, out_name: str) -> str:
 <meta property="og:site_name" content="last30days brief">
 {og}
 <script>{HEAD_JS}</script>
-<style>{CSS}</style>
+<style>{CSS}.skip-link {{ position: fixed; top: .5rem; left: .5rem; z-index: 9999; padding: .5rem .9rem; background: var(--ink); color: var(--paper); font: 600 13px/1.2 var(--font-sans); text-decoration: none; border-radius: 4px; opacity: 0; pointer-events: none; transform: translateY(-120%); }}
+.skip-link:focus, .skip-link:focus-visible {{ opacity: 1; pointer-events: auto; transform: translateY(0); outline: 2px solid var(--accent); outline-offset: 2px; }}
+</style>
 </head>
 <body>
+<a class="skip-link" href="#main">Skip to content</a>
 <div class="topbar">
   <span class="brand"><b>🌐 last30days</b> · {E(topic)} · {E(win["from"])} to {E(win["to"])}</span>
   <details class="mobile-toc" id="mobile-toc"><summary class="btn" role="button">Contents</summary><nav class="toc-pop" aria-label="Contents">{toc_links}</nav></details>
@@ -799,7 +802,7 @@ def build(spec: dict, out_name: str) -> str:
 </div>
 <div class="layout">
   <aside class="rail-left" aria-label="Contents"><nav><div class="rail-label">In this brief</div>{toc_links}</nav></aside>
-  <main>
+  <main id="main">
     <header>
       <div class="badge">{E(spec.get("badge", ""))}</div>
       <h1>{E(spec["title"])}</h1>
