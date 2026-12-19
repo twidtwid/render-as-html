@@ -267,8 +267,16 @@ const notes = Object.create(null);
 const sessionOnly = 'Session only. Copy before closing. Previous browser notes may remain.';
 let writable = false;
 let saveStatus = '';
+let unlocking = false;
 function storeKey() {
   return notesPrefix + 'v2.' + DATA.deck.id;
+}
+function parseStoredNotes(raw) {
+  if (raw === null) return Object.create(null);
+  const parsed = JSON.parse(raw);
+  if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed) ||
+      Object.values(parsed).some(note => typeof note !== 'string')) throw new Error('Invalid notes');
+  return Object.assign(Object.create(null), parsed);
 }
 function loadNotes() {
   let raw;
@@ -279,27 +287,35 @@ function loadNotes() {
       $('recovery').hidden = false;
     }
     raw = localStorage.getItem(storeKey());
-    const parsed = raw === null ? {} : JSON.parse(raw);
-    if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed) ||
-        Object.values(parsed).some(note => typeof note !== 'string')) throw new Error('Invalid notes');
-    Object.assign(notes, parsed);
+    Object.assign(notes, parseStoredNotes(raw));
     writable = true;
   } catch {
     // Never replace an unreadable record with an empty one.
     saveStatus = sessionOnly;
     if (raw != null) {
-      $('previous').value += '\n' + raw;
+      $('previous').value = $('previous').value ? $('previous').value + '\n' + raw : raw;
       $('recovery').hidden = false;
     }
   }
 }
-function saveNotes() {
+function saveNotes(changedId) {
   saveStatus = sessionOnly;
   if (writable) {
     try {
-      localStorage.setItem(storeKey(), JSON.stringify(notes));
+      let payload = notes;
+      if (typeof changedId === 'string') {
+        const latest = parseStoredNotes(localStorage.getItem(storeKey()));
+        if (notes[changedId]) latest[changedId] = notes[changedId];
+        else delete latest[changedId];
+        for (const key of Object.keys(notes)) delete notes[key];
+        Object.assign(notes, latest);
+        payload = latest;
+      }
+      localStorage.setItem(storeKey(), JSON.stringify(payload));
       saveStatus = 'Saved in this browser';
-    } catch { /* Keep this session authoritative; retry the full snapshot on the next edit. */ }
+    } catch {
+      writable = false;
+    }
   }
   $('saved').textContent = saveStatus;
 }
@@ -433,8 +449,10 @@ function boot() {
     if (btn) go(Number(btn.dataset.slide));
   });
   $('note').addEventListener('input', e => {
-    notes[slides[view - 1].id] = e.target.value;
-    saveNotes();
+    const id = e.target.dataset.slideId;
+    if (!id) return;
+    notes[id] = e.target.value;
+    saveNotes(id);
     setBadge();
     renderDots();
   });
@@ -452,13 +470,46 @@ function boot() {
   $('mail').addEventListener('click', e => { if (noteCount() === 0) e.preventDefault(); });
   $('clearall').addEventListener('click', () => {
     if (!confirm('Delete every note you have written on this page? This cannot be undone.')) return;
-    for (const slide of slides) delete notes[slide.id];
+    for (const key of Object.keys(notes)) delete notes[key];
     $('note').value = '';
-    saveNotes();
+    try {
+      localStorage.removeItem(storeKey());
+      writable = true;
+      saveStatus = 'Saved in this browser';
+      $('recovery').hidden = true;
+      $('previous').value = '';
+    } catch {
+      writable = false;
+      saveStatus = sessionOnly;
+    }
+    $('saved').textContent = saveStatus;
     buildExport();
     renderDots();
     setBadge();
     $('hint').textContent = saveStatus === sessionOnly ? 'Cleared for this session. ' + sessionOnly : 'Cleared.';
+  });
+  window.addEventListener('storage', e => {
+    if (!DATA || (e.key !== storeKey() && e.key !== null)) return;
+    try {
+      const fresh = parseStoredNotes(e.key === null ? localStorage.getItem(storeKey()) : e.newValue);
+      for (const key of Object.keys(notes)) delete notes[key];
+      Object.assign(notes, fresh);
+      writable = true;
+      if (view > 0 && view <= slides.length) {
+        const activeId = $('note').dataset.slideId;
+        if (activeId && document.activeElement !== $('note')) {
+          $('note').value = notes[activeId] || '';
+        }
+      } else if (view === slides.length + 1) {
+        buildExport();
+      }
+      renderDots();
+      setBadge();
+    } catch {
+      writable = false;
+      saveStatus = sessionOnly;
+      $('saved').textContent = saveStatus;
+    }
   });
   document.addEventListener('keydown', e => {
     const tag = (e.target.tagName || '').toLowerCase();
@@ -468,21 +519,24 @@ function boot() {
   });
 }
 async function unlock(pass, quiet=false) {
+  if (booted || unlocking) return;
+  unlocking = true;
   const button = $('unlock');
-  if (!quiet) { button.disabled = true; button.textContent = 'Unlocking...'; $('gateerr').textContent = ''; }
+  button.disabled = true;
+  if (!quiet) { button.textContent = 'Unlocking...'; $('gateerr').textContent = ''; }
   try {
     const payload = await decrypt(pass);
     if (booted) return;
-    DATA = payload;
-    slides = DATA.slides;
-    const ids = slides.map(s => s.id);
-    if (![DATA.deck.id, ...ids].every(id => typeof id === 'string' && id.trim()) ||
+    const nextSlides = Array.isArray(payload && payload.slides) ? payload.slides : [];
+    const ids = nextSlides.map(s => s && s.id);
+    if (!payload || !payload.deck || !nextSlides.length ||
+        ![payload.deck.id, ...ids].every(id => typeof id === 'string' && id.trim()) ||
         new Set(ids).size !== ids.length) {
       $('gateerr').textContent = 'Missing or duplicate review IDs. Ask the owner for a corrected file.';
-      button.disabled = false;
-      button.textContent = 'Unlock';
       return;
     }
+    DATA = payload;
+    slides = nextSlides;
     loadNotes();
     $('brand').textContent = DATA.deck.title;
     $('status-kicker').textContent = DATA.deck.version + ' · for ' + DATA.deck.recipient;
@@ -494,9 +548,13 @@ async function unlock(pass, quiet=false) {
   } catch (err) {
     if (!quiet) {
       $('gateerr').textContent = 'That passphrase does not open this file. Check it and try again.';
+      $('pass').select();
+    }
+  } finally {
+    unlocking = false;
+    if (!booted) {
       button.disabled = false;
       button.textContent = 'Unlock';
-      $('pass').select();
     }
   }
 }
