@@ -41,9 +41,9 @@
   --font-sans:ui-sans-serif,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;
   --font-mono:ui-monospace,"SF Mono",Menlo,Consolas,monospace;
 
-  /* Chrome heights — same lockstep pattern as editorial.html */
+  /* Chrome heights — fluid across widescreens with comfortable outer margin */
   --topbar-h:3.5rem;
-  --studio-max:1320px;
+  --studio-max:clamp(1200px, 94vw, 2160px);
   --rail-w:18rem;
   --gap:0.6rem;
 }
@@ -334,38 +334,39 @@ body.inspector-hidden #inspector-toggle .il-show { display: inline; }
 }
 @media (min-width: 821px) {
   .masthead { padding: 2.25rem 1.5rem 0; }
+  .showcase { padding: 1.25rem 1.5rem 0; }
   .studio { padding: 1.25rem 1.5rem 3rem; }
 }
 @media (min-width: 1181px) {
-  .studio { grid-template-columns: minmax(0, 1fr) var(--rail-w); gap: 1.5rem; align-items: start; }
+  .studio { grid-template-columns: minmax(0, 1fr) var(--rail-w); gap: 2rem; align-items: start; }
   /* Focus-mode reflow: drop the inspector column when hidden */
   body.inspector-hidden .studio { grid-template-columns: minmax(0, 1fr); }
 }
+@media (min-width: 1520px) {
+  .studio { --rail-w: 25rem; gap: 2.5rem; }
+}
 
-.col-main, .col-inspector { display: flex; flex-direction: column; gap: 1rem; min-width: 0; }
+.col-main, .col-inspector { display: flex; flex-direction: column; gap: 1.75rem; min-width: 0; }
 
-/* The inspector is a bounded scrollbox at wide widths, so the reader can scan
-   terms without losing the place in the main column. */
+/* The inspector flows with the page (no trapped nested scrollbox), separated
+   from the main column by a clean editorial hairline on wide layouts. */
 @media (min-width: 1181px) {
   .col-inspector {
-    position: sticky;
-    top: calc(var(--topbar-h) + 0.5rem);
-    max-height: calc(100dvh - var(--topbar-h) - 1rem);
-    overflow-y: auto;
-    overscroll-behavior: contain;
-    padding-right: 4px;
-    scrollbar-width: thin;
-    scrollbar-color: var(--rule) transparent;
+    border-left: 1px solid var(--rule);
+    padding-left: 1.5rem;
   }
+  .col-inspector > .card:first-child { border-top: 0; padding-top: 0; }
 }
 
-/* ── CARD primitive ───────────────────────────────────────────────────── */
+/* ── EDITORIAL SECTION primitive (open paper, hairline rules — no box walls) */
 .card {
-  background: var(--paper-card);
-  border: 1px solid var(--rule);
-  border-radius: 8px;
-  padding: 1rem 1.15rem 1.1rem;
+  background: transparent;
+  border: 0;
+  border-top: 1px solid var(--rule);
+  border-radius: 0;
+  padding: 1.35rem 0 0.25rem;
 }
+.col-main > .card:first-child { border-top: 0; padding-top: 0; }
 .card-title {
   font-family: var(--font-serif);
   font-size: 1.15rem;
@@ -411,13 +412,22 @@ body.inspector-hidden #inspector-toggle .il-show { display: inline; }
 .pin-btn[aria-pressed="true"] { background: var(--accent); border: 1px solid var(--accent); color: var(--paper); }
 .pin-btn[aria-pressed="true"]:hover { background: var(--ink); border-color: var(--ink); color: var(--paper); }
 
-/* ── THESIS and hero illo ─────────────────────────────────────────────── */
-.showcase { display: grid; gap: 1rem; }
+/* ── THESIS and hero illo — full width above the 2-column studio grid ─── */
+.showcase {
+  max-width: var(--studio-max);
+  margin: 0 auto;
+  padding: 1rem 1.25rem 0;
+  display: grid;
+  gap: 1rem;
+  align-items: start;
+}
 .thesis-card {
   background: var(--paper-tint);
   background: color-mix(in srgb, var(--accent-2) 11%, var(--paper-card));
+  border: 1px solid var(--rule);
   border-left: 4px solid var(--accent);
-  padding: 1.3rem 1.5rem 1.4rem;
+  border-radius: 8px;
+  padding: 1.35rem 1.55rem 1.45rem;
   display: flex; flex-direction: column; justify-content: center;
 }
 .thesis-card .card-title {
@@ -469,8 +479,9 @@ body.inspector-hidden #inspector-toggle .il-show { display: inline; }
 .chapter-pill time { font-family: var(--font-mono); font-size: 11px; color: var(--muted); }
 
 /* ── TAKEAWAYS: numbered, bold lead-in, one pin each ──────────────────── */
-.takeaway-grid { display: grid; gap: 0 1.75rem; }
-@media (min-width: 1181px) { .takeaway-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+.takeaway-grid { display: grid; gap: 0.25rem 2rem; }
+@media (min-width: 1024px) { .takeaway-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (min-width: 1720px) { .takeaway-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
 .takeaway-tile {
   display: grid;
   grid-template-columns: 2.4rem minmax(0, 1fr);
@@ -489,19 +500,23 @@ body.inspector-hidden #inspector-toggle .il-show { display: inline; }
 .takeaway-tile p strong { font-weight: 700; }
 
 /* ── CLAIMS: topic chips, cards, evidence callout ─────────────────────── */
-.claim-list { display: grid; gap: 0.8rem; }
-@media (min-width: 1181px) {
+.claim-list { display: grid; gap: 1rem; }
+@media (min-width: 1024px) {
   .claim-list { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   /* An odd last claim takes the full row instead of leaving half of it empty. */
   .claim-card:last-child:nth-child(odd) { grid-column: 1 / -1; }
 }
+@media (min-width: 1720px) {
+  .claim-list { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .claim-card:last-child:nth-child(odd) { grid-column: auto; }
+}
 .claim-card {
   display: flex; flex-direction: column; gap: 0.55rem;
-  background: var(--paper);
-  border: 1px solid var(--rule-soft);
+  background: var(--paper-card);
+  border: 1px solid var(--rule);
   border-top: 3px solid var(--rule);
   border-radius: 6px;
-  padding: 0.8rem 0.95rem 0.85rem;
+  padding: 0.9rem 1.05rem 0.95rem;
 }
 .claim-card[hidden] { display: none; }
 .claim-card .topic-pill {
@@ -529,7 +544,14 @@ body.inspector-hidden #inspector-toggle .il-show { display: inline; }
 .claim-actions .copy-quote { margin-top: 0; }
 
 /* ── COMPOSER: pinned items, preset, note, one prompt ─────────────────── */
-.composer { border-top: 3px solid var(--accent); scroll-margin-top: calc(var(--topbar-h) + 0.75rem); }
+.composer {
+  background: var(--paper-card);
+  border: 1px solid var(--rule);
+  border-top: 3px solid var(--accent);
+  border-radius: 8px;
+  padding: 1.15rem 1.3rem 1.25rem;
+  scroll-margin-top: calc(var(--topbar-h) + 0.75rem);
+}
 .composer-hint { margin: 0 0 0.75rem; font-size: 0.92rem; line-height: 1.5; color: var(--ink-soft); }
 .pin-tray { list-style: none; margin: 0 0 0.75rem; padding: 0; display: flex; flex-wrap: wrap; gap: 0.4rem; }
 .pin-tray:empty { display: none; }
@@ -719,17 +741,17 @@ body.inspector-hidden #inspector-toggle .il-show { display: inline; }
   </ul>
 </header>
 
+<div class="showcase">
+  <section class="card thesis-card">
+    <h2 class="card-title">The thesis</h2>
+    <blockquote class="thesis-quote">When a document gains the ability to filter itself, recompute itself, and hand a precise instruction back to its author, it stops being a record and becomes an instrument. The canonical artifact of knowledge work should be that instrument — not a PDF or Doc export.</blockquote>
+  </section>
+</div>
+
 <div class="studio">
 
-  <!-- MAIN: thesis and illo, chapter map, takeaways, claims, composer -->
+  <!-- MAIN: chapter map, takeaways, claims, composer -->
   <div class="col-main">
-
-    <div class="showcase">
-      <section class="card thesis-card">
-        <h2 class="card-title">The thesis</h2>
-        <blockquote class="thesis-quote">When a document gains the ability to filter itself, recompute itself, and hand a precise instruction back to its author, it stops being a record and becomes an instrument. The canonical artifact of knowledge work should be that instrument — not a PDF or Doc export.</blockquote>
-      </section>
-    </div>
 
     <section class="card chapter-map">
       <div class="card-head">
