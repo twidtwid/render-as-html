@@ -548,3 +548,22 @@ def test_failed_restore_retains_private_stage(tmp_path, monkeypatch, capsys):
     prior = next(tmp_path.rglob(first.name + ".prior"))
     assert prior.read_text() == "hand edit"
     assert str(prior.parent) in capsys.readouterr().err
+
+
+def test_create_race_eexist_leaves_no_recovery_stage(tmp_path, monkeypatch, capsys):
+    rp = _load_renderer()
+    out = tmp_path / "out"
+    out.mkdir()
+    link = rp.os.link
+
+    def race(src, dst):
+        if dst.name == "podcast-at-a-glance.html":
+            dst.write_text("winner")
+            raise FileExistsError(dst.name)
+        link(src, dst)
+
+    monkeypatch.setattr(rp.os, "link", race)
+    assert rp.main([str(FIXTURE), "-o", str(out)]) == 1
+    assert (out / "podcast-at-a-glance.html").read_text() == "winner"
+    assert "Rollback incomplete" not in capsys.readouterr().err
+    assert not list(out.glob(".podcast-*"))

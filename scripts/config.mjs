@@ -19,7 +19,6 @@
 //   node scripts/config.mjs set <key> <value>
 
 import fs from 'node:fs';
-import { execFileSync } from 'node:child_process';
 import { randomUUID } from 'node:crypto';
 import os from 'node:os';
 import path from 'node:path';
@@ -156,27 +155,83 @@ function commitSnapshot(filePath, data) {
   }
 }
 
+const SLEEP_BUF = new Int32Array(new SharedArrayBuffer(4));
+
+function sleepMs(ms) {
+  Atomics.wait(SLEEP_BUF, 0, 0, ms);
+}
+
+function isPidAlive(pid) {
+  if (!Number.isInteger(pid) || pid <= 0) return false;
+  try {
+    process.kill(pid, 0);
+    return true;
+  } catch (err) {
+    return Boolean(err && err.code === 'EPERM');
+  }
+}
+
 function withConfigLock(filePath, write) {
   fs.mkdirSync(path.dirname(filePath), { recursive: true, mode: 0o700 });
-  const { O_CREAT, O_RDWR, O_NOFOLLOW, O_NONBLOCK } = fs.constants;
-  const fd = fs.openSync(filePath + '.lock', O_CREAT | O_RDWR | O_NOFOLLOW | O_NONBLOCK, 0o600);
+  const lockPath = filePath + '.lock';
+  const { O_CREAT, O_EXCL, O_WRONLY, O_NOFOLLOW } = fs.constants;
+  const deadline = Date.now() + 15000;
+  const token = `${process.pid}:${randomUUID()}\n`;
+  let acquired = false;
+  while (!acquired) {
+    try {
+      const fd = fs.openSync(lockPath, O_CREAT | O_EXCL | O_WRONLY | O_NOFOLLOW, 0o600);
+      try {
+        fs.writeFileSync(fd, token);
+      } finally {
+        fs.closeSync(fd);
+      }
+      acquired = true;
+    } catch (err) {
+      if (err.code !== 'EEXIST') throw err;
+      try {
+        const st = fs.lstatSync(lockPath);
+        if (!st.isFile()) throw new Error('Expected a regular config lock');
+        const ageMs = Date.now() - st.mtimeMs;
+        const raw = fs.readFileSync(lockPath, 'utf8').trim();
+        const pid = Number.parseInt(raw.split(':')[0], 10);
+        if ((Number.isInteger(pid) && pid > 0 && !isPidAlive(pid))
+            || (ageMs > 30000 && (!raw || !isPidAlive(pid)))) {
+          try { fs.unlinkSync(lockPath); } catch {}
+          continue;
+        }
+      } catch (statErr) {
+        if (statErr.code === 'ENOENT') continue;
+        throw statErr;
+      }
+      if (Date.now() >= deadline) {
+        throw new Error(`Timed out waiting for config lock: ${lockPath}`);
+      }
+      sleepMs(20);
+    }
+  }
   try {
-    if (!fs.fstatSync(fd).isFile()) throw Error('Expected a regular config lock');
-    // Node has no flock API. Descriptor 3 shares our open file description,
-    // so the lock survives helper exit until this process closes its own fd.
-    execFileSync('uv', ['run', '--offline', '--no-project', '--no-config', 'python', '-I', '-c',
-      'import fcntl; fcntl.flock(3, fcntl.LOCK_EX)'], { stdio: ['ignore', 'ignore', 'pipe', fd] });
     return write();
   } finally {
-    fs.closeSync(fd);
+    try {
+      if (fs.readFileSync(lockPath, 'utf8') === token) fs.unlinkSync(lockPath);
+    } catch {}
   }
 }
 
 export function saveConfigFile(filePath, data) {
+  resolveSnapshot(data, filePath, true, {});
+  resolveSnapshot(data, filePath, true, process.env);
   return withConfigLock(filePath, () => commitSnapshot(filePath, data));
 }
 
 function editConfig(filePath, edit) {
+  // Pre-validate before creating directories or acquiring the lock so rejected
+  // inputs leave zero filesystem side effects.
+  const preview = loadConfigFile(filePath);
+  edit(preview);
+  resolveSnapshot(preview, filePath, true, {});
+  resolveSnapshot(preview, filePath, true, process.env);
   return withConfigLock(filePath, () => {
     const cfg = loadConfigFile(filePath);
     edit(cfg);

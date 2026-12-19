@@ -59,8 +59,24 @@ export function install(file, bytes, prior) {
   }
 }
 
-// Check chunk boundaries, including each CRC field, before replacing a good
-// screenshot. A signature alone also matches a truncated browser write.
+const CRC32_TABLE = (() => {
+  const table = new Uint32Array(256);
+  for (let n = 0; n < 256; n++) {
+    let c = n;
+    for (let k = 0; k < 8; k++) c = (c & 1) ? (0xedb88320 ^ (c >>> 1)) : (c >>> 1);
+    table[n] = c >>> 0;
+  }
+  return table;
+})();
+
+function crc32(buf, start, end) {
+  let c = 0xffffffff;
+  for (let i = start; i < end; i++) c = CRC32_TABLE[(c ^ buf[i]) & 0xff] ^ (c >>> 8);
+  return (c ^ 0xffffffff) >>> 0;
+}
+
+// Check chunk boundaries and every chunk's IEEE CRC32 before replacing a good
+// screenshot. A signature alone also matches a truncated or corrupt write.
 function completePng(png) {
   if (png.toString('hex', 0, 8) !== '89504e470d0a1a0a') return false;
   let data = false;
@@ -68,6 +84,7 @@ function completePng(png) {
     const length = png.readUInt32BE(pos);
     const end = pos + 12 + length;
     if (end > png.length) return false;
+    if (crc32(png, pos + 4, pos + 8 + length) !== png.readUInt32BE(pos + 8 + length)) return false;
     const type = png.toString('latin1', pos + 4, pos + 8);
     if (pos === 8) {
       if (type !== 'IHDR' || length !== 13 || !png.readUInt32BE(pos + 8) || !png.readUInt32BE(pos + 12))

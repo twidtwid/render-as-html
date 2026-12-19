@@ -194,6 +194,11 @@ ${script}
   const fb = document.getElementById('doc-prompt-fallback');
   if (!btn || !noteIn || !fb) return;
   let generation = 0;
+  noteIn.addEventListener('input', () => {
+    generation++;
+    fb.hidden = true;
+    if (status) status.textContent = '';
+  });
   btn.addEventListener('click', async () => {
     const request = ++generation;
     const note = noteIn.value.trim();

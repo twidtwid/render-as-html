@@ -161,23 +161,46 @@ def test_failed_rename_cleans_private_candidate(tmp_path):
 
 @pytest.mark.parametrize("args", [("set", "illo.enabled", "false"), ("init", "--illo", "false")])
 def test_config_waits_before_reading_and_merges_after_unlock(tmp_path, args):
-    import fcntl
-
     cfg = tmp_path / "config.json"
+    lock = tmp_path / "config.json.lock"
     cfg.write_text('{"theme":"light"}')
     env = {k: v for k, v in os.environ.items() if not k.startswith("RENDER_AS_HTML_")}
     env["RENDER_AS_HTML_CONFIG"] = str(cfg)
-    with (tmp_path / "config.json.lock").open("a") as lock:
-        fcntl.flock(lock, fcntl.LOCK_EX)
+    lock.write_text(f"{os.getpid()}:held\n")
+    try:
         with subprocess.Popen([NODE, "scripts/config.mjs", *args], cwd=REPO, env=env) as proc:
             try:
                 proc.wait(timeout=0.5)
             except subprocess.TimeoutExpired:
                 cfg.write_text('{"theme":"dark"}')
             else:
-                pytest.fail("writer ignored advisory lock")
+                pytest.fail("writer ignored held config lock")
             finally:
-                fcntl.flock(lock, fcntl.LOCK_UN)
+                lock.unlink(missing_ok=True)
             assert proc.wait(timeout=5) == 0
+    finally:
+        lock.unlink(missing_ok=True)
     saved = json.loads(cfg.read_text())
     assert saved["theme"] == "dark" and saved["illo"]["enabled"] is False
+    assert not lock.exists()
+
+
+def test_config_works_without_uv_on_path(tmp_path):
+    cfg = tmp_path / "sub" / "config.json"
+    env = {
+        "PATH": "/usr/bin:/bin",
+        "HOME": str(tmp_path),
+        "RENDER_AS_HTML_CONFIG": str(cfg),
+    }
+    res = subprocess.run([NODE, "scripts/config.mjs", "set", "theme", "dark"],
+                         cwd=REPO, env=env, capture_output=True, text=True)
+    assert res.returncode == 0, res.stderr
+    assert json.loads(cfg.read_text())["theme"] == "dark"
+    assert not (tmp_path / "sub" / "config.json.lock").exists()
+
+
+def test_invalid_input_creates_no_dir_or_lock(tmp_path):
+    cfg = tmp_path / "fresh" / "config.json"
+    res = _run("init", "--theme", "bogus", env={"RENDER_AS_HTML_CONFIG": str(cfg)})
+    assert res.returncode == 2
+    assert not cfg.parent.exists()

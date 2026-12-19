@@ -17,10 +17,10 @@ Grouped by root cause rather than symptom, sorted by impact (L1 privacy/data los
 | Group | Issue | Status | Impact | Machines | Confirmed Findings | Root Cause, Fix & Verification |
 |---|---|---|---|---|---|---|
 | **G1 · Sensitivity Decoder Parity & Narrow Override** | `#27` | **Fixed** (`f3f866f`) | **L1** (Privacy gate) | M5b | F2, F3 | Full HTML5 named/numeric entity decoding in JS `publication.mjs` (matching Python `html.unescape`), anchored `.ts.net`/`.local`/`.internal` regex (`(?![\w-]|\.[a-z0-9])`), JS↔Python parity suite (`tests/test_sma_cdp.py`). |
-| **G2 · Content-Bound Validation (`validate` TOCTOU)** | `#28` | **Fixed** (`040a01a`) | **L1** (Privacy gate) | M5a, M5c | F1 (+ P1) | `validate.mjs` SHA-256 hashes candidates before lint and fails if bytes change after `phone-check`; `lint-artifact.mjs` reuses a single candidate read for `--against` (`tests/test_sma_cdp.py`). |
-| **G3 · Podcast Pair Serialization, Rollback Ownership & Mode/Scope Isolation** | `#29` | **Fixed** (`6dfc14c`) | **L1** (Data loss / privacy) | M1 | D1-1, D1-2, D1-3, D1-7, D1-8 | Advisory directory lockfile in `bin/render-podcast`, rollback ownership verification, prior file mode preservation, private `.prior` backups kept outside publishable trees, retained stage dir on incomplete rollback (`tests/test_render_podcast.py`). |
-| **G4 · Atomic Output, Strict PNG Validation & Card-Source Binding** | `#30` | **Fixed** (`1ed9c4e`) | **L1 / L3** (Data integrity) | M2, M5b | D1-4, D1-6, D1-9, D1-10, F10 | Structural PNG validation before replace in `local-files.mjs`, staged atomic outputs in `build-document.mjs` & `build-last30days.py`, source-stat re-verification and `og-card-source` SHA-256 stamp in `bin/og-card.mjs` (`tests/test_og_card.py`, `tests/test_builders.py`). |
-| **G5 · `config.mjs` Concurrency, Validate-Before-Save & Arg Hygiene** | `#31` | **Fixed** (`e3b2e29`) | **L1 / L3 / L4** (Lost update) | M3 | D1-5, D1-11, D1-12, D1-13 | Locked config updates, validate-before-save (zero disk writes on invalid input), `finally` temp cleanup, flag-like option value rejection, unified whitespace `output_dir` `source` predicate (`tests/test_config.py`). |
+| **G2 · Content-Bound Validation (`validate` TOCTOU)** | `#28` | **Fixed** (`040a01a`) | **L1** (Privacy gate) | M5a, M5c | F1 (+ P1) | `validate.mjs` SHA-256 hashes candidates before lint and verifies unchanged digest after `phone-check` (endpoint check; see M5a ABA note); `lint-artifact.mjs` reuses a single candidate read for `--against` (`tests/test_sma_cdp.py`). |
+| **G3 · Podcast Pair Serialization, Rollback Ownership & Mode/Scope Isolation** | `#29` | **Fixed** (`6dfc14c`) | **L1** (Data loss / privacy) | M1 | D1-1, D1-2, D1-3, D1-7, D1-8 | Advisory directory lockfile (`.podcast.lock`) in `bin/render-podcast`, rollback ownership verification (skipping unowned create-race `EEXIST`), prior file mode preservation, `--public --replace` stages `.prior` backups in `out_dir.parent` (`0700`, outside `out_dir`), retained stage dir on incomplete rollback (`tests/test_render_podcast.py`). |
+| **G4 · Atomic Output, Strict PNG Validation & Card-Source Binding** | `#30` | **Fixed** (`1ed9c4e`) | **L1 / L3** (Data integrity) | M2, M5b | D1-4, D1-6, D1-9, D1-10, F10 | Structural PNG chunk + IEEE CRC32 validation before replace in `local-files.mjs`, staged atomic outputs in `build-document.mjs` & `build-last30days.py`, source-stat re-verification and `og-card-source` HTML freshness stamp on captured local cards in `bin/og-card.mjs` (`tests/test_og_card.py`, `tests/test_sma_fs.py`). |
+| **G5 · `config.mjs` Concurrency, Validate-Before-Save & Arg Hygiene** | `#31` | **Fixed** (`e3b2e29`) | **L1 / L3 / L4** (Lost update) | M3 | D1-5, D1-11, D1-12, D1-13 | Pure-Node atomic `config.json.lock` (`O_EXCL` + stale-PID recovery, unlinked on exit), pre-validation before mkdir/lock (zero disk writes on invalid input), `finally` `.tmp-<uuid>` cleanup, flag-like option value rejection, unified whitespace `output_dir` `source` predicate (`tests/test_config.py`). |
 | **G6 · Runner Signal Handling & Batch Isolation** | `#32` | **Fixed** (`de2331a`) | **L2 / L3** (Leaked Chrome / order bugs) | M4a, M4b, M5a | F4, F5, F6, F7, F12, F13 | `SIGINT`/`SIGTERM` cleanup & process-group Chrome teardown (exit 130/143), per-case timeout naming hanging file (`PHONE_CHECK_CASE_TIMEOUT`), uniform 300 ms settle, `Network.clearBrowserCookies` between cases, print rows before screenshot install, pre-check injected modules (`tests/test_sma_cdp.py`). |
 | **G7 · Pair Consistency, `--against ""` Guard & Fragment Parity** | `#33` | **Fixed** (`81e8574`) | **L3** (Wrong verdict) | M5b, M5c | F8, F9, F11 | Reject empty/flag-like `--against`, always verify podcast pair island equality when canonical siblings exist, shared `#top` fragment parity + specific `checkPodcast` failure messages, verify `og-card-source` freshness under `--published` (`tests/test_sma_cdp.py`). |
 | **G8 · Unified Theme Parity & `file://` Iframe Bridge** | `#34` | **Fixed** (`c903f97`) | **L1 / L3** (Broken dark mode) | M6 | M6-1, M6-2, M6-3, M6-4, M6-5 | Aligned head/body `=== null` check & `l30-theme` `storage` listener in `shared/theme.js`, migrated `examples/editorial.html` onto `shared:theme`, bridged `primitives.html` ↔ `01..10.html` via `postMessage` (`tests/test_sma_browser.py`). |
@@ -60,11 +60,11 @@ stateDiagram-v2
     Recovery --> Complete : reviewed --replace
 ```
 
-- **State locations:** destination pair (`podcast-at-a-glance.html`, `annotated-transcript.html`), hidden `.podcast-*` stage dir (`bin/render-podcast:1018-1064`), optional hard-linked `.prior` backups, `#episode-data` (`data-scope="public-v1"` at `:1124`).
+- **State locations:** destination pair (`podcast-at-a-glance.html`, `annotated-transcript.html`), persistent advisory lockfile (`out_dir/.podcast.lock`, mode `0600`), hidden `.podcast-*` stage dir (`bin/render-podcast:1037-1115`, placed in `out_dir.parent` for `--public --replace`), optional hard-linked `.prior` backups, `#episode-data` (`data-scope="public-v1"` at `:1172`).
 - **Key states:** `Empty`, `Single`, `Complete`, `Mixed` (briefing/transcript revision mismatch), `Unsafe/Edited` (symlink or unapproved diff), `Recovery` (abandoned stage or external `.prior`).
 - **Invariants:**
-  - Enforced: `--public` requires separate output dir & projection before staging; exclusive create never overwrites; cross-process advisory directory lockfile, rollback ownership check, prior preservation & retained stage dir on double failure, permission preservation, and external private-backup isolation (`#29`, `6dfc14c`).
-  - **Remaining limitation:** two-file `os.replace` swaps cannot be made kernel-atomic across a `SIGKILL` between the two renames (`D1-7`); `checkPodcast` detects any resulting mixed pair on subsequent lint/validate (`#33`).
+  - Enforced: `--public` requires separate output dir & projection before staging; exclusive create never overwrites; cross-process advisory directory lockfile (`.podcast.lock`), rollback ownership check (including clean skip on create-race `EEXIST`), prior preservation & retained stage dir on double failure, permission preservation, and `--public --replace` staging of `.prior` backups in `out_dir.parent` (`0700`, outside `out_dir`) (`#29`, `6dfc14c`).
+  - **Remaining limitations:** two-file `os.replace` swaps cannot be made kernel-atomic across `SIGKILL` or `SIGTERM` between the two renames (`D1-7`; `checkPair`/`checkPodcast` detects any resulting mixed pair on subsequent lint/validate, `#33`). For `--public --replace`, avoid nesting `out_dir` inside a broader served/deployed parent root if `out_dir.parent` is itself published. Exclusive creation uses `os.link`, so filesystems without hard links fail closed.
 - **Readers:** `bin/render-podcast:1033-1037` (byte equality), `scripts/validate.mjs:47-54` (sibling expansion), `scripts/lib/publication.mjs:127-169` (`checkPodcast`, `--published` only), `bin/og-card.mjs:165-174`.
 
 ---
@@ -84,10 +84,10 @@ stateDiagram-v2
     DirectCreate --> Partial : write failure
 ```
 
-- **State locations:** `outputStat` snapshot (`dev`/`ino`/`ctimeMs`, `local-files.mjs:28-35`), `.render-*` staging dir (`:38-60`), `og-card-*` temp dir (`bin/og-card.mjs:1021`), `<stem>.og.png`, `<head>` `og:image`/`twitter:image`/`twitter:card`.
+- **State locations:** `outputStat` snapshot (`dev`/`ino`/`ctimeMs`, `local-files.mjs:28-35`), `.render-*` staging dir (`local-files.mjs:43-60`), `og-card-*` temp dir (`bin/og-card.mjs:1022`), `<stem>.og.png`, `<head>` `og:image`/`twitter:image`/`twitter:card`/`og-card-source`.
 - **Invariants:**
-  - Enforced: `O_NOFOLLOW` regular-file read (`local-files.mjs`), single-link `nlink === 1` preflight, `--inject` idempotency, structural PNG validation (`checkImage`) before replace, staged atomic writes for `build-document.mjs` & `build-last30days.py`, source identity verification on `--inject`, and `og-card-source` SHA-256 freshness binding (`#30`, `1ed9c4e`; `#33`, `81e8574`).
-  - **Remaining limitation:** `SIGKILL` during `install()` (`P4`) or `SIGTERM` during external Chrome capture (`P5`) can still leave a `.render-*` / `og-card-*` temp dir.
+  - Enforced: `O_NOFOLLOW` regular-file read (`local-files.mjs`), single-link `nlink === 1` preflight, `--inject` idempotency, structural PNG chunk + IEEE CRC32 validation (`completePng`, `local-files.mjs:64-97`) before replace, staged atomic writes for `build-document.mjs` & `build-last30days.py`, source identity verification on `--inject`, and `og-card-source` HTML freshness stamp written only when a local card image is captured (`#30`, `1ed9c4e`; `#33`, `81e8574`).
+  - **Remaining limitations:** `installScreenshot` runs before HTML metadata injection, so an HTML write failure after PNG install leaves a newer `.og.png` paired with older HTML tags/stamp; `og-card-source` is an HTML-side freshness stamp (checked when present; does not hash PNG pixels); `SIGKILL` during `install()` (`P4`) or `SIGTERM` during external Chrome capture (`P5`) can leave a `.render-*` / `og-card-*` temp dir; exclusive creation uses `fs.linkSync`/`os.link` and fails closed on filesystems without hard links.
 
 ---
 
@@ -107,9 +107,9 @@ stateDiagram-v2
     Temp --> Residue : rename failure
 ```
 
-- **State locations:** `$RENDER_AS_HTML_CONFIG` or `${XDG_CONFIG_HOME:-~/.config}/render-as-html/config.json`, sibling `.tmp-<pid>-<ts>`, env vars (`RENDER_AS_HTML_DESTINATION`, `RENDER_AS_HTML_ILLO`, `RENDER_AS_HTML_ILLO_CHARACTER`).
+- **State locations:** `$RENDER_AS_HTML_CONFIG` or `${XDG_CONFIG_HOME:-~/.config}/render-as-html/config.json`, transient lockfile `config.json.lock` (pure-Node `O_EXCL` with stale-PID recovery, unlinked on release), sibling `.tmp-<uuid>` (`scripts/config.mjs:143`), env vars (`RENDER_AS_HTML_DESTINATION`, `RENDER_AS_HTML_ILLO`, `RENDER_AS_HTML_ILLO_CHARACTER`).
 - **Invariants:**
-  - Enforced: JSON object check, destination/theme/character/visibility validators, `requires_public_scan === (visibility === 'public')`, locked read-modify-write across concurrent `set`/`init`, validate-before-save, `finally` temp cleanup, flag-like option value rejection, and unified whitespace `output_dir` `source` predicate (`#31`, `e3b2e29`).
+  - Enforced: JSON object check, destination/theme/character/visibility validators, `requires_public_scan === (visibility === 'public')`, pre-validation before mkdir/lock (zero disk writes on invalid input), pure-Node locked read-modify-write across concurrent `set`/`init` (no external `uv`/Python requirement), `finally` temp & lock cleanup, flag-like option value rejection, and unified whitespace `output_dir` `source` predicate (`#31`, `e3b2e29`).
 
 ---
 
@@ -125,11 +125,11 @@ stateDiagram-v2
     CASE --> CASE : next file x viewport
     CASE --> INSTALLED : installScreenshot
     INSTALLED --> REPORTED : exit 0 or 1
-    CASE --> ERR2 : timeout 60s / throw / Chrome exit
-    CASE --> KILLED : SIGTERM/SIGINT (no cleanup)
+    CASE --> ERR2 : per-case timeout (20s) / startup 60s / throw / Chrome exit
+    CASE --> KILLED : SIGTERM/SIGINT (cleanup Chrome group + profile, exit 130/143)
 ```
 
-- **State locations:** `pages` Map (`phone-check.mjs:300-314`), CDP `id`/`sessionId`/`queued` (`:166-167`), temp profile `phone-check-*` / `browser-tasks-*`, Chrome child process, loopback HTTP server, 60 s / 180 s timers.
+- **State locations:** `pages` Map (`phone-check.mjs:369`), CDP `id`/`sessionId`/`queued` (`:214`), temp profile `phone-check-*` / `browser-tasks-*`, Chrome child process (own process group), loopback HTTP server, 60 s startup + per-case (`PHONE_CHECK_CASE_TIMEOUT`, default 20 s) / 180 s timers.
 - **Invariants:**
   - Enforced: `O_NOFOLLOW` snapshot, UUID route prefix + `Host` check, unique profile & port 0, `browser-tasks` `Origin` + `cases === files × sizes` double check, `SIGINT`/`SIGTERM` process-group Chrome teardown & profile cleanup, per-case timeout naming hanging file, uniform 300 ms settle, cookie clear between batch cases, print rows before screenshot install, and injected module pre-check (`#32`, `de2331a`).
   - **Remaining leads:** `P2` (pagehide blame cursor), `P3` (>8 MiB report body).
@@ -143,7 +143,7 @@ stateDiagram-v2
 stateDiagram-v2
     [*] --> DRAFT
     DRAFT --> CARDED : og-card --inject
-    CARDED --> CARD_STALE : HTML edited (undetected)
+    CARDED --> CARD_STALE : HTML edited (detected via og-card-source when stamped)
     CARDED --> PUBLIC_VALID : lint --published
     PRIVATE_PAIR --> PUBLIC_PAIR : render-podcast --public
     PUBLIC_PAIR --> MIXED_PAIR : partial swap or 1-side edit
@@ -151,7 +151,7 @@ stateDiagram-v2
 
 - **Invariants:**
   - Enforced: lint runs before phone-check; podcast sibling auto-expansion; physical-file identity check on `--against`; SHA-256 content binding across lint and phone-check (`#28`, `040a01a`); JS↔Python HTML5 entity decoding parity & anchored `.local`/`.ts.net`/`.internal` regex (`#27`, `f3f866f`); rejecting empty/flag-like `--against`, always-on podcast pair island equality, `og-card-source` freshness check, and `#top` fragment parity + specific `checkPodcast` error messages (`#33`, `81e8574`).
-  - **Remaining note:** `--allow-sensitive <kind>` remains kind-wide by CLI design; false positives like `www.local.gov.uk` no longer require it.
+  - **Remaining notes:** `validate.mjs` SHA-256 content binding checks endpoints (before lint and after phone-check) on candidates, so a deliberate ABA change-and-revert between children or a concurrent mutation of `--against` priors is outside its guarantee; `--allow-sensitive <kind>` remains kind-wide by CLI design (false positives like `www.local.gov.uk` no longer require it).
 
 ---
 
@@ -181,7 +181,7 @@ stateDiagram-v2
 
 | ID | Machine | Lead | Confirming / Killing Test |
 |---|---|---|---|
-| P1 | M5c | `lint-artifact.mjs` reads candidate at `:84` and re-reads at `:441` for `--against` | Mutate candidate between the two `readFileSync` calls; check if dropped IDs pass |
+| P1 | M5c | **Resolved in `#28`** — `lint-artifact.mjs` now caches the single candidate read in a `WeakMap` and reuses it for `--against` (`test_sma_cdp.py`) | Confirmed fixed via FIFO single-read test |
 | P2 | M4b | `browser-tasks` advances `file` cursor at `:56` before old page unloads | Fixture throwing in `pagehide`; verify which file is blamed in report |
 | P3 | M4b | Result body >8 MiB calls `req.destroy()` without response → 180 s timeout | Post 9 MiB JSON report from fixture suite |
 | P4 | M2 | `SIGKILL` during `install()` leaves `.render-XXXX` beside output | Kill between `writeFileSync` and `renameSync` |

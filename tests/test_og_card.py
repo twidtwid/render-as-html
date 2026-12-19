@@ -170,9 +170,7 @@ def test_partial_metadata_and_published_lint(tmp_path):
     assert f.read_text().count('content="https://example.org/a.png"') == 2
     assert f.read_text().count('name="twitter:card"') == 1
     f.write_text(f.read_text().replace("https://example.org/a.png", "missing.png"))
-    # Re-stamp og-card-source after manually pointing og:image at missing.png so checkImage is tested directly.
-    import re
-    f.write_text(re.sub(r'<meta name="og-card-source"[^>]*>', "", f.read_text()))
+    assert "og-card-source" not in f.read_text()
 
     def lint():
         return subprocess.run([NODE, "scripts/lint-artifact.mjs", "--reference", "--published", str(f)],
@@ -282,15 +280,19 @@ def test_source_stamp_tracks_injected_html_without_self_reference(tmp_path):
 
     page = _fixture_with_twitter_card(tmp_path)
     page.write_text(page.read_text().replace("</head>", "<meta content='old' name='og-card-source'></head>"))
+    browser = _capture(tmp_path, "fs.writeFileSync(out, png);")
     stamp = re.compile(rb'<meta name="og-card-source" content="sha256:([0-9a-f]{64})">')
     for word in ("first", "second"):
         page.write_text(page.read_text().replace("</body>", word + "</body>"))
-        assert _run(str(page), "--inject", "--no-screenshot").returncode == 0
+        assert _run(str(page), "--inject", env={"OG_CARD_CHROME": browser}).returncode == 0
         html = page.read_bytes()
         assert html.count(b"og-card-source") == 1
         assert stamp.findall(html) == [hashlib.sha256(stamp.sub(b"", html)).hexdigest().encode()]
-        assert _run(str(page), "--inject", "--no-screenshot").returncode == 0
+        assert _run(str(page), "--inject", env={"OG_CARD_CHROME": browser}).returncode == 0
         assert page.read_bytes() == html
+    # --no-screenshot never asserts card freshness and strips any stale stamp.
+    assert _run(str(page), "--inject", "--no-screenshot").returncode == 0
+    assert b"og-card-source" not in page.read_bytes()
 
 
 def _capture(tmp_path, script):
@@ -305,7 +307,7 @@ const png = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR
 
 
 @pytest.mark.parametrize("bad", ["png.subarray(0, 8)", "png.subarray(0, -1)", "png.fill(0, 12, 16)",
-                                 "png.fill(255, 33, 37)"])
+                                 "png.fill(255, 33, 37)", "(png[29] ^= 1, png)"])
 def test_bad_capture_does_not_replace_prior(tmp_path, bad):
     page = _fixture_with_twitter_card(tmp_path)
     prior = tmp_path / "with-card.og.png"

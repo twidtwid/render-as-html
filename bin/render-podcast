@@ -1095,6 +1095,8 @@ def _install_pair(out_dir, pages, replace, public):
                     current = dest.lstat()
                     if backup is not None and os.path.samestat(backup.stat(), current):
                         continue  # failed before this swap
+                    if backup is None and not os.path.samestat(owned, current):
+                        continue  # create-race EEXIST: competing writer owns dest
                     if (not os.path.samestat(owned, current)
                             or owned.st_mtime_ns != current.st_mtime_ns or owned.st_size != current.st_size):
                         raise FileExistsError(dest.name)

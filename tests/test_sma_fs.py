@@ -73,7 +73,8 @@ def test_copy_prompt_ignores_late_rejection(generated):
 const assert = require('node:assert/strict');
 const html = require('node:fs').readFileSync(process.argv[1], 'utf8');
 const start = html.lastIndexOf('(function () {', html.indexOf("const btn = document.getElementById('copy-doc-prompt')"));
-const status = {}, fb = { focus(){}, select(){} }, note = {value: 'old'};
+const status = {}, fb = { focus(){}, select(){} };
+const note = {value: 'old', addEventListener(){}};
 let click, rejectOld;
 const nodes = {'doc-copy-status': status, 'doc-prompt-fallback': fb, 'doc-feedback-note': note,
   'copy-doc-prompt': {addEventListener(k,f){click = f;}}};
@@ -90,6 +91,33 @@ eval(html.slice(start,html.indexOf('})();',start)+5));
   assert.equal(fb.hidden, true);
   assert.match(status.textContent, /Copied/);
   assert.match(fb.value, /new/);
+})();
+"""
+    subprocess.run(["node", "-e", script, generated], cwd=ROOT, check=True)
+
+
+def test_copy_prompt_note_edit_invalidates_pending_copy(generated):
+    script = """
+const assert = require('node:assert/strict');
+const html = require('node:fs').readFileSync(process.argv[1], 'utf8');
+const start = html.lastIndexOf('(function () {', html.indexOf("const btn = document.getElementById('copy-doc-prompt')"));
+const status = {textContent: ''}, fb = {hidden: false, focus(){}, select(){}};
+let click, onInput, resolveCopy;
+const note = {value: 'old', addEventListener(k, f){ if (k === 'input') onInput = f; }};
+const nodes = {'doc-copy-status': status, 'doc-prompt-fallback': fb, 'doc-feedback-note': note,
+  'copy-doc-prompt': {addEventListener(k,f){click = f;}}};
+const document = {getElementById: id => nodes[id], querySelectorAll: () => []};
+const ARTIFACT_PATH = 'x', stateJSON = JSON.stringify;
+const writeClipboard = () => new Promise(resolve => { resolveCopy = resolve; });
+eval(html.slice(start,html.indexOf('})();',start)+5));
+(async () => {
+  const pending = click();
+  note.value = 'edited';
+  onInput();
+  resolveCopy();
+  await pending;
+  assert.equal(fb.hidden, true);
+  assert.equal(status.textContent, '');
 })();
 """
     subprocess.run(["node", "-e", script, generated], cwd=ROOT, check=True)

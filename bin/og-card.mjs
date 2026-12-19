@@ -1061,10 +1061,13 @@ function runCli() {
       return tagFor(key, required.get(key));
     });
     for (const [key, value] of required) if (!seen.has(key)) updated += '\n' + tagFor(key, value);
-    // Hash the final document minus the stamp itself, including all whitespace.
+    // Stamp source freshness only when a local card image was actually rendered
+    // from this HTML revision; --no-screenshot strips any stale stamp instead.
     const withHead = body => html.replace(/(<head\b[^>]*>)[\s\S]*?<\/head>/i, (_, start) => start + body + '</head>');
-    const digest = createHash('sha256').update(withHead(updated)).digest('hex');
-    updated += tagFor('og-card-source', 'sha256:' + digest);
+    if (!noScreenshot && required.get('og:image') === local) {
+      const digest = createHash('sha256').update(withHead(updated)).digest('hex');
+      updated += tagFor('og-card-source', 'sha256:' + digest);
+    }
     verifyUnchanged(file, original);
     if (updated !== head) {
       install(file, withHead(updated), original);
