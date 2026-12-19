@@ -1492,6 +1492,12 @@
               <td data-v="6">6 / phase cards + progress + log filters + snapshot copy</td>
             </tr>
             <tr>
+              <td>calculator</td>
+              <td>Instrument</td>
+              <td>Budgets, pricing models, cost estimators, capacity sizing — tuning sliders/assumptions to see totals move live</td>
+              <td data-v="7">7 / presets + synced sliders + live waterfall + export</td>
+            </tr>
+            <tr>
               <td>deck-review</td>
               <td>Hybrid</td>
               <td>Slide deck review/approval surfaces — status memo, slide preview, per-slide notes, send-back workflow</td>
@@ -1502,6 +1508,18 @@
               <td>Hybrid</td>
               <td>A podcast episode rendered as a briefing alongside a transcript browser</td>
               <td data-v="5">5 / sibling views + term inspector + transcript browser</td>
+            </tr>
+            <tr>
+              <td>itinerary</td>
+              <td>Hybrid</td>
+              <td>Trips, conference schedules, multi-day plans — time blocks, booking status, transit legs, budget rollups, keep/swap decisions</td>
+              <td data-v="6">6 / day tabs + keep/swap/cut + live budget + checklist</td>
+            </tr>
+            <tr>
+              <td>visual-compare</td>
+              <td>Hybrid</td>
+              <td>Design critiques, mockups, illustration rolls, before/after visual options — side-by-side comparison, wipe slider, lightbox zoom, keep/reject</td>
+              <td data-v="7">7 / before/after wipe + lightbox + favorite/keep/reject</td>
             </tr>
 <!-- generated:rows:end -->
           </tbody>
@@ -1528,45 +1546,54 @@
           <text x="36" y="150" text-anchor="end" class="bar-label" font-size="10">0</text>
           <text x="36" y="49" text-anchor="end" class="bar-label" font-size="10">8</text>
 <!-- generated:bars:begin -->
-          <rect x="54.5" y="109" width="29" height="36" class="bar-read"/>
-          <text x="69" y="160" text-anchor="middle" class="bar-label">doc</text>
-          <text x="69" y="103" text-anchor="middle" class="bar-val" font-size="10">3</text>
-          <rect x="95.5" y="97" width="29" height="48" class="bar-read"/>
-          <text x="110" y="160" text-anchor="middle" class="bar-label">time</text>
-          <text x="110" y="91" text-anchor="middle" class="bar-val" font-size="10">4</text>
-          <rect x="137.5" y="97" width="29" height="48" class="bar-read"/>
-          <text x="152" y="160" text-anchor="middle" class="bar-label">edit</text>
-          <text x="152" y="91" text-anchor="middle" class="bar-val" font-size="10">4</text>
-          <rect x="178.5" y="73" width="29" height="72" class="bar-read"/>
-          <text x="193" y="160" text-anchor="middle" class="bar-label">30d</text>
-          <text x="193" y="67" text-anchor="middle" class="bar-val" font-size="10">6</text>
-          <rect x="220.5" y="73" width="29" height="72" class="bar-instr"/>
-          <text x="235" y="160" text-anchor="middle" class="bar-label">dash</text>
-          <text x="235" y="67" text-anchor="middle" class="bar-val" font-size="10">6</text>
-          <rect x="261.5" y="85" width="29" height="60" class="bar-instr"/>
-          <text x="276" y="160" text-anchor="middle" class="bar-label">run</text>
-          <text x="276" y="79" text-anchor="middle" class="bar-val" font-size="10">5</text>
-          <rect x="303.5" y="73" width="29" height="72" class="bar-instr"/>
-          <text x="318" y="160" text-anchor="middle" class="bar-label">comp</text>
-          <text x="318" y="67" text-anchor="middle" class="bar-val" font-size="10">6</text>
-          <rect x="345.5" y="49" width="29" height="96" class="bar-instr"/>
-          <text x="360" y="160" text-anchor="middle" class="bar-label">map</text>
-          <text x="360" y="43" text-anchor="middle" class="bar-val" font-size="10">8</text>
-          <rect x="386.5" y="61" width="29" height="84" class="bar-instr"/>
-          <text x="401" y="160" text-anchor="middle" class="bar-label">triage</text>
-          <text x="401" y="55" text-anchor="middle" class="bar-val" font-size="10">7</text>
-          <rect x="428.5" y="85" width="29" height="60" class="bar-instr"/>
-          <text x="443" y="160" text-anchor="middle" class="bar-label">dev</text>
-          <text x="443" y="79" text-anchor="middle" class="bar-val" font-size="10">5</text>
-          <rect x="469.5" y="73" width="29" height="72" class="bar-instr"/>
-          <text x="484" y="160" text-anchor="middle" class="bar-label">log</text>
-          <text x="484" y="67" text-anchor="middle" class="bar-val" font-size="10">6</text>
-          <rect x="511.5" y="85" width="29" height="60" class="bar-hybrid"/>
-          <text x="526" y="160" text-anchor="middle" class="bar-label">deck</text>
-          <text x="526" y="79" text-anchor="middle" class="bar-val" font-size="10">5</text>
-          <rect x="552.5" y="85" width="29" height="60" class="bar-hybrid"/>
-          <text x="567" y="160" text-anchor="middle" class="bar-label">pod</text>
-          <text x="567" y="79" text-anchor="middle" class="bar-val" font-size="10">5</text>
+          <rect x="53.5" y="109" width="23" height="36" class="bar-read"/>
+          <text x="65" y="160" text-anchor="middle" class="bar-label">doc</text>
+          <text x="65" y="103" text-anchor="middle" class="bar-val" font-size="10">3</text>
+          <rect x="87.5" y="97" width="23" height="48" class="bar-read"/>
+          <text x="99" y="160" text-anchor="middle" class="bar-label">time</text>
+          <text x="99" y="91" text-anchor="middle" class="bar-val" font-size="10">4</text>
+          <rect x="120.5" y="97" width="23" height="48" class="bar-read"/>
+          <text x="132" y="160" text-anchor="middle" class="bar-label">edit</text>
+          <text x="132" y="91" text-anchor="middle" class="bar-val" font-size="10">4</text>
+          <rect x="154.5" y="73" width="23" height="72" class="bar-read"/>
+          <text x="166" y="160" text-anchor="middle" class="bar-label">30d</text>
+          <text x="166" y="67" text-anchor="middle" class="bar-val" font-size="10">6</text>
+          <rect x="188.5" y="73" width="23" height="72" class="bar-instr"/>
+          <text x="200" y="160" text-anchor="middle" class="bar-label">dash</text>
+          <text x="200" y="67" text-anchor="middle" class="bar-val" font-size="10">6</text>
+          <rect x="222.5" y="85" width="23" height="60" class="bar-instr"/>
+          <text x="234" y="160" text-anchor="middle" class="bar-label">run</text>
+          <text x="234" y="79" text-anchor="middle" class="bar-val" font-size="10">5</text>
+          <rect x="255.5" y="73" width="23" height="72" class="bar-instr"/>
+          <text x="267" y="160" text-anchor="middle" class="bar-label">comp</text>
+          <text x="267" y="67" text-anchor="middle" class="bar-val" font-size="10">6</text>
+          <rect x="289.5" y="49" width="23" height="96" class="bar-instr"/>
+          <text x="301" y="160" text-anchor="middle" class="bar-label">map</text>
+          <text x="301" y="43" text-anchor="middle" class="bar-val" font-size="10">8</text>
+          <rect x="323.5" y="61" width="23" height="84" class="bar-instr"/>
+          <text x="335" y="160" text-anchor="middle" class="bar-label">triage</text>
+          <text x="335" y="55" text-anchor="middle" class="bar-val" font-size="10">7</text>
+          <rect x="357.5" y="85" width="23" height="60" class="bar-instr"/>
+          <text x="369" y="160" text-anchor="middle" class="bar-label">dev</text>
+          <text x="369" y="79" text-anchor="middle" class="bar-val" font-size="10">5</text>
+          <rect x="390.5" y="73" width="23" height="72" class="bar-instr"/>
+          <text x="402" y="160" text-anchor="middle" class="bar-label">log</text>
+          <text x="402" y="67" text-anchor="middle" class="bar-val" font-size="10">6</text>
+          <rect x="424.5" y="61" width="23" height="84" class="bar-instr"/>
+          <text x="436" y="160" text-anchor="middle" class="bar-label">calc</text>
+          <text x="436" y="55" text-anchor="middle" class="bar-val" font-size="10">7</text>
+          <rect x="458.5" y="85" width="23" height="60" class="bar-hybrid"/>
+          <text x="470" y="160" text-anchor="middle" class="bar-label">deck</text>
+          <text x="470" y="79" text-anchor="middle" class="bar-val" font-size="10">5</text>
+          <rect x="492.5" y="85" width="23" height="60" class="bar-hybrid"/>
+          <text x="504" y="160" text-anchor="middle" class="bar-label">pod</text>
+          <text x="504" y="79" text-anchor="middle" class="bar-val" font-size="10">5</text>
+          <rect x="525.5" y="73" width="23" height="72" class="bar-hybrid"/>
+          <text x="537" y="160" text-anchor="middle" class="bar-label">trip</text>
+          <text x="537" y="67" text-anchor="middle" class="bar-val" font-size="10">6</text>
+          <rect x="559.5" y="61" width="23" height="84" class="bar-hybrid"/>
+          <text x="571" y="160" text-anchor="middle" class="bar-label">vis</text>
+          <text x="571" y="55" text-anchor="middle" class="bar-val" font-size="10">7</text>
 <!-- generated:bars:end -->
           <!-- Legend -->
           <rect x="52" y="14" width="10" height="10" class="bar-read"/>

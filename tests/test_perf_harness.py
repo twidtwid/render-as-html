@@ -64,7 +64,7 @@ def test_primitives_have_gallery_files_and_contracts():
     h = _load_harness()
     audit = h.analyze_primitives()
     assert audit["clean"], "primitive audit violations: " + "; ".join(audit["violations"])
-    assert len(audit["primitives"]) == 10
+    assert len(audit["primitives"]) == 15
     # scatter was promoted from candidate to a registered primitive (file + gallery
     # link + contract), so it must no longer show up as a candidate.
     assert "scatter" not in audit["candidate_new_primitives"]
@@ -82,7 +82,7 @@ def test_shapes_have_gallery_files_references_and_contracts():
     h = _load_harness()
     audit = h.analyze_shapes()
     assert audit["clean"], "shape audit violations: " + "; ".join(audit["violations"])
-    assert len(audit["shapes"]) == 13
+    assert len(audit["shapes"]) == 16
     assert any(s["name"] == "execution-log" and s["has_example"] and s["has_reference"]
                and s["has_gallery_link"] and s["has_contract"] for s in audit["shapes"])
     assert any(s["name"] == "deck-review" and s["has_example"] and s["has_reference"]

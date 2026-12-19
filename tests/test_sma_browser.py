@@ -78,10 +78,11 @@ console.log(JSON.stringify({ afterHead, afterBody, afterLegacyStorageEvent }));
 
 
 def test_primitives_all_ten_have_theme_data_attr_and_postmessage_bridge():
-    """M6-4 static contract: all 10 primitives support :root[data-theme] and postMessage."""
+    """M6-4 static contract: every registered primitive supports :root[data-theme] and postMessage."""
+    expected = len(json.loads((REPO / "contracts" / "primitives.json").read_text("utf-8"))["primitives"])
     prim_dir = REPO / "examples" / "primitives"
     files = sorted(prim_dir.glob("*.html"))
-    assert len(files) == 10
+    assert len(files) == expected >= 15
     for fp in files:
         text = fp.read_text("utf-8")
         assert ':root:not([data-theme="light"])' in text, fp.name

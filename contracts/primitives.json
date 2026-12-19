@@ -109,6 +109,61 @@
       "gallery": {"anchor":"scatter","label":"Scatter — trade-off","group":"chart","title":"Scatter — two-dimension trade-off","height":540},
       "reference": "references/primitives/scatter.md",
       "skillHeading": "#### Scatter\\b"
+    },
+    {
+      "id": "line-chart",
+      "pickWhen": "2–5 continuous series across an ordered time axis where trends, slopes, and threshold crossings are the signal",
+      "register": "instrument",
+      "requiredFeatures": ["inline_svg", "toggle"],
+      "example": "examples/primitives/11-line-chart.html",
+      "href": "primitives/11-line-chart.html",
+      "gallery": {"anchor":"line-chart","label":"Line chart — series over time","group":"chart","title":"Line chart — multi-series over time","height":520},
+      "reference": "references/primitives/line-chart.md",
+      "skillHeading": "#### Line chart\\b"
+    },
+    {
+      "id": "waterfall",
+      "pickWhen": "a starting total moves through positive and negative steps to a net total (budgets, latency bridges, P&L deltas)",
+      "register": "instrument",
+      "requiredFeatures": ["inline_svg", "toggle"],
+      "example": "examples/primitives/12-waterfall.html",
+      "href": "primitives/12-waterfall.html",
+      "gallery": {"anchor":"waterfall","label":"Waterfall — cumulative bridge","group":"chart","title":"Waterfall — cumulative bridge","height":540},
+      "reference": "references/primitives/waterfall.md",
+      "skillHeading": "#### Waterfall\\b"
+    },
+    {
+      "id": "heatmap",
+      "pickWhen": "a 2D row-by-column matrix where intensity patterns and threshold hotspots across two categories are the signal",
+      "register": "instrument",
+      "requiredFeatures": ["table", "toggle"],
+      "example": "examples/primitives/13-heatmap.html",
+      "href": "primitives/13-heatmap.html",
+      "gallery": {"anchor":"heatmap","label":"Heatmap — 2D density matrix","group":"chart","title":"Heatmap — row by column density","height":520},
+      "reference": "references/primitives/heatmap.md",
+      "skillHeading": "#### Heatmap\\b"
+    },
+    {
+      "id": "gantt",
+      "pickWhen": "parallel tracks with start/end windows, dependencies, milestones, and a schedule cutoff",
+      "register": "instrument",
+      "requiredFeatures": ["inline_svg", "filtering"],
+      "example": "examples/primitives/14-gantt.html",
+      "href": "primitives/14-gantt.html",
+      "gallery": {"anchor":"gantt","label":"Gantt — parallel schedule","group":"chart","title":"Gantt — parallel release schedule","height":560},
+      "reference": "references/primitives/gantt.md",
+      "skillHeading": "#### Gantt\\b"
+    },
+    {
+      "id": "flow-diagram",
+      "pickWhen": "a directed lifecycle, pipeline, or state machine where ordered transitions, guards, and failure branches are the signal",
+      "register": "instrument",
+      "requiredFeatures": ["inline_svg", "toggle"],
+      "example": "examples/primitives/15-flow-diagram.html",
+      "href": "primitives/15-flow-diagram.html",
+      "gallery": {"anchor":"flow-diagram","label":"Flow diagram — directed states","group":"chart","title":"Flow diagram — directed state machine","height":480},
+      "reference": "references/primitives/flow-diagram.md",
+      "skillHeading": "#### Flow diagram\\b"
     }
   ]
 }

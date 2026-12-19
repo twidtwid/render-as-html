@@ -179,6 +179,105 @@ export const actions = {
     key(point,'Escape');
     check(!q('.pt.active') && q('#readout').textContent === 'No selection', 'clear point');
   },
+  'line-chart'({q, key, check}) {
+    const plot = q('#plot');
+    plot.focus();
+    key(plot, 'ArrowRight');
+    check(q('#readout').textContent.includes('ms'), 'scrub day via ArrowRight');
+    key(plot, 'Escape');
+    check(q('#readout').textContent === 'No day selected', 'clear day via Escape');
+    const chip = q('#chips button');
+    chip.click();
+    check(chip.getAttribute('aria-pressed') === 'false', 'toggle series off');
+    chip.click();
+    check(chip.getAttribute('aria-pressed') === 'true', 'toggle series on');
+  },
+  waterfall({q, win, key, check}) {
+    q('.bar').dispatchEvent(new win.MouseEvent('click'));
+    check(q('.bar').getAttribute('aria-pressed') === 'true' && q('#readout').textContent !== 'No step pinned', 'pin waterfall step');
+    key(q('.bar'), 'Escape');
+    check(q('#readout').textContent === 'No step pinned', 'clear waterfall pin');
+    q('#view-delta').click();
+    check(q('#view-delta').getAttribute('aria-pressed') === 'true', 'switch to delta view');
+    q('#view-bridge').click();
+    check(q('#view-bridge').getAttribute('aria-pressed') === 'true', 'switch back to bridge view');
+  },
+  heatmap({q, key, check}) {
+    const cell = q('#heat button.cell');
+    cell.click();
+    check(cell.getAttribute('aria-pressed') === 'true' && q('#readout').textContent.includes('%'), 'select heatmap cell');
+    key(cell, 'Escape');
+    check(q('#readout').textContent === 'No cell selected', 'clear heatmap selection');
+    q('#show-hot').click();
+    check(q('#show-hot').getAttribute('aria-pressed') === 'true' && Boolean(q('#heat button.dim')), 'dim below-threshold cells');
+    q('#show-all').click();
+    check(!q('#heat button.dim'), 'restore all heatmap cells');
+  },
+  gantt({q, win, key, check}) {
+    const before = q('#count').textContent;
+    const task = q('.task');
+    task.dispatchEvent(new win.MouseEvent('click'));
+    check(task.getAttribute('aria-pressed') === 'true' && q('#readout').textContent.includes('Jun'), 'pin gantt task');
+    key(task, 'Escape');
+    check(task.getAttribute('aria-pressed') === 'false', 'clear gantt pin');
+    q('button[data-filter="Build"]').click();
+    check(q('#count').textContent !== before, 'filter gantt track');
+    q('button[data-filter="All"]').click();
+    check(q('#count').textContent === before, 'restore all gantt tracks');
+  },
+  'flow-diagram'({q, win, key, check}) {
+    const node = q('.node[data-id="guard"]');
+    node.dispatchEvent(new win.MouseEvent('click'));
+    check(node.getAttribute('aria-pressed') === 'true' && q('#readout').textContent.includes('Guard'), 'inspect guard node');
+    key(node, 'Escape');
+    check(node.getAttribute('aria-pressed') === 'false', 'clear flow selection');
+    q('#failures').click();
+    check(!q('.node[data-id="stop"]'), 'hide failure branches');
+    q('#failures').click();
+    check(Boolean(q('.node[data-id="stop"]')), 'restore failure branches');
+  },
+  async calculator({q, input, check, layout}) {
+    const base = q('#monthly').textContent;
+    q('button[data-scenario="Scale-up"]').click();
+    check(q('#monthly').textContent !== base, 'scenario preset updates monthly total');
+    input(q('#agents'), '24');
+    check(q('#agents-value').value === '24', 'slider syncs numeric input');
+    q('#copy-prompt').click();
+    await layout();
+    const state = parsePromptState(q('#prompt-output').value, 'calculator.html');
+    check(Boolean(state && state.inputs && state.inputs.agents === 24), 'calculator copy-as-prompt exports tuned inputs');
+    q('#reset').click();
+    check(q('#monthly').textContent === base, 'reset restores baseline');
+  },
+  async itinerary({q, check, layout}) {
+    const beforeSpend = q('#m-spend').textContent;
+    q('button[data-day="2"]').click();
+    check(q('button[data-day="2"]').getAttribute('aria-selected') === 'true', 'filter itinerary to Day 2');
+    q('button[data-day="all"]').click();
+    const cutBtn = q('button.dec-btn[data-choice="cut"]');
+    cutBtn.click();
+    check(cutBtn.getAttribute('aria-pressed') === 'true' && q('#m-spend').textContent !== beforeSpend, 'cut stop updates budget rollup');
+    q('#copy-btn').click();
+    await layout();
+    const state = parsePromptState(q('#prompt-fallback').value, 'itinerary.html');
+    check(Boolean(state && Array.isArray(state.stops) && state.stops.some(s => s.decision === 'cut')), 'itinerary copy-as-prompt exports decisions');
+  },
+  async 'visual-compare'({q, input, key, check, layout}) {
+    input(q('#wipe-range'), '75');
+    check(q('#wipe-pct').textContent.includes('75'), 'wipe slider updates split readout');
+    q('.cand-art-btn').click();
+    check(q('#lightbox').open, 'open lightbox modal');
+    key(q('#lightbox'), 'Escape');
+    check(!q('#lightbox').open, 'Escape closes lightbox');
+    const fav = q('#gallery-grid .act-btn[data-action="favorite"][aria-pressed="false"]');
+    const favId = fav.dataset.cand;
+    fav.click();
+    check(fav.getAttribute('aria-pressed') === 'true', 'toggle candidate favorite');
+    q('#copy-btn').click();
+    await layout();
+    const state = parsePromptState(q('#prompt-fallback').value, 'visual-compare.html');
+    check(Boolean(state && Array.isArray(state.candidates) && state.candidates.some(c => c.id === favId && c.favorite)), 'visual-compare copy-as-prompt exports votes');
+  },
 };
 
 export function registry(shapes, primitives) {
