@@ -12,9 +12,12 @@ The output dir defaults to the directory containing the package file.
 """
 from __future__ import annotations
 import argparse
+import fcntl
 import html
 import json
 import os
+import shutil
+import stat
 import sys
 import re
 import tempfile
@@ -1015,11 +1018,27 @@ inspectorToggle.addEventListener('click', () => {{
     return html_out
 
 
-def write_pair(out_dir, pages, replace=False):
-    """Stage together and roll back completed swaps on failure. Not crash-atomic."""
+def write_pair(out_dir, pages, replace=False, *, public=False):
+    """Serialize cooperating writers. Each swap is atomic, the pair is not."""
     out_dir.mkdir(parents=True, exist_ok=True)
-    with tempfile.TemporaryDirectory(dir=out_dir, prefix=".podcast-") as tmp:
-        stage = Path(tmp)
+    # Never unlink this lock: queued writers must all lock the same inode.
+    flags = os.O_CREAT | os.O_RDWR | os.O_NOFOLLOW | os.O_NONBLOCK
+    with os.fdopen(os.open(out_dir / ".podcast.lock", flags, 0o600), "r+b") as lock:
+        if not stat.S_ISREG(os.fstat(lock.fileno()).st_mode):
+            raise ValueError("Unsafe lock file")
+        fcntl.flock(lock, fcntl.LOCK_EX)
+        _install_pair(out_dir, pages, replace, public)
+
+
+def _install_pair(out_dir, pages, replace, public):
+    # Public replacements may be converting a private pair. Keep priors out of
+    # the served directory. Hard links and swaps must stay on one filesystem.
+    parent = out_dir.parent if public and replace else out_dir
+    if public and replace and parent == out_dir:
+        raise ValueError("Cannot stage private backups outside output")
+    stage = Path(tempfile.mkdtemp(dir=parent, prefix=".podcast-"))
+    retain = False
+    try:
         changes = []
         for name, content in pages.items():
             dest = out_dir / name
@@ -1037,31 +1056,44 @@ def write_pair(out_dir, pages, replace=False):
                     raise FileExistsError(name)
                 backup = stage / (name + ".prior")
                 os.link(dest, backup)
+                candidate.chmod(backup.stat().st_mode & 0o777)
             changes.append((candidate, dest, backup))
         installed = []
         try:
             for candidate, dest, backup in changes:
+                if backup is not None and not os.path.samestat(backup.stat(), dest.lstat()):
+                    raise FileExistsError(dest.name)
+                # Record intent first: cancellation can arrive just after the syscall.
+                installed.append((dest, backup, candidate.stat()))
                 if backup is None:
                     os.link(candidate, dest)  # never overwrite a concurrent creator
                 else:
-                    if not os.path.samestat(backup.stat(), dest.lstat()):
-                        raise FileExistsError(dest.name)
                     os.replace(candidate, dest)
-                installed.append((dest, backup))
         except BaseException:
-            for dest, backup in reversed(installed):
-                if backup is None:
-                    dest.unlink()
-                else:
-                    try:
+            retain = True  # even interruption during rollback must preserve the priors
+            failed = False
+            for dest, backup, owned in reversed(installed):
+                try:
+                    if backup is None and not dest.exists():
+                        continue
+                    current = dest.lstat()
+                    if backup is not None and os.path.samestat(backup.stat(), current):
+                        continue  # failed before this swap
+                    if (not os.path.samestat(owned, current)
+                            or owned.st_mtime_ns != current.st_mtime_ns or owned.st_size != current.st_size):
+                        raise FileExistsError(dest.name)
+                    if backup is None:
+                        dest.unlink()
+                    else:
                         os.replace(backup, dest)
-                    except OSError:
-                        # Keep a recovery copy outside the temporary directory.
-                        recovery = out_dir / (stage.name + "-" + backup.name)
-                        os.link(backup, recovery)
-                        print(f"Restore failed; prior page retained as {recovery.name}", file=sys.stderr)
-                        raise
+                except OSError:
+                    failed = True
+                    print(f"Rollback incomplete for {dest.name}. Recovery directory: {stage}", file=sys.stderr)
+            retain = failed
             raise
+    finally:
+        if not retain:
+            shutil.rmtree(stage)
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -1123,7 +1155,7 @@ def main(argv: list[str] | None = None) -> int:
         if args.public:
             pages = {name: page.replace('id="episode-data"', 'id="episode-data" data-scope="public-v1"', 1)
                      for name, page in pages.items()}
-        write_pair(out_dir, pages, args.replace)
+        write_pair(out_dir, pages, args.replace, public=args.public)
     except FileExistsError:
         print("Output differs. Edit the HTML directly, use a fresh directory, or explicitly --replace.", file=sys.stderr)
         return 1

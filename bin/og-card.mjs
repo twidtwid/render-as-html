@@ -11,11 +11,12 @@
 // Browser discovery: set OG_CARD_CHROME to override the built-in probe.
 
 import fs from 'node:fs';
+import { createHash } from 'node:crypto';
 import path from 'node:path';
 import { execFileSync } from 'node:child_process';
 import os from 'node:os';
 import { fileURLToPath, pathToFileURL } from 'node:url';
-import { readRegular, outputStat, install, installScreenshot } from '../scripts/lib/local-files.mjs';
+import { readRegular, outputStat, install, installScreenshot, verifyUnchanged } from '../scripts/lib/local-files.mjs';
 import { attrValue, metadata, mapMeta, FEATURES } from '../scripts/lib/html-checks.mjs';
 import { findChrome } from '../scripts/phone-check.mjs';
 
@@ -1027,6 +1028,7 @@ function runCli() {
         '--no-first-run', '--user-data-dir=' + path.join(tmpDir, 'profile'),
         '--window-size=1200,630', '--screenshot=' + capture, pathToFileURL(tmp).href],
         { stdio: 'ignore', timeout: 60000 });
+      if (inject) verifyUnchanged(file, original);
       installScreenshot(capture, out, prior);
       console.log('wrote ' + out);
     } catch (e) {
@@ -1051,6 +1053,7 @@ function runCli() {
       `<meta ${key === 'og:image' ? 'property' : 'name'}="${key}" content="${escAttr(value)}">`;
     const seen = new Set();
     let updated = mapMeta(head, tag => {
+      if (attrValue(tag, 'name').toLowerCase() === 'og-card-source') return '';
       const key = keyOf(tag);
       if (!required.has(key)) return tag;
       if (seen.has(key)) return '';
@@ -1058,8 +1061,13 @@ function runCli() {
       return tagFor(key, required.get(key));
     });
     for (const [key, value] of required) if (!seen.has(key)) updated += '\n' + tagFor(key, value);
+    // Hash the final document minus the stamp itself, including all whitespace.
+    const withHead = body => html.replace(/(<head\b[^>]*>)[\s\S]*?<\/head>/i, (_, start) => start + body + '</head>');
+    const digest = createHash('sha256').update(withHead(updated)).digest('hex');
+    updated += tagFor('og-card-source', 'sha256:' + digest);
+    verifyUnchanged(file, original);
     if (updated !== head) {
-      install(file, html.replace(/(<head\b[^>]*>)[\s\S]*?<\/head>/i, (_, start) => start + updated + '</head>'), original);
+      install(file, withHead(updated), original);
       console.log('Updated card metadata in ' + path.basename(file));
     } else console.log('og:image already present');
   }

@@ -271,3 +271,55 @@ def test_theme_flag_validation_never_runs_chrome(tmp_path):
     assert "usage" in bad.stderr.lower()
     good = _run(str(fixture), "--theme", "dark", "--no-screenshot", "--inject")
     assert good.returncode == 0, good.stderr
+
+
+def test_source_stamp_tracks_injected_html_without_self_reference(tmp_path):
+    import hashlib
+    import re
+
+    page = _fixture_with_twitter_card(tmp_path)
+    page.write_text(page.read_text().replace("</head>", "<meta content='old' name='og-card-source'></head>"))
+    stamp = re.compile(rb'<meta name="og-card-source" content="sha256:([0-9a-f]{64})">')
+    for word in ("first", "second"):
+        page.write_text(page.read_text().replace("</body>", word + "</body>"))
+        assert _run(str(page), "--inject", "--no-screenshot").returncode == 0
+        html = page.read_bytes()
+        assert html.count(b"og-card-source") == 1
+        assert stamp.findall(html) == [hashlib.sha256(stamp.sub(b"", html)).hexdigest().encode()]
+        assert _run(str(page), "--inject", "--no-screenshot").returncode == 0
+        assert page.read_bytes() == html
+
+
+def _capture(tmp_path, script):
+    browser = tmp_path / "capture"
+    browser.write_text("""#!/usr/bin/env node
+const fs = require('node:fs');
+const out = process.argv.find(a => a.startsWith('--screenshot=')).slice(13);
+const png = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=', 'base64');
+""" + script)
+    browser.chmod(0o700)
+    return str(browser)
+
+
+@pytest.mark.parametrize("bad", ["png.subarray(0, 8)", "png.subarray(0, -1)", "png.fill(0, 12, 16)",
+                                 "png.fill(255, 33, 37)"])
+def test_bad_capture_does_not_replace_prior(tmp_path, bad):
+    page = _fixture_with_twitter_card(tmp_path)
+    prior = tmp_path / "with-card.og.png"
+    prior.write_bytes(b"old image")
+    source = page.read_bytes()
+    browser = _capture(tmp_path, f"fs.writeFileSync(out, {bad});")
+    r = _run(str(page), "--inject", env={"OG_CARD_CHROME": browser})
+    assert r.returncode != 0
+    assert prior.read_bytes() == b"old image"
+    assert page.read_bytes() == source
+
+
+def test_inject_rechecks_source_even_when_tags_unchanged(tmp_path):
+    page = _fixture_with_twitter_card(tmp_path)
+    assert _run(str(page), "--inject", "--no-screenshot").returncode == 0
+    browser = _capture(tmp_path, "fs.appendFileSync(process.env.SOURCE, 'edited');fs.writeFileSync(out, png);")
+    r = _run(str(page), "--inject", env={"OG_CARD_CHROME": browser, "SOURCE": str(page)})
+    assert r.returncode != 0 and "changed" in r.stderr.lower()
+    assert page.read_text().endswith("edited")
+    assert not (tmp_path / "with-card.og.png").exists()

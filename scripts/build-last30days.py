@@ -19,7 +19,9 @@ from __future__ import annotations
 
 import html
 import json
+import os
 import sys
+import tempfile
 from html.parser import HTMLParser
 from pathlib import Path
 from urllib.parse import quote as fragment, urlsplit
@@ -852,8 +854,10 @@ def main() -> int:
             raise ValueError("output must be an .html file")
         spec = json.loads(Path(sys.argv[1]).read_text(encoding="utf-8"))
         page = build(spec, out.name)
-        with out.open("x", encoding="utf-8") as dest:
-            dest.write(page)
+        with tempfile.TemporaryDirectory(dir=out.parent, prefix=".render-") as stage:
+            candidate = Path(stage) / "candidate"
+            candidate.write_text(page, encoding="utf-8")
+            os.link(candidate, out)  # exclusive commit after a successful close
     except FileExistsError:
         print("Output already exists. Edit the HTML or build a candidate in a fresh directory.", file=sys.stderr)
         return 1
