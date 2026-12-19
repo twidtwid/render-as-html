@@ -208,6 +208,10 @@ function lintOne(file) {
   if (opts.longform && bytes < LONGFORM_FLOOR)
     fails.push(`${bytes} bytes < ${LONGFORM_FLOOR}B long-form floor — likely rendered off a summary / skipped features`);
 
+  const docShape = attrValue(html.match(/<html\b[^>]*>/i)?.[0] || '', 'data-shape');
+  if (!opts.reference && docShape === 'document' && /<h2\b/i.test(html) && !/<iframe\b/i.test(html) && !hasCopyPrompt(html, scriptSrc))
+    warns.push('document artifact with <h2> sections has no copy-as-prompt control');
+
   return { file, ok: fails.length === 0, fails, warns, features, bytes };
 }
 
@@ -318,10 +322,10 @@ function checkMarkup(html, fails, warns) {
     fails.push('local anchor ' + href + ' has no target');
   }
   checkFocusAndAccent(styles.join('\n'), fails, warns);
-  checkTableFilterSize(html, warns);
+  checkTableFilterSize(html, fails);
 }
 
-function checkTableFilterSize(html, warns) {
+function checkTableFilterSize(html, fails) {
   const body = html.replace(/<!--[\s\S]*?-->|<(?:script|style|textarea)\b[^>]*>[\s\S]*?<\/(?:script|style|textarea)>/gi, '');
   const hasTableFilter = /<input\b[^>]*(?:id|class)=["'][^"']*(?:tbl-filter|table-filter|tableFilter)[^"']*["'][^>]*>/i.test(body);
   if (!hasTableFilter) return;
@@ -329,7 +333,7 @@ function checkTableFilterSize(html, warns) {
   if (!tbodies.length) return;
   const staticCounts = tbodies.map(m => (m[1].match(/<tr\b/gi) || []).length).filter(n => n > 0);
   if (staticCounts.length && Math.max(...staticCounts) < 6) {
-    warns.push(`table filter input guards a small table (${Math.max(...staticCounts)} rows < 6); prefer cards or real domain interaction`);
+    fails.push(`table filter input guards a small table (${Math.max(...staticCounts)} rows < 6); prefer cards or real domain interaction`);
   }
 }
 
@@ -340,7 +344,7 @@ function checkFocusAndAccent(css, fails, warns) {
   const zeroOpacity = /(?:^|;)\s*opacity\s*:\s*0(?:\.0+)?\s*(?:!important\s*)?(?:;|$)/i;
   const indicator = /(?:^|;)\s*(?:outline(?:-style)?|box-shadow|background(?:-color)?|border(?:-color)?|text-decoration)\s*:\s*(?!(?:none|transparent|0(?:px)?(?:\s+none)?)\s*(?:!important\s*)?(?:;|$))\S/i;
   let warnAccent = false;
-  let warnHiddenCopy = false;
+  let hiddenCopy = false;
   const source = css.replace(/\/\*[\s\S]*?\*\//g, '');
   for (const [, selectors, body] of source.matchAll(/([^{}]+)\{([^{}]*)\}/g)) {
     for (const selector of selectors.split(',').map(s => s.trim())) {
@@ -350,7 +354,7 @@ function checkFocusAndAccent(css, fails, warns) {
       if (accent.test(body) && !/(?:^|[.#-])star(?:s|-btn|-button|-icon)?(?=[:[.\s]|$)/i.test(selector))
         warnAccent = true;
       if (zeroOpacity.test(body) && !/:(?:hover|focus)/i.test(selector) && /\.(?:copy-section-btn|copy-prompt|copy-as-prompt)\b/i.test(selector))
-        warnHiddenCopy = true;
+        hiddenCopy = true;
     }
   }
   for (const [selector, initiallyHidden] of hidden) {
@@ -359,7 +363,7 @@ function checkFocusAndAccent(css, fails, warns) {
     (initiallyHidden ? warns : fails).push(issue);
   }
   if (warnAccent) warns.push('color: var(--accent-2) on non-star text may have insufficient contrast');
-  if (warnHiddenCopy) warns.push('copy-as-prompt button rests at opacity: 0 (hover-only); keep copy-as-prompt visibly discoverable');
+  if (hiddenCopy) fails.push('copy-as-prompt button rests at opacity: 0 (hover-only); keep copy-as-prompt visibly discoverable');
 }
 
 // Only compare static localStorage keys. Comments, string examples, dynamic

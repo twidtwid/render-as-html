@@ -54,7 +54,7 @@ for (const [name, files] of Object.entries(components)) {
   for (const file of files) block(file, name, [source], true);
 }
 // One source, two blocks: theme-head runs in <head> before first paint, theme wires the toggle.
-const themed = ['podcast','podcast-transcript','last30days','deck-review','execution-log','primitives'].map(example)
+const themed = ['document','podcast','podcast-transcript','last30days','deck-review','execution-log','primitives'].map(example)
   .concat('bin/render-podcast','scripts/build-last30days.py','references/config.html','references/alternatives.html');
 const [themeHead, themeToggle, ...themeExtra] = read('scripts/shared/theme.js').split('// theme:toggle\n');
 if (!themeToggle || themeExtra.length) throw Error('scripts/shared/theme.js: expected one theme:toggle divider');

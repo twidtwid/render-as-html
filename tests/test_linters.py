@@ -814,25 +814,36 @@ def test_focus_and_accent_warnings(tmp_path):
     assert any("accent-2" in warning for warning in json.loads(r.stdout)["results"][0]["warns"])
 
 
-def test_hidden_copy_prompt_and_small_table_filter_warn(tmp_path):
+def test_hidden_copy_prompt_and_small_table_filter_fail(tmp_path):
     import json
 
     r = _lint_fixture(tmp_path, "<style>.copy-section-btn { opacity: 0; }</style>", "--json")
-    assert r.returncode == 0
-    warns = json.loads(r.stdout)["results"][0]["warns"]
-    assert any("opacity: 0" in w for w in warns)
+    assert r.returncode == 1
+    fails = json.loads(r.stdout)["results"][0]["fails"]
+    assert any("opacity: 0" in f for f in fails)
 
     small_tbl = (
         '<input id="tbl-filter" class="table-filter" aria-label="Filter">'
         '<table><tbody><tr><td>a</td></tr><tr><td>b</td></tr><tr><td>c</td></tr><tr><td>d</td></tr></tbody></table>'
     )
     r2 = _lint_fixture(tmp_path, small_tbl, "--json")
-    assert r2.returncode == 0
-    warns2 = json.loads(r2.stdout)["results"][0]["warns"]
-    assert any("small table" in w for w in warns2)
+    assert r2.returncode == 1
+    fails2 = json.loads(r2.stdout)["results"][0]["fails"]
+    assert any("small table" in f for f in fails2)
 
-    # Dynamic empty tbody (populated by JS) must NOT trigger the small-table warning.
+    # Dynamic empty tbody (populated by JS) must NOT trigger the small-table fail.
     dyn_tbl = '<input id="tbl-filter" class="table-filter" aria-label="Filter"><table><tbody></tbody></table>'
     r3 = _lint_fixture(tmp_path, dyn_tbl, "--json")
     assert r3.returncode == 0
-    assert not any("small table" in w for w in json.loads(r3.stdout)["results"][0]["warns"])
+    assert not any("small table" in f for f in json.loads(r3.stdout)["results"][0]["fails"])
+
+    # Prose document with <h2> sections and no copy-as-prompt warns.
+    prose = tmp_path / "prose.html"
+    prose.write_text(
+        _META_HEAD
+        + '<h2>Overview</h2><input type="search" aria-label="Search"><table></table><svg></svg>'
+        + "</body></html>"
+    )
+    r4 = _run("scripts/lint-artifact.mjs", "--json", str(prose))
+    assert r4.returncode == 0
+    assert any("no copy-as-prompt" in w for w in json.loads(r4.stdout)["results"][0]["warns"])
