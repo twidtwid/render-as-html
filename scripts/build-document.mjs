@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // First renders only. After handoff edit the HTML, never regenerate over it.
 import fs from 'node:fs';
-import { checkDirectory, readRegular } from './lib/local-files.mjs';
+import { checkDirectory, install, readRegular } from './lib/local-files.mjs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { execFileSync } from 'node:child_process';
@@ -70,10 +70,20 @@ function filterSections() {
       section.hidden = !!term && !found;
       if (!section.hidden) count++;
       const details = section.querySelector('details');
-      if (details) details.open = !!details.querySelector('mark');
+      if (details) {
+        const hit = details.querySelector('mark');
+        if (hit && !details.open) {
+          details.dataset.searchOpened = 'true';
+          details.open = true;
+        } else if (!hit && details.dataset.searchOpened) {
+          details.open = false;
+          delete details.dataset.searchOpened;
+        }
+      }
     }
     for (const link of document.querySelectorAll('nav a')) {
-      (link.closest('li') || link).hidden = document.getElementById(link.hash.slice(1)).hidden;
+      const target = document.getElementById(link.hash.slice(1));
+      if (target) (link.closest('li') || link).hidden = target.hidden;
     }
     document.getElementById('matches').textContent = term ? (count ? 'Matching sections: ' + count : 'No matches') : '';
   });
@@ -183,7 +193,9 @@ ${script}
   const status = document.getElementById('doc-copy-status');
   const fb = document.getElementById('doc-prompt-fallback');
   if (!btn || !noteIn || !fb) return;
+  let generation = 0;
   btn.addEventListener('click', async () => {
+    const request = ++generation;
     const note = noteIn.value.trim();
     const sections = [...document.querySelectorAll('.section[id]')].map(s => ({
       id: s.id,
@@ -196,9 +208,11 @@ ${script}
     fb.value = text;
     try {
       await writeClipboard(text);
+      if (request !== generation) return;
       fb.hidden = true;
       if (status) status.textContent = 'Copied follow-up prompt.';
     } catch {
+      if (request !== generation) return;
       fb.hidden = false;
       fb.focus();
       fb.select();
@@ -216,9 +230,9 @@ ${themeToggle.trimEnd()}
 try {
   const [src, dest, extra] = process.argv.slice(2);
   if (!dest || extra) throw Error('usage: node scripts/build-document.mjs spec.json new.html');
-  checkDirectory(dest);
+  const target = checkDirectory(dest);
   const page = render(JSON.parse(readRegular(src, 'utf8')), path.basename(dest));
-  fs.writeFileSync(dest, page, { flag: 'wx' });
+  install(target, page);
 } catch (error) {
   console.error('build-document: ' + error.message);
   process.exitCode = 1;
