@@ -178,3 +178,131 @@ def test_symlinked_cli_invocation_executes(tmp_path):
     r = subprocess.run([NODE, str(link / "scripts" / "phone-check.mjs"), str(missing)],
                        capture_output=True, text=True)
     assert r.returncode == 2 and "no such file" in r.stderr.lower()
+
+
+@pytest.mark.parametrize("sizes", ["", "375", "375X812", "375x0", "239x812", "4097x300", "375x4097",
+                                   "375x812,", "375x812,broken"])
+def test_invalid_sizes_before_launch(sizes):
+    r = _run("examples/document.html", "--sizes", sizes, env={"PHONE_CHECK_CHROME": "/missing"})
+    assert r.returncode == 2 and "usage:" in r.stderr
+
+
+@pytest.mark.parametrize("flag,value", [("--width", "400"), ("--height", "900"), ("--sizes", "400x900")])
+def test_conflicting_sizes(flag, value):
+    r = _run("examples/document.html", "--sizes", "375x812", flag, value)
+    assert r.returncode == 2 and "usage:" in r.stderr
+
+
+def chrome_probe(tmp_path):
+    probe = tmp_path / "browser wrapper"
+    probe.write_text('#!/bin/sh\nprintf "start\\n" >> "$PROBE_LOG"\nexec "$REAL_CHROME" "$@"\n')
+    probe.chmod(0o700)
+    log = tmp_path / "launches"
+    return log, {"PHONE_CHECK_CHROME": str(probe), "REAL_CHROME": str(REAL_CHROME), "PROBE_LOG": str(log)}
+
+
+@needs_chrome
+def test_mixed_batch_one_browser_and_first_screenshot(tmp_path):
+    a = tmp_path / "a" / "same #東京.html"
+    b = tmp_path / "b" / a.name
+    a.parent.mkdir()
+    b.parent.mkdir()
+    a.write_text(_HEAD + '<div style="height:900px;width:440px"></div>'
+                 '<script>localStorage.setItem("seen","yes")</script></body></html>')
+    b.write_text(_HEAD + '<script>if(localStorage.getItem("seen"))throw Error("leaked");'
+                 'if(innerHeight===368)Promise.reject("short height")</script></body></html>')
+    log, env = chrome_probe(tmp_path)
+    shot = tmp_path / "batch.png"
+    result = _run(str(a), str(b), "--sizes", "375x812,594x368", "--screenshot", str(shot), "--json", env=env)
+    assert result.returncode == 1, result.stdout + result.stderr
+    assert log.read_text().splitlines() == ["start"]
+    data = json.loads(result.stdout)
+    assert data["pass"] is False
+    rows = data["results"]
+    assert [(r["file"], r["viewport"], r["height"]) for r in rows] == [
+        (str(f), w, h) for f in (a, b) for w, h in ((375, 812), (594, 368))]
+    assert [r["pass"] for r in rows] == [False, True, True, False]
+    assert rows[0]["overflow"] and rows[-1]["errors"] == ["short height"]
+    png = shot.read_bytes()
+    assert png.startswith(b"\x89PNG") and int.from_bytes(png[16:20], "big") == 1000
+    assert int.from_bytes(png[20:24], "big") >= 2400
+
+
+@needs_chrome
+def test_validate_batches_and_preflights_every_file(tmp_path):
+    a = tmp_path / "dashboard.html"
+    b = tmp_path / "document.html"
+    for page in (a, b):
+        shutil.copy(REPO / "examples" / page.name, page)
+    shot = tmp_path / "preview.png"
+    log, env = chrome_probe(tmp_path)
+
+    def validate(*extra):
+        return subprocess.run([NODE, "scripts/validate.mjs", a, b, "--screenshot", shot, *extra],
+                              cwd=REPO, capture_output=True, text=True, timeout=30, env={**os.environ, **env})
+
+    assert validate("--screenshot", shot).returncode == 2
+    shot.symlink_to(b)
+    assert validate().returncode == 2 and shot.is_symlink()
+    shot.unlink()
+    b.write_text("<html></html>")
+    assert validate().returncode == 1
+    assert not log.exists() and not shot.exists()
+    shutil.copy(REPO / "examples" / b.name, b)
+    r = validate("--sizes", "375x812,594x368")
+    assert r.returncode == 0, r.stdout + r.stderr
+    assert log.read_text().splitlines() == ["start"] and shot.read_bytes().startswith(b"\x89PNG")
+    assert r.stdout.count("viewport ") == 4
+
+
+def test_preflight_symlink_and_early_browser_exit(tmp_path):
+    log, env = chrome_probe(tmp_path)
+    env["REAL_CHROME"] = "/usr/bin/false"
+    alias = tmp_path / "alias.html"
+    alias.symlink_to(REPO / "examples/dashboard.html")
+    r = _run("examples/document.html", str(alias), env=env)
+    assert r.returncode == 2 and "regular" in r.stderr and not log.exists()
+    r = _run("examples/document.html", "--sizes", "375x812", env=env)
+    assert r.returncode == 2 and log.exists() and "Chrome" in r.stderr
+
+
+@needs_chrome
+def test_validate_forwards_key_override_and_canonicalizes_screenshot_parent(tmp_path):
+    folder = tmp_path / "real"
+    folder.mkdir()
+    alias = tmp_path / "link"
+    alias.symlink_to(folder, target_is_directory=True)
+    prior = folder / "prior.html"
+    candidate = alias / "document.html"
+    page = (REPO / "examples/document.html").read_text()
+    prior.write_text(page.replace("</body>", "<script>localStorage.getItem('old-view')</script></body>"))
+    candidate.write_text(page)
+    log, env = chrome_probe(tmp_path)
+    shot = alias / "report.png"
+
+    def validate(*args):
+        return subprocess.run([NODE, "scripts/validate.mjs", "--against", prior, candidate, *args],
+                              cwd=REPO, capture_output=True, text=True, timeout=30, env={**os.environ, **env})
+
+    r = validate("--screenshot", shot)
+    assert r.returncode == 1 and "old-view" in r.stdout and not log.exists()
+    assert validate("--screenshot").returncode == 2
+    assert validate("--allow-dropped-key").returncode == 2
+    r = validate("--allow-dropped-key", "old-view", "--screenshot", shot)
+    assert r.returncode == 0, r.stdout + r.stderr
+    assert shot.read_bytes().startswith(b"\x89PNG") and log.read_text().splitlines() == ["start"]
+
+
+@needs_chrome
+def test_json_single_case_and_successful_multi_viewport(tmp_path):
+    page = tmp_path / "pilot.html"
+    page.write_text(_HEAD + "<p>hello</p></body></html>")
+    result = _run("--sizes", "375x812", str(page), "--json")
+    assert result.returncode == 0, result.stderr
+    row = json.loads(result.stdout)
+    assert set(row) == {"file", "ok", "viewport", "height", "scrollWidth", "scrollHeight",
+                        "wide", "smallControls", "errors", "overflow", "pass"}
+    result = _run("--sizes", "375x812,594x368", str(page), "--json")
+    assert result.returncode == 0, result.stderr
+    report = json.loads(result.stdout)
+    assert report["pass"] and report["results"][0] == row and report["results"][1]["height"] == 368
