@@ -231,7 +231,7 @@ def test_build_card_html_podcast_illo_and_rejects_unsafe_art():
     assert "with Dr. Jane Doe" in card
     assert f'src="{fake_jpg}"' in card
     assert "Clean the air and sleep well." in card
-    assert "illo · riso" in card
+    assert "art-credit" not in card
     assert "https://" not in card and "http://" not in card
 
     # SVG and remote URLs must NEVER be embedded in card artwork.
