@@ -380,9 +380,10 @@ def test_pages_declare_the_podcast_shape(tmp_path):
         assert '<html lang="en" data-shape="podcast">' in (tmp_path / name).read_text(encoding="utf-8")
 
 
-def test_every_guest_gets_a_card_row_with_their_own_bio(tmp_path):
-    """Two guests: both are named, each bio comes from that person's term
-    entry, and the episode description is never reused as a bio."""
+def test_every_guest_appears_in_masthead_and_terms_without_duplicate_bio_card(tmp_path):
+    """Two guests: both appear in the masthead strip, their bio appears in
+    the People terms list with no redundant bottom profile-card, and the
+    episode description is never reused as a bio."""
     pkg = json.loads(FIXTURE.read_text(encoding="utf-8"))
     pkg["episode"]["guests"] = ["Ada Park", "Sam Rivera"]
     pkg["episode"]["description"] = "EPISODE-DESCRIPTION-MARKER"
@@ -394,10 +395,12 @@ def test_every_guest_gets_a_card_row_with_their_own_bio(tmp_path):
     rp = _load_renderer()
     rp.main([str(package), "-o", str(tmp_path)])
     html_text = (tmp_path / "podcast-at-a-glance.html").read_text(encoding="utf-8")
-    cards = html_text.split('<div class="label">About the guests</div>', 1)[1].split("</section>", 1)[0]
-    assert "Ada Park" in cards and "Sam Rivera" in cards
-    assert "Chief designer at Example Co." in cards
-    assert "EPISODE-DESCRIPTION-MARKER" not in cards
+    masthead = html_text[html_text.index('<header class="masthead">'):html_text.index("</header>", html_text.index('<header class="masthead">'))]
+    aside = html_text[html_text.index('<aside class="col-inspector"'):html_text.index("</aside>")]
+    assert "Ada Park" in masthead and "Sam Rivera" in masthead
+    assert "Chief designer at Example Co." in aside
+    assert "profile-card" not in html_text
+    assert "EPISODE-DESCRIPTION-MARKER" not in aside
 
 
 def test_pair_repeats_edits_and_rollback(tmp_path, monkeypatch):
@@ -453,7 +456,6 @@ def test_pair_chapter_projection_and_navigation(tmp_path):
         assert "NOT-FOR-PUBLICATION" not in page and "/Users/" not in page
     briefing = (public / "podcast-at-a-glance.html").read_text()
     assert '<li class="person-pill" data-role="host"><span class="role-tag">Host</span>Second Host</li>' in briefing
-    assert ">Second Host</div>" in briefing
     assert "rail and search" not in briefing
     for directory, first, second in [(public, "podcast-at-a-glance.html", "annotated-transcript.html"),
                                      (REPO / "examples", "podcast.html", "podcast-transcript.html")]:
@@ -799,8 +801,9 @@ def test_entity_inspector_search_chips_and_bar(tmp_path):
     assert re.findall(r'<p class="group-label">([^<]+)</p>', aside) == [
         "People", "Organizations", "Concepts", "Tools", "Books &amp; articles"]
     assert re.findall(r'data-pin="term:(\d+)"', aside) == [str(n) for n in range(1, 10)]
-    # The bio card and read-next follow the inspector card in the same rail.
-    assert aside.index('id="term-search"') < aside.index('class="card profile-card"') < aside.index('class="next-list"')
+    # Read-next follows the inspector card in the same rail (no redundant profile-card).
+    assert aside.index('id="term-search"') < aside.index('class="next-list"')
+    assert 'class="card profile-card"' not in aside
     # Only groups with terms get a chip.
     _, plain, _ = _render(tmp_path / "plain")
     assert re.findall(r'class="chip" data-cat="([a-z]+)"', plain) == ["all", "person", "concept", "tool"]

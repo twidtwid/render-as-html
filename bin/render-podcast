@@ -1218,31 +1218,6 @@ def render_briefing(package_path: Path, pkg: dict | None = None, style_block: st
     if episode_url:
         source_tab = f'<a class="folder-tab external listen" href="{esc(episode_url)}" target="_blank" rel="noopener noreferrer">Source <span class="ext" aria-hidden="true">↗</span></a>'
 
-    # A person's bio is that person's own entry in the package terms. The
-    # episode description is about the episode, so it is never used as a bio.
-    bios = {
-        str(term.get("term") or term.get("name") or "").strip().lower(): str(term.get("notes") or "").strip()
-        for term in (pkg.get("terms") or []) if isinstance(term, dict)
-    }
-
-    def profile(name: str, fallback: str = "") -> str:
-        bio = bios.get(str(name).strip().lower()) or ""
-        role = esc(bio) if bio else fallback
-        role_html = f'\n      <div class="role">{role}</div>' if role else ""
-        return f'      <div class="name">{esc(name)}</div>{role_html}'
-
-    profile_rows: list[str] = []
-    if hosts:
-        host_fallback = f"Host of <em>{esc(podcast_title)}</em>." if podcast_title else ""
-        profile_rows.append(f'      <div class="label">About the host{"s" if len(hosts) > 1 else ""}</div>')
-        profile_rows.extend(profile(host, host_fallback) for host in hosts)
-    if guests:
-        profile_rows.append(f'      <div class="label">About the guest{"s" if len(guests) > 1 else ""}</div>')
-        profile_rows.extend(profile(guest) for guest in guests)
-    profile_card = ""
-    if profile_rows:
-        profile_card = '\n    <section class="card profile-card">\n' + "\n".join(profile_rows) + "\n    </section>\n"
-
     takeaways = pkg.get("takeaways") or []
     claims = [c for c in (pkg.get("claims") or []) if isinstance(c, dict)]
     takeaways_html = render_takeaways(takeaways)
@@ -1375,11 +1350,10 @@ def render_briefing(package_path: Path, pkg: dict | None = None, style_block: st
 {COMPOSER_HTML}
   </div>
 
-  <!-- RIGHT INSPECTOR: entity inspector, host and guest bios, read next -->
+  <!-- RIGHT INSPECTOR: entity inspector, read next -->
   <aside class="col-inspector" aria-label="Entity inspector">
 
 {terms_html}
-{profile_card}
     <section class="card inspector-section">
       <h2 class="card-title">Read next</h2>
       <ul class="next-list">

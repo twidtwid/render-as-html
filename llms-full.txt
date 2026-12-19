@@ -731,7 +731,7 @@ Required, in order:
 - Takeaways (`.takeaway-tile`): 2 cols from `1024px`, 3 cols from `1720px`; number, bold lead-in sentence (`split_lead`), `+ pin`.
 - Claims (`.claim-card`): 2 cols from `1024px`, 3 cols from `1720px`; topic chips when `>=2` topics, left-bordered Evidence callout, `+ pin`, copy-as-prompt.
 - Follow-up composer (`#composer`): pinned tray (`<template>`), 4 presets, note, `Copy follow-up prompt` via `copyPrompt` (single-line `stateJSON`, error-only fallback, `localStorage` inside `try/catch`), floating jump pill when off screen.
-- Inspector: `#term-search` (`/` focus, Escape clear), live-counted category chips, category SVG bar, grouped terms with `+ pin` (`data-cat` colors), host/guest bios, read-next.
+- Inspector: `#term-search` (`/` focus, Escape clear), live-counted category chips, category SVG bar, grouped terms with `+ pin` (`data-cat` colors, including host/guest links & bios under People), read-next.
 
 Rules: state lives in attributes (`aria-pressed`, `hidden`, `data-*`); zero dead CSS classes; pressed chips/pins keep `--paper` text on hover (WCAG AA).
 
