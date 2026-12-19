@@ -1,12 +1,21 @@
 # render-as-html
 
-> A Claude Code / Codex skill for HTML files that are the artifact itself. Filters, sortable tables, SVG charts, drag-and-drop boards, copy-as-prompt buttons. You edit the page in the browser, paste an instruction back, and the model updates the file.
+> An agent skill and design system for HTML files that are the artifact itself. Filters, sortable tables, SVG charts, drag-and-drop boards, copy-as-prompt buttons. You edit the page in the browser, paste an instruction back, and your coding agent updates the file.
 >
 > Inspired by [@trq212's "Unreasonable Effectiveness of HTML"](https://x.com/trq212/status/2052809885763747935).
 
 **Version 3.0.0** · live design system at **https://twidtwid.github.io/render-as-html/** · canonical primitives at [`examples/primitives.html`](https://twidtwid.github.io/render-as-html/examples/primitives.html).
 
 ## Install
+
+Works with any `SKILL.md`-compatible coding agent (Claude Code, Codex, Cursor, OpenCode, Antigravity, etc.).
+
+**Universal (`~/.agents/skills`)**
+
+```bash
+mkdir -p ~/.agents/skills
+git clone https://github.com/twidtwid/render-as-html ~/.agents/skills/render-as-html
+```
 
 **Claude Code**
 
@@ -26,6 +35,17 @@ Restart the agent. Then say `make an HTML artifact for this`, `turn this into an
 Output lands at `~/Reports/<YYYY-MM-DD>-<slug>.html` and opens in your browser. That file is the artifact: edit it directly, or feed it back to the model with a follow-up.
 
 To update later: `git -C <install-path> pull`.
+
+## For agents & LLMs
+
+Machine-readable entry points are hosted alongside the design system and kept in sync by `make sync`:
+
+- **[`llms.txt`](https://twidtwid.github.io/render-as-html/llms.txt)** — curated [llmstxt.org](https://llmstxt.org/) Markdown index (~3k tokens) mapping all 16 shapes, 15 primitives, contracts, and references.
+- **[`llms-full.txt`](https://twidtwid.github.io/render-as-html/llms-full.txt)** — single-fetch concatenated Markdown bundle (`SKILL.md`, `DESIGN.md`, `AGENTS.md`, and all `references/*.md`) for one-shot context loading.
+- **[`SKILL.md`](SKILL.md)** — primary runtime skill contract for Claude Code, Codex, Cursor, OpenCode, and Antigravity.
+- **[`AGENTS.md`](AGENTS.md)** — concise operational guide for coding agents modifying this repository (single sources of truth, verification commands, invariants).
+- **JSON registries & CLI router** — [`contracts/shapes.json`](contracts/shapes.json), [`contracts/primitives.json`](contracts/primitives.json), and `node scripts/route.mjs '{"task":"compare options"}'`.
+- **HTML discovery tags** — `index.html` declares `<link rel="alternate" type="text/markdown" href="llms.txt">`, `<link rel="alternate" type="text/markdown" href="SKILL.md">`, and `<link rel="describedby" href="llms.txt">`.
 
 ## Why this exists
 
@@ -64,6 +84,8 @@ Contracts load **on demand** from `references/`. The delivered HTML remains the 
 ## What's in here
 
 - `SKILL.md` — read this first. Page shapes, design system, canonical primitives, copy-as-prompt, and the "flatten it to static text: what disappears?" bar. Each shape and primitive has a picker entry in the generated tables; the full contract loads on demand from `references/`.
+- `AGENTS.md` — concise contributor guide for coding agents working inside this repository.
+- `llms.txt` & `llms-full.txt` — auto-generated (`make sync`) LLM index and single-fetch Markdown documentation bundle served at the GitHub Pages root.
 - `DESIGN.md` — the canonical design tokens in the [design.md](https://github.com/google-labs-code/design.md) format. The single source of truth for the palette/type that `SKILL.md` and `index.html` derive from. Internal build input, not a user-tunable knob.
 - `index.html` — the design system as a single file (the live link above).
 - `examples/` — the gallery (`index.html`) plus nineteen self-contained artifacts: one per page shape (with `podcast-transcript.html` as the podcast sibling view), the `checklist` sub-pattern, and the canonical-primitives reference. Browse the [example gallery](https://twidtwid.github.io/render-as-html/examples/).

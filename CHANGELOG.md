@@ -4,6 +4,7 @@ Newest first. Format loosely follows [Keep a Changelog](https://keepachangelog.c
 
 ## 3.0.0 — 2026-12-19
 
+- **For agents & LLMs documentation setup (`llms.txt`, `llms-full.txt`, `AGENTS.md`):** Added `make sync`-generated `llms.txt` (`llmstxt.org` index) and `llms-full.txt` (single-fetch Markdown spec bundle), concise repo-level `AGENTS.md`, HTML `<link rel="alternate" type="text/markdown">` & `<link rel="describedby">` discovery tags on `index.html` and galleries, a `#for-agents` section with copyable bootstrap prompt in `index.html`, and automated link/token/drift tests (`tests/test_llms_docs.py`).
 - **Expanded catalog to 16 shapes and 15 primitives:**
   - **5 new canonical primitives** (`examples/primitives/11-line-chart.html`–`15-flow-diagram.html` + `references/primitives/*.md`, all with `file://` dark-mode `postMessage` bridge, WCAG AA non-color-only encoding, keyboard navigation, and mobile/print support): `line-chart`, `waterfall`, `heatmap`, `gantt`, and `flow-diagram`.
   - **3 new gold page shapes** (`examples/calculator.html`, `examples/itinerary.html`, `examples/visual-compare.html`): `calculator` (what-if model with scenario presets, synced sliders/inputs, live waterfall SVG), `itinerary` (multi-day planner with day tabs, booking badges, transit legs, live budget rollup, Keep/Swap/Cut, prep checklist), and `visual-compare` (side-by-side visual selection with before/after wipe slider, keyboard `<dialog>` lightbox, Favorite/Keep/Reject votes).

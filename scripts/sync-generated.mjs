@@ -1,4 +1,5 @@
 // Build-time only. Delivered HTML never imports these files.
+import fs from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { readRegular, install, outputStat } from './lib/local-files.mjs';
 process.chdir(fileURLToPath(new URL('..', import.meta.url)));
@@ -124,9 +125,99 @@ block(example('document'), 'bars', ordered.map(({register,sample:s},i) => {
           <text x="${x}" y="${139-h}" text-anchor="middle" class="bar-val" font-size="10">${s.load}</text>`;
 }));
 
+// Generate llms.txt (curated LLM index per llmstxt.org) and llms-full.txt
+// (single-fetch Markdown spec bundle) from the canonical contracts and docs.
+const SITE = 'https://twidtwid.github.io/render-as-html/';
+const skillSrc = get('SKILL.md');
+const version = (skillSrc.match(/^version:\s*(\S+)/m) || ['', '3.0.0'])[1];
+const url = rel => SITE + rel;
+
+const llmsLines = [
+  '# render-as-html',
+  '',
+  `> Self-contained HTML artifact design system and agent skill (v${version}). ${shapes.length} page shapes, ${primitives.length} canonical chart/table primitives, zero external network requests, and single-line JSON copy-as-prompt round-trips.`,
+  '',
+  'Agents rendering an HTML artifact should read `SKILL.md` first, route structured inputs with `node scripts/route.mjs`, load only the matching `references/` contract on demand, and validate candidates with `node scripts/validate.mjs`. Agents contributing to this repository should read `AGENTS.md`.',
+  '',
+  '## Core Entry Points',
+  '',
+  `- [SKILL.md](${url('SKILL.md')}): Primary skill instructions — reader-task shape picker, primitive picker, design tokens, copy-as-prompt protocol, and validation workflow.`,
+  `- [DESIGN.md](${url('DESIGN.md')}): Canonical light/dark palette tokens, typography registers, and spacing specifications.`,
+  `- [AGENTS.md](${url('AGENTS.md')}): Repository contributor instructions for coding agents — single sources of truth, verification commands, and test invariants.`,
+  `- [README.md](${url('README.md')}): Human overview, installation commands, architecture diagram, and CLI usage.`,
+  `- [llms-full.txt](${url('llms-full.txt')}): Full concatenated Markdown specification (SKILL.md, DESIGN.md, AGENTS.md, and all reference contracts) for single-fetch ingestion.`,
+  '',
+  '## Machine-Readable Contracts',
+  '',
+  `- [contracts/shapes.json](${url('contracts/shapes.json')}): Canonical registry of all ${shapes.length} page shapes (id, reader task, pickWhen, register, requiredFeatures, gold example, reference).`,
+  `- [contracts/primitives.json](${url('contracts/primitives.json')}): Canonical registry of all ${primitives.length} chart and table primitives (id, pickWhen, requiredFeatures, gold example, reference).`,
+  `- [contracts/public-sensitivity.json](${url('contracts/public-sensitivity.json')}): Publish-time sensitivity rules (local paths, private/tailnet networks, URL credentials, secret formats, PII warnings).`,
+  `- [contracts/podcast-public.json](${url('contracts/podcast-public.json')}): Reviewed public field allow-list for \`bin/render-podcast --public\`.`,
+  '',
+  `## Page Shapes (${shapes.length})`,
+  '',
+  ...shapes.map(s => {
+    const refPart = s.reference ? ` ([contract](${url(s.reference)}))` : '';
+    return `- [${s.id}](${url(s.example)})${refPart}: Task \`${s.task}\` (${s.register} register) — ${s.pickWhen}.`;
+  }),
+  '',
+  `## Canonical Primitives (${primitives.length})`,
+  '',
+  ...primitives.map(p =>
+    `- [${p.id}](${url(p.reference)}) ([example](${url(p.example)})): Pick when ${p.pickWhen}.`
+  ),
+  '',
+  '## Design & Editing References',
+  '',
+  `- [references/design.md](${url('references/design.md')}): Multi-zone rails, sticky headers, density, and text-only search highlight rules.`,
+  `- [references/edit-recipes.md](${url('references/edit-recipes.md')}): Tested recipes for editing existing HTML artifacts without breaking layout or state.`,
+  `- [references/alternatives.html](${url('references/alternatives.html')}): Working example of rendered choice cards with copy-as-prompt delta export.`,
+  `- [references/config.html](${url('references/config.html')}): Working example of dependent configuration controls with validation warnings and copy-as-prompt diff.`,
+  '',
+  '## Optional',
+  '',
+  `- [docs/state-machines.md](${url('docs/state-machines.md')}): Audit map of the 7 implicit state machines (M1–M7), invariants, and regression tests.`,
+  `- [CHANGELOG.md](${url('CHANGELOG.md')}): Release history and breaking changes.`,
+  `- [index.html](${url('index.html')}): Interactive web design-system showcase.`,
+  `- [examples/index.html](${url('examples/index.html')}): Filterable gallery of all ${shapes.length} gold shape examples.`,
+  `- [examples/primitives.html](${url('examples/primitives.html')}): Interactive iframe gallery of all ${primitives.length} canonical primitives.`,
+  '',
+];
+pending.set('llms.txt', llmsLines.join('\n'));
+
+const fullSources = [
+  ['SKILL.md', skillSrc],
+  ['DESIGN.md', get('DESIGN.md')],
+  ['AGENTS.md', get('AGENTS.md')],
+  ['references/design.md', get('references/design.md')],
+  ['references/edit-recipes.md', get('references/edit-recipes.md')],
+  ...shapes.filter(s => s.reference).map(s => [s.reference, get(s.reference)]),
+  ...primitives.map(p => [p.reference, get(p.reference)]),
+];
+const llmsFull = [
+  `# render-as-html — Full Documentation Bundle (v${version})`,
+  '',
+  `> Single-fetch Markdown bundle generated from canonical repo docs (${shapes.length} shapes, ${primitives.length} primitives). For a compact link index, fetch ${url('llms.txt')}.`,
+  '',
+  '## Included Files',
+  '',
+  ...fullSources.map(([rel]) => `- \`${rel}\` (${url(rel)})`),
+  '',
+  ...fullSources.flatMap(([rel, body]) => [
+    '---',
+    '',
+    `<!-- source: ${rel} -->`,
+    '',
+    body.trimEnd(),
+    '',
+  ]),
+].join('\n');
+pending.set('llms-full.txt', llmsFull);
+
 for (const [file, text] of pending) {
-  if (text === read(file)) continue;
-  if (process.argv.includes('--write')) install(file, text, outputStat(file));
+  const exists = fs.existsSync(file);
+  if (exists && text === read(file)) continue;
+  if (process.argv.includes('--write')) install(file, text, exists ? outputStat(file) : null);
   else {
     console.error(file + ': generated content stale; run make sync');
     process.exitCode = 1;
