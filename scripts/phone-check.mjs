@@ -14,7 +14,9 @@
 //   node scripts/phone-check.mjs <artifact.html> [more.html ...] [--sizes 375x812,594x368]
 //       [--width 375 --height 812] [--screenshot out.png] [--json]
 // Exit codes: 0 ok · 1 runtime error, horizontal overflow or sub-16px form control · 2 usage /
-// no browser / measurement failed.
+// no browser / measurement failed · 130 or 143 stopped by SIGINT or SIGTERM (Chrome and
+// its profile are removed first). A case with no result after PHONE_CHECK_CASE_TIMEOUT
+// ms (default 20000) ends the run with exit 2 and names the file and size.
 //
 // Browser discovery: PHONE_CHECK_CHROME, else OG_CARD_CHROME, else the same
 // candidate probe as bin/og-card.mjs.
@@ -107,9 +109,51 @@ const isMain = (() => {
   }
 })();
 
+// A signal must not leave Chrome or a profile behind. Chrome runs in its own
+// process group so that one kill reaches every helper process.
+export function onStop(cleanup) {
+  let stopping = false;
+  const handlers = ['SIGINT', 'SIGTERM'].map(signal => {
+    const handler = () => {
+      if (stopping) return;
+      stopping = true;
+      try { cleanup(); } finally { process.exit(signal === 'SIGINT' ? 130 : 143); }
+    };
+    process.on(signal, handler);
+    return [signal, handler];
+  });
+  return () => { for (const [signal, handler] of handlers) process.off(signal, handler); };
+}
+
+export function killGroup(child, signal = 'SIGKILL') {
+  if (!child?.pid) return;
+  try { process.kill(-child.pid, signal); } catch {
+    try { child.kill(signal); } catch { /* already gone */ }
+  }
+}
+
+export function removeTree(dir) {
+  try { fs.rmSync(dir, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 }); } catch { /* best effort */ }
+}
+
+// Every case waits this long after layout, alone or in a batch, so a script
+// error shortly after load gets the same verdict in both.
+const SETTLE_MS = 300;
+const START_TIMEOUT_MS = 60000;
+const caseTimeout = () => {
+  const value = Number(process.env.PHONE_CHECK_CASE_TIMEOUT);
+  return Number.isFinite(value) && value >= 1000 ? value : 20000;
+};
+
+function within(promise, ms, message) {
+  let timer;
+  return Promise.race([promise, new Promise((_, reject) => { timer = setTimeout(() => reject(Error(message)), ms); })])
+    .finally(() => clearTimeout(timer));
+}
+
 // One Chrome instance, one disposable profile and a fresh same-origin iframe
 // for every case. Only preflighted pages are served. No directory is mounted.
-async function inFrame(measure, url, width, height, capture, single) {
+async function inFrame(measure, url, width, height, capture, settle) {
   document.body.replaceChildren();
   localStorage.clear();
   sessionStorage.clear();
@@ -127,7 +171,7 @@ async function inFrame(measure, url, width, height, capture, single) {
   if (!frame.contentDocument?.querySelector('meta[name=task-page]')) throw Error('Artifact failed to load');
   const layout = () => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
   await frame.contentDocument.fonts.ready;
-  if (single) await new Promise(resolve => setTimeout(resolve, 300));
+  await new Promise(resolve => setTimeout(resolve, settle));
   await layout();
   const result = measure(frame.contentWindow);
   if (result.viewport !== width || result.height !== height) throw Error('Unexpected viewport');
@@ -161,7 +205,9 @@ async function* messages(stream) {
   throw Error('Chrome exited before reporting');
 }
 
-async function runCases(child, url, cases, capture) {
+// Rows are pushed to `results` as they finish, so the caller can still report
+// them when a later case fails.
+async function runCases(child, url, cases, capture, results) {
   const replies = messages(child.stdio[4]);
   const queued = [];
   let id = 0, sessionId;
@@ -184,38 +230,50 @@ async function runCases(child, url, cases, capture) {
     if (response.error) throw Error(method + ': ' + response.error.message);
     return response.result;
   }
-  const { targetId } = await send('Target.createTarget', { url: 'about:blank' });
-  ({ sessionId } = await send('Target.attachToTarget', { targetId, flatten: true }));
-  await send('Page.enable');
-  const { errorText } = await send('Page.navigate', { url });
-  if (errorText) throw Error(errorText);
-  await receive(message => message.sessionId === sessionId && message.method === 'Page.loadEventFired');
+  await within((async () => {
+    const { targetId } = await send('Target.createTarget', { url: 'about:blank' });
+    ({ sessionId } = await send('Target.attachToTarget', { targetId, flatten: true }));
+    await send('Page.enable');
+    const { errorText } = await send('Page.navigate', { url });
+    if (errorText) throw Error(errorText);
+    await receive(message => message.sessionId === sessionId && message.method === 'Page.loadEventFired');
+  })(), START_TIMEOUT_MS, 'Chrome timed out');
 
-  const results = [];
+  const origin = new URL(url).origin;
+  const limit = caseTimeout();
   for (const { file, route, width, height } of cases) {
     const shot = !!capture && !results.length;
-    const args = [route, width, height, shot, cases.length === 1];
-    const { exceptionDetails, result } = await send('Runtime.evaluate', {
-      expression: '(' + inFrame + ')(' + measure + ', ...' + JSON.stringify(args) + ')',
-      awaitPromise: true, returnByValue: true,
-    });
-    if (exceptionDetails) throw Error(file + ': ' + (exceptionDetails.exception?.description || exceptionDetails.text));
-    const row = result.value;
+    const args = [route, width, height, shot, SETTLE_MS];
+    const row = await within((async () => {
+      // Every case shares one origin. Start each with no cookies, databases or caches.
+      await send('Network.clearBrowserCookies');
+      await send('Storage.clearDataForOrigin', { origin, storageTypes: 'cookies,indexeddb,cache_storage,service_workers' });
+      const { exceptionDetails, result } = await send('Runtime.evaluate', {
+        expression: '(' + inFrame + ')(' + measure + ', ...' + JSON.stringify(args) + ')',
+        awaitPromise: true, returnByValue: true,
+      });
+      if (exceptionDetails) throw Error(file + ': ' + (exceptionDetails.exception?.description || exceptionDetails.text));
+      const value = result.value;
+      if (shot) {
+        const scale = Math.max(1, 500 / width);
+        const clip = { x: 0, y: 0, width: Math.max(500, width),
+          height: Math.ceil(Math.min(value.scrollHeight, 12000) * scale), scale: 2 };
+        const { data } = await send('Page.captureScreenshot', { format: 'png', captureBeyondViewport: true, clip });
+        fs.writeFileSync(capture, Buffer.from(data, 'base64'), { flag: 'wx' });
+      }
+      return value;
+    })(), limit + SETTLE_MS, file + ' at ' + width + 'x' + height + ': no result after ' +
+      Math.round(limit / 1000) + ' s (the page may never finish loading or its script may not return)');
     const overflow = row.scrollWidth > row.viewport;
     const pass = !row.errors.length && !overflow && !row.smallControls.length;
     results.push({ file, ...row, overflow, pass });
-    if (shot) {
-      const scale = Math.max(1, 500 / width);
-      const clip = { x: 0, y: 0, width: Math.max(500, width),
-        height: Math.ceil(Math.min(row.scrollHeight, 12000) * scale), scale: 2 };
-      const { data } = await send('Page.captureScreenshot', { format: 'png', captureBeyondViewport: true, clip });
-      fs.writeFileSync(capture, Buffer.from(data, 'base64'), { flag: 'wx' });
-    }
   }
   return results;
 }
 
-async function batch(chrome, pages, cases, shot, prior) {
+// `report` receives the measured rows before the screenshot is installed, so a
+// refused screenshot cannot hide them.
+async function batch(chrome, pages, cases, shot, prior, report) {
   const profile = fs.mkdtempSync(path.join(os.tmpdir(), 'phone-check-'));
   const capture = shot && path.join(profile, 'capture.png');
   // Keep local reports private even from unrelated clients on the same host.
@@ -228,43 +286,54 @@ async function batch(chrome, pages, cases, shot, prior) {
     res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store', 'Referrer-Policy': 'no-referrer' });
     res.end(page);
   });
-  let timer, child, closed;
+  let child, closed;
+  const results = [];
+  const release = onStop(() => {
+    killGroup(child);
+    removeTree(profile);
+  });
   try {
     server.listen(0, '127.0.0.1');
     await once(server, 'listening');
     const url = 'http://127.0.0.1:' + server.address().port + prefix + '/';
     child = spawn(chrome, ['--headless=new', '--disable-gpu', '--hide-scrollbars', '--no-first-run',
       '--remote-debugging-pipe', '--user-data-dir=' + path.join(profile, 'browser'), 'about:blank'],
-      { stdio: ['ignore', 'ignore', 'ignore', 'pipe', 'pipe'] });
+      { stdio: ['ignore', 'ignore', 'ignore', 'pipe', 'pipe'], detached: true });
     closed = once(child, 'exit');
     const spawnErr = new Promise((_, reject) => child.once('error', reject));
-    const results = await Promise.race([
-      runCases(child, url, cases, capture),
-      spawnErr,
-      closed.then(() => { throw Error('Chrome exited before reporting'); }),
-      once(child.stdio[3], 'error').then(([error]) => {
-        if (error && (error.code === 'EPIPE' || error.code === 'ECONNRESET'))
-          throw Error('Chrome exited before reporting');
-        throw error;
-      }),
-      new Promise((_, reject) => { timer = setTimeout(() => reject(Error('Chrome timed out')), 60000); }),
-    ]);
+    try {
+      await Promise.race([
+        runCases(child, url, cases, capture, results),
+        spawnErr,
+        closed.then(() => { throw Error('Chrome exited before reporting'); }),
+        once(child.stdio[3], 'error').then(([error]) => {
+          if (error && (error.code === 'EPIPE' || error.code === 'ECONNRESET'))
+            throw Error('Chrome exited before reporting');
+          throw error;
+        }),
+      ]);
+    } catch (error) {
+      error.rows = [...results];
+      throw error;
+    }
+    report(results);
     if (shot) installScreenshot(capture, shot, prior);
     return results;
   } finally {
-    clearTimeout(timer);
     server.close();
     server.closeAllConnections();
     try {
       if (child?.pid && child.exitCode === null && !child.signalCode) {
         child.stdio[3].end();
         child.stdio[4].resume();
-        child.kill('SIGTERM');
-        const force = setTimeout(() => child.kill('SIGKILL'), 3000);
+        killGroup(child, 'SIGTERM');
+        const force = setTimeout(() => killGroup(child), 3000);
         try { await closed; } finally { clearTimeout(force); }
       }
     } finally {
+      killGroup(child);
       fs.rmSync(profile, { recursive: true, force: true, maxRetries: 5 });
+      release();
     }
   }
 }
@@ -314,14 +383,19 @@ async function main() {
   }
   const chrome = findChrome();
   if (!chrome) throw Error('no Chrome/Chromium found — set PHONE_CHECK_CHROME to a browser binary');
-  const results = await batch(chrome, pages, cases, output, prior);
-  const pass = results.every(row => row.pass);
-  if (asJson) console.log(JSON.stringify(results.length === 1 ? results[0] : { results, pass }, null, 2));
-  else {
-    for (const row of results) printRow(row, results.length > 1);
-    if (shot) console.log('  screenshot: ' + path.resolve(shot));
+  const show = results => {
+    if (asJson) console.log(JSON.stringify(results.length === 1 ? results[0] : { results, pass: results.every(row => row.pass) }, null, 2));
+    else for (const row of results) printRow(row, cases.length > 1);
+    if (!results.every(row => row.pass)) process.exitCode = 1;
+  };
+  try {
+    await batch(chrome, pages, cases, output, prior, show);
+  } catch (error) {
+    // Text mode keeps the rows that were measured before a later case failed.
+    if (!asJson) for (const row of error.rows || []) printRow(row, cases.length > 1);
+    throw error;
   }
-  if (!pass) process.exitCode = 1;
+  if (shot && !asJson) console.log('  screenshot: ' + path.resolve(shot));
 }
 
 function printRow(result, multiple) {

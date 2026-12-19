@@ -19,19 +19,26 @@ function compileRules(entries) {
 const FAIL_RULES = compileRules(SENSITIVITY.rules);
 const WARN_RULES = compileRules(SENSITIVITY.warnings);
 
-const NAMED_ENTITIES = {
-  sol: '/',
-  colon: ':',
-  period: '.',
-  commat: '@',
-  amp: '&',
-  lowbar: '_',
-  bsol: '\\',
-  hyphen: '-',
-  dash: '-',
-  num: '#',
-  tilde: '~',
+// Every HTML5 named reference that a browser shows as ASCII or as white space,
+// grouped by what it expands to. Names are case-sensitive. References that expand
+// to other characters (for example &tilde; U+02DC and &hyphen; U+2010) stay as
+// text, as they do in bin/render-podcast's html.unescape reader.
+const ENTITY_GROUPS = {
+  '\t': 'Tab', '\n': 'NewLine', '!': 'excl', '"': 'QUOT quot', '#': 'num', '$': 'dollar',
+  '%': 'percnt', '&': 'AMP amp', "'": 'apos', '(': 'lpar', ')': 'rpar', '*': 'ast midast',
+  '+': 'plus', ',': 'comma', '.': 'period', '/': 'sol', ':': 'colon', ';': 'semi',
+  '<': 'LT lt', '=': 'equals', '>': 'GT gt', '?': 'quest', '@': 'commat', '[': 'lbrack lsqb',
+  '\\': 'bsol', ']': 'rbrack rsqb', '^': 'Hat', '_': 'UnderBar lowbar',
+  '`': 'DiacriticalGrave grave', 'fj': 'fjlig', '{': 'lbrace lcub',
+  '|': 'VerticalLine verbar vert', '}': 'rbrace rcub',
+  '\u00a0': 'NonBreakingSpace nbsp', '\u2002': 'ensp', '\u2003': 'emsp', '\u2004': 'emsp13',
+  '\u2005': 'emsp14', '\u2007': 'numsp', '\u2008': 'puncsp', '\u2009': 'ThinSpace thinsp',
+  '\u200a': 'VeryThinSpace hairsp', '\u205f': 'MediumSpace', '\u205f\u200a': 'ThickSpace',
 };
+const NAMED_ENTITIES = new Map(Object.entries(ENTITY_GROUPS)
+  .flatMap(([text, names]) => names.split(' ').map(name => [name, text])));
+// The references a browser also accepts with no semicolon.
+const LEGACY_ENTITY = /&(nbsp|amp|AMP|lt|LT|gt|GT|quot|QUOT)(?!;)/g;
 
 function decodeStep(text) {
   return text
@@ -41,7 +48,8 @@ function decodeStep(text) {
         return Number.isFinite(n) && n <= 0x10ffff ? String.fromCodePoint(n) : raw;
       })
     .replaceAll('\\/', '/')
-    .replace(/&([a-z]+);/gi, (raw, name) => NAMED_ENTITIES[name.toLowerCase()] ?? raw);
+    .replace(/&([A-Za-z][A-Za-z\d]*);/g, (raw, name) => NAMED_ENTITIES.get(name) ?? raw)
+    .replace(LEGACY_ENTITY, (raw, name) => NAMED_ENTITIES.get(name));
 }
 
 function stripUrls(text) {
@@ -124,32 +132,66 @@ function projected(row, keys) {
       : value === null || typeof value !== 'object'));
 }
 
-function island(html, allow = []) {
+// A fault the caller may show as written. It never quotes page content.
+export class PairError extends Error {}
+const fault = message => { throw new PairError(message); };
+
+function islandScript(html, label) {
   const scripts = [...html.matchAll(/(<script\b[^>]*>)([\s\S]*?)<\/script>/gi)]
     .filter(m => attrValue(m[1], 'id') === 'episode-data');
-  if (scripts.length !== 1 || attrValue(scripts[0][1], 'data-scope') !== 'public-v1'
-      || attrValue(scripts[0][1], 'type') !== 'application/json') throw Error();
-  const data = JSON.parse(scripts[0][2]);
+  if (scripts.length !== 1) fault(label + ' needs exactly one #episode-data script');
+  let data;
+  try { data = JSON.parse(scripts[0][2]); }
+  catch { fault(label + ': the #episode-data script is not valid JSON'); }
+  return { tag: scripts[0][1], data };
+}
+
+function island(html, allow, label) {
+  const { tag, data } = islandScript(html, label);
+  if (attrValue(tag, 'data-scope') !== 'public-v1' || attrValue(tag, 'type') !== 'application/json')
+    fault(label + ': #episode-data needs data-scope="public-v1" and type="application/json" (render with --public)');
+  if (!data || typeof data !== 'object' || Array.isArray(data)) fault(label + ': #episode-data is not an object');
   const { episode, ...root } = data;
   for (const [key, names] of Object.entries(fields.rows)) {
     if (!Array.isArray(root[key]) || !root[key].every(item =>
-      (key === 'takeaways' && typeof item === 'string') || projected(item, names))) throw Error();
+      (key === 'takeaways' && typeof item === 'string') || projected(item, names)))
+      fault(label + ': #episode-data.' + key + ' holds a field outside the public contract');
     delete root[key];
   }
-  if (!projected(episode, fields.episode) || !projected(root, fields.root)
-      || sensitive(JSON.stringify(data), allow)) throw Error();
+  if (!projected(episode, fields.episode)) fault(label + ': #episode-data.episode holds a field outside the public contract');
+  if (!projected(root, fields.root)) fault(label + ': #episode-data holds a top-level field outside the public contract');
+  const hit = sensitive(JSON.stringify(data), allow);
+  if (hit) fault(label + ': #episode-data: ' + hit.replace(/ near line \d+$/, ''));
   return data;
+}
+
+const DIFFERENT = ' carry different #episode-data; render both pages from one package';
+
+// Both pages of a pair must describe one episode, published or not. Returns
+// without a check when the page is not one of the pair or has no sibling yet.
+export function checkPair(file, html) {
+  const name = path.basename(file);
+  if (!pair.includes(name)) return;
+  const other = pair.find(page => page !== name);
+  const sibling = path.join(path.dirname(file), other);
+  if (!fs.lstatSync(sibling, { throwIfNoEntry: false })?.isFile()) return;
+  const mine = islandScript(html, name).data;
+  const theirs = islandScript(readRegular(sibling, 'utf8'), 'sibling ' + other).data;
+  if (!isDeepStrictEqual(mine, theirs)) fault(name + ' and ' + other + DIFFERENT);
 }
 
 export function checkPodcast(file, html, allow = []) {
   const name = path.basename(file);
   if (!pair.includes(name) && !/episode-data|data-shape\s*=\s*["']podcast["']/i.test(html)) return;
+  if (!pair.includes(name)) fault('a public podcast page must be named ' + pair.join(' or '));
   const other = pair.find(page => page !== name);
   const sibling = path.join(path.dirname(file), other);
-  if (!pair.includes(name) || !fs.lstatSync(sibling).isFile()) throw Error();
+  if (!fs.lstatSync(sibling, { throwIfNoEntry: false })?.isFile()) fault('sibling ' + other + ' is missing');
   const peer = readRegular(sibling, 'utf8');
-  if (sensitive(peer, allow)) throw Error();
-  if (!isDeepStrictEqual(island(html, allow), island(peer, allow))) throw Error();
+  const peerHit = sensitive(peer, allow);
+  if (peerHit) fault('sibling ' + other + ': ' + peerHit);
+  if (!isDeepStrictEqual(island(html, allow, name), island(peer, allow, 'sibling ' + other)))
+    fault(name + ' and ' + other + DIFFERENT);
   const pages = new Map([[name, html], [other, peer]]);
   const anchors = new Map();
   for (const [filename, page] of pages) {
@@ -158,13 +200,27 @@ export function checkPodcast(file, html, allow = []) {
   }
   for (const [filename, page] of pages) {
     const links = [...page.matchAll(/<a\b[^>]*>/gi)].map(([tag]) => attrValue(tag, 'href'));
-    if (!links.includes(filename === name ? other : name)) throw Error();
+    const partner = filename === name ? other : name;
+    if (!links.includes(partner)) fault(filename + ' has no link to ' + partner);
     for (const href of links) {
       if (/^(?:https?:\/\/|mailto:)/i.test(href)) continue;
       const [dest, ...parts] = href.split('#');
       const fragment = parts.length ? parts.join('#') : undefined;
-      if (!href || (dest && !pages.has(dest))) throw Error();
-      if (fragment !== undefined && !anchors.get(dest || filename).has(decodeURIComponent(fragment))) throw Error();
+      if (!href) fault(filename + ': a link has an empty or missing href');
+      if (dest && !pages.has(dest)) fault(filename + ': a relative link leaves the pair (only ' + pair.join(', ') + ', http(s) and mailto links are allowed)');
+      if (fragment === undefined) continue;
+      let target;
+      try { target = decodeURIComponent(fragment); }
+      catch { fault(filename + ': a link has a malformed fragment'); }
+      // The same rule as the page-level anchor check: #top always resolves.
+      if (!dest && target.toLowerCase() === 'top') continue;
+      if (!anchors.get(dest || filename).has(target))
+        fault(filename + ': link ' + (dest || '') + '#' + safeFragment(fragment) + ' has no target');
     }
   }
+}
+
+// Fragments are ids. Show one only when it is a plain id.
+function safeFragment(fragment) {
+  return /^[\w.:-]{1,80}$/.test(fragment) ? fragment : '(fragment)';
 }
