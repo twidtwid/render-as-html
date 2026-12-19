@@ -143,14 +143,20 @@ async function inFrame(measure, url, width, height, capture, single) {
 // command at a time, so events can be skipped until the expected reply arrives.
 async function* messages(stream) {
   let pending = '';
-  for await (const chunk of stream.setEncoding('utf8')) {
-    const pieces = chunk.split('\0');
-    pending += pieces.shift();
-    if (pieces.length) {
-      yield JSON.parse(pending);
-      pending = pieces.pop();
-      for (const part of pieces) yield JSON.parse(part);
+  try {
+    for await (const chunk of stream.setEncoding('utf8')) {
+      const pieces = chunk.split('\0');
+      pending += pieces.shift();
+      if (pieces.length) {
+        yield JSON.parse(pending);
+        pending = pieces.pop();
+        for (const part of pieces) yield JSON.parse(part);
+      }
     }
+  } catch (err) {
+    if (err && (err.code === 'ECONNRESET' || err.code === 'EPIPE'))
+      throw Error('Chrome exited before reporting');
+    throw err;
   }
   throw Error('Chrome exited before reporting');
 }
@@ -236,7 +242,11 @@ async function batch(chrome, pages, cases, shot, prior) {
       runCases(child, url, cases, capture),
       spawnErr,
       closed.then(() => { throw Error('Chrome exited before reporting'); }),
-      once(child.stdio[3], 'error').then(([error]) => { throw error; }),
+      once(child.stdio[3], 'error').then(([error]) => {
+        if (error && (error.code === 'EPIPE' || error.code === 'ECONNRESET'))
+          throw Error('Chrome exited before reporting');
+        throw error;
+      }),
       new Promise((_, reject) => { timer = setTimeout(() => reject(Error('Chrome timed out')), 60000); }),
     ]);
     if (shot) installScreenshot(capture, shot, prior);
