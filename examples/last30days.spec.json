@@ -9,6 +9,7 @@
   "dek": "What X, YouTube, Reddit and the web said about Midjourney Medical’s ultrasound scanner this month.",
   "description": "last30days brief (Nov 14 to Dec 14, 2026): no new scanner proof, more hardware teased, Butterfly promotes, critics question claims, spa due late 2027.",
   "byline": "Research brief",
+  "register": "default",
   "generated": "Dec 14, 2026",
   "engine": "last30days v4.10.0 (Reddit, X, YouTube, TikTok, Instagram, HN, Bluesky, Polymarket, web)",
   "total_items": 46,

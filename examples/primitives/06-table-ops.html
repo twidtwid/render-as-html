@@ -78,10 +78,16 @@
     .toolbar .search { width: min(100%, 240px); }
     table { min-width: 560px; }
   }
+  .skip-link { position: fixed; top: .5rem; left: .5rem; z-index: 9999; padding: .45rem .8rem; background: var(--ink); color: var(--paper); font: 600 13px/1.2 var(--font-sans); text-decoration: none; border-radius: 4px; opacity: 0; pointer-events: none; transform: translateY(-120%); }
+  .skip-link:focus, .skip-link:focus-visible { opacity: 1; pointer-events: auto; transform: translateY(0); outline: 2px solid var(--accent); outline-offset: 2px; }
+  a:focus-visible, button:focus-visible, input:focus-visible, [tabindex]:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+  @media (prefers-reduced-motion: reduce) { *, *::before, *::after { transition-duration: .01ms !important; animation-duration: .01ms !important; } }
+  @media print { :root { --paper: #fff; --paper-tint: #f7f7f7; --paper-card: #fff; --ink: #000; --ink-soft: #222; --muted: #555; --rule: #ccc; --rule-soft: #e5e5e5; --accent: #8a3a1a; } body { background: #fff !important; color: #000 !important; } .skip-link, .controls { display: none !important; } .table-wrap { overflow: visible !important; } tr { break-inside: avoid; } }
 </style>
 </head>
 <body>
-<div class="stage">
+<a class="skip-link" href="#main-content">Skip to content</a>
+<div class="stage" id="main-content">
   <div class="tile">
     <div class="tile-head">
       <div class="tile-title">Port scan · 198.51.100.0/24</div>
@@ -207,7 +213,19 @@
   document.querySelectorAll('.pill-filter').forEach(b => {
     b.addEventListener('click', () => { filterStatus = filterStatus === b.dataset.st ? null : b.dataset.st; render(); });
   });
-  document.getElementById('search').addEventListener('input', e => { query = e.target.value.trim().toLowerCase(); render(); });
+  const searchEl = document.getElementById('search');
+  searchEl.addEventListener('input', e => { query = e.target.value.trim().toLowerCase(); render(); });
+  searchEl.addEventListener('keydown', e => {
+    if (e.key === 'Escape' && searchEl.value) { e.preventDefault(); searchEl.value = ''; query = ''; render(); }
+  });
+  document.addEventListener('keydown', e => {
+    if (e.key !== '/' || e.ctrlKey || e.metaKey || e.altKey) return;
+    const t = e.target;
+    if (t && (t.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName))) return;
+    e.preventDefault();
+    searchEl.focus();
+    searchEl.select();
+  });
   render();
 </script>
 </body></html>

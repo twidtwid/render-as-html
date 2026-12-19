@@ -16,7 +16,8 @@
 // appear in the output. `/* */` is a comment in both CSS and JS, so the markers
 // change neither rendering nor behaviour.
 //
-// Parts in the `document` shape (the only shape that has opted in so far):
+// Shapes opt in independently. Use dashboard --json to list its marked parts.
+// Parts in the `document` shape:
 //   css      everything inside <style>
 //   demo-css demo scorer and table styles, contained in css; omit for plain prose
 //   js-head  clipboard helper, ARTIFACT_PATH + data delimiters, footer

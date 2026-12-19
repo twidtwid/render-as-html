@@ -77,11 +77,11 @@ for (const rel of FILES) {
     let m;
     while ((m = re.exec(content)) !== null) {
       const found = m[1];
-      // Only the "2." major line is render-as-html's version scheme; this
-      // also excludes incidental dotted-number matches (e.g. an IP address
-      // octet run like "192.168.1.225" adjacent to a middot in example
-      // markup) that aren't render-as-html versions at all.
-      if (found !== canonical && found.startsWith("2.")) stale.add(found);
+      // Only render-as-html's own major lines (2.x and the canonical major) are
+      // treated as stale stamps, excluding incidental dotted numbers (e.g. IP
+      // octets adjacent to a middot in example markup).
+      const canonicalMajor = canonical.split(".")[0] + ".";
+      if (found !== canonical && (found.startsWith("2.") || found.startsWith(canonicalMajor))) stale.add(found);
     }
   }
 

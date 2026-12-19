@@ -721,3 +721,94 @@ def test_external_embeds(tmp_path, element):
     page.write_text((REPO / "examples/document.html").read_text().replace("</body>", element + "</body>"))
     result = _run("scripts/lint-artifact.mjs", str(page))
     assert result.returncode == 1 and "external resource" in result.stdout + result.stderr
+
+
+def _lint_fixture(tmp_path, body, *flags, before=None):
+    page = tmp_path / "next.html"
+    page.write_text(_META_HEAD + body + "</body></html>")
+    if before is not None:
+        prior = tmp_path / "prior.html"
+        prior.write_text(_META_HEAD + before + "</body></html>")
+        flags = ("--against", str(prior), *flags)
+    return _run("scripts/lint-artifact.mjs", "--reference", *flags, str(page))
+
+
+def test_local_fragments_handle_html_and_unicode(tmp_path):
+    links = """<A title="x > y" HREF = '#%E6%9D%B1%E4%BA%AC%20%26%20A'>link</A>
+        <p id="東京 &amp; A"></p><a href=#old>legacy</a><a name=old></a>
+        <a href="#">placeholder</a><a href="other.html#outside">next</a>
+        <a href="https://example.org/#details">site</a>
+        <!-- <a href="#never">comment</a> -->
+        <script>const label = '<a href="#sample">';</script>"""
+    r = _lint_fixture(tmp_path, links)
+    assert r.returncode == 0, r.stdout
+    r = _lint_fixture(tmp_path, links + """<a href="#gone">broken</a>
+        <p data-id="gone"></p><!-- <p id="gone"></p> -->
+        <script type="application/json">"id=gone"</script>""")
+    assert r.returncode == 1 and "local anchor #gone" in r.stdout
+    r = _lint_fixture(tmp_path, '<a href="#%C0">bad</a>')
+    assert r.returncode == 1 and "local anchor" in r.stdout
+
+
+def test_against_root_shape_is_stable(tmp_path):
+    prior = tmp_path / "prior.html"
+    prior.write_text(_META_HEAD)
+    for replacement in ('data-shape="timeline"', ''):
+        page = tmp_path / "next.html"
+        page.write_text(_META_HEAD.replace('data-shape="document"', replacement) +
+                        '<p data-shape="document">gallery</p>')
+        r = _run("scripts/lint-artifact.mjs", "--reference", "--against", str(prior), str(page))
+        assert r.returncode == 1 and "data-shape" in r.stdout and "document" in r.stdout
+
+
+def test_local_storage_key_comparison_and_explicit_overrides(tmp_path):
+    prior = """<script>const KEY = 'view-mode';
+        window.localStorage.getItem(KEY);
+        localStorage.setItem("rating", 'yes');
+        localStorage.getItem('same');
+        // localStorage.setItem("ignored", "demo")
+        const example = "localStorage.getItem('ignored')";
+        localStorage.getItem("prefix-" + id);
+        sessionStorage.getItem("ignored");
+        </script>
+        <!-- <script>localStorage.getItem('commented-out-key');</script> -->"""
+    new = """<script>localStorage.setItem('same', 1);
+        const KEY = 'replacement';
+        localStorage.getItem(KEY);</script>"""
+    result = _lint_fixture(tmp_path, new, before=prior)
+    assert result.returncode == 1 and "localStorage" in result.stdout
+    assert "rating" in result.stdout and "view-mode" in result.stdout
+    result = _lint_fixture(tmp_path, new, "--allow-dropped-key", "rating", before=prior)
+    assert result.returncode == 1 and "view-mode" in result.stdout
+    result = _lint_fixture(tmp_path, new, "--allow-dropped-key", "rating",
+                           "--allow-dropped-key", "view-mode", before=prior)
+    assert result.returncode == 0, result.stdout
+    result = _lint_fixture(tmp_path, new, "--allow-dropped-key", "--json", before=prior)
+    assert result.returncode == 2
+
+
+@pytest.mark.parametrize("css", ["button{outline:none}", "a:focus { OUTLINE : none !important; }",
+                                 "input {outline:0} /* :focus-visible */",
+                                 "button:focus { outline-style: none; }",
+                                 "button:focus { outline: 0 none; }",
+                                 "a {outline:none} button:focus-visible {outline: 2px solid red}",
+                                 "a:focus-visible {outline:none}"])
+def test_unreplaced_focus_outline_fails(tmp_path, css):
+    r = _lint_fixture(tmp_path, "<style>" + css + "</style>")
+    assert r.returncode == 1 and "outline" in r.stdout and ":focus-visible" in r.stdout
+
+
+def test_focus_and_accent_warnings(tmp_path):
+    r = _lint_fixture(tmp_path, """<style>
+        button:focus{outline:none} button:focus-visible{outline:2px solid red}
+        .star-btn:hover,.cl-star {color:var(--accent-2)}
+        p{border-color:var(--accent-2)} /* color:var(--accent-2) */
+        </style><script>const css = "a{outline:none}"</script>""")
+    assert r.returncode == 0 and "accent-2" not in r.stdout, r.stdout
+    r = _lint_fixture(tmp_path, "<style>.star,.label {color: var( --accent-2 );}</style>", "--json")
+    import json
+    assert r.returncode == 0
+    assert any("accent-2" in warning for warning in json.loads(r.stdout)["results"][0]["warns"])
+    r = _lint_fixture(tmp_path, "<style>.label { color: #c2901a; }</style>", "--json")
+    assert r.returncode == 0
+    assert any("accent-2" in warning for warning in json.loads(r.stdout)["results"][0]["warns"])

@@ -11,6 +11,20 @@
 <meta property="og:type" content="website">
 <meta property="og:site_name" content="render-as-html">
 <meta name="twitter:card" content="summary">
+<script>
+/* shared:theme-head:begin */
+// Theme, part 1 (in <head>, before the stylesheet): set <html data-theme> before first paint.
+// Saved mode: 'auto' (follow the system), 'light' or 'dark', in 'render-as-html.theme'.
+(function () {
+  var mode = null;
+  try { mode = localStorage.getItem('render-as-html.theme') || localStorage.getItem('l30-theme'); } catch (e) {}
+  if (mode !== 'light' && mode !== 'dark') {
+    mode = window.matchMedia && matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
+  }
+  document.documentElement.setAttribute('data-theme', mode);
+})();
+/* shared:theme-head:end */
+</script>
 <style>
   :root {
     --paper:#faf6ef; --paper-tint:#f3ede1; --paper-card:#fbf7f0;
@@ -22,12 +36,38 @@
     --mono:ui-monospace,"SF Mono",Menlo,Consolas,monospace;
   }
   @media (prefers-color-scheme: dark) {
-    :root {
+    :root:not([data-theme="light"]) {
       --paper:#1a1815; --paper-tint:#221f1a; --paper-card:#211e19;
       --ink:#f0eee8; --ink-soft:#c9c3b6; --muted:#9a948a;
       --rule:#38332b; --rule-soft:#2c2820;
       --accent:#e0794f; --accent-2:#d8a73a;
+      color-scheme: dark;
     }
+  }
+  :root[data-theme="dark"] {
+    --paper:#1a1815; --paper-tint:#221f1a; --paper-card:#211e19;
+    --ink:#f0eee8; --ink-soft:#c9c3b6; --muted:#9a948a;
+    --rule:#38332b; --rule-soft:#2c2820;
+    --accent:#e0794f; --accent-2:#d8a73a;
+    color-scheme: dark;
+  }
+  /* The frames have no toggle of their own. color-scheme on the <iframe> makes
+     prefers-color-scheme inside each frame follow the gallery's theme. */
+  :root[data-theme="light"] iframe { color-scheme: light; }
+  :root[data-theme="dark"] iframe { color-scheme: dark; }
+  .head-row { display: flex; align-items: flex-start; justify-content: space-between; gap: 1rem; }
+  #theme-toggle { display: inline-flex; align-items: center; gap: .4rem; flex: none; font: 600 .8rem var(--sans); color: var(--ink-soft); background: var(--paper-card); border: 1px solid var(--rule); border-radius: 6px; padding: .45rem .7rem; cursor: pointer; }
+  #theme-toggle:hover { border-color: var(--accent); color: var(--accent); }
+  :focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+  @media (prefers-reduced-motion: reduce) {
+    html { scroll-behavior: auto; }
+    *, *::before, *::after { transition: none !important; animation: none !important; }
+  }
+  @media print {
+    :root[data-theme] { --paper:#fff; --paper-tint:#f3f3f3; --paper-card:#fff; --ink:#000; --ink-soft:#222; --muted:#555; --rule:#bbb; --rule-soft:#ddd; --accent:#8a3a1a; --accent-2:#c2901a; color-scheme: light; }
+    :root[data-theme] iframe { color-scheme: light; }
+    .controls, .count, #theme-toggle { display: none !important; }
+    section.prim { break-inside: avoid; }
   }
   *{box-sizing:border-box}
   html, body { margin:0; max-width:100%; overflow-x:hidden; }
@@ -37,7 +77,7 @@
   h1 { font-family: var(--serif); font-weight: 800; font-size: clamp(2rem, 7vw, 3rem); letter-spacing: -.022em; line-height: 1.05; margin: 0 0 .6rem; }
   .lede { font-style: italic; color: var(--ink-soft); font-size: 1.2rem; max-width: 42rem; margin: 0 0 .4rem; }
   .meta { font-family: var(--mono); font-size: .78rem; color: var(--muted); margin: 1rem 0 0; }
-  .meta b { color: var(--accent-2); }
+  .meta b { color: var(--accent); }
   hr { border: 0; border-top: 1px solid var(--rule); margin: 2.5rem 0; }
 
   .toc {
@@ -50,7 +90,7 @@
   .toc a { display: block; color: var(--ink-soft); text-decoration: none; padding: .25rem 0; border-bottom: 1px solid var(--rule-soft); }
   .toc a:hover { color: var(--accent); }
   .toc a .num { font-family: var(--mono); color: var(--muted); margin-right: .6rem; font-size: .8rem; }
-  .toc a .group { font-family: var(--mono); font-size: .7rem; color: var(--accent-2); text-transform: uppercase; letter-spacing: .08em; margin-left: .5rem; }
+  .toc a .group { font-family: var(--mono); font-size: .7rem; color: var(--accent); text-transform: uppercase; letter-spacing: .08em; margin-left: .5rem; }
   /* scroll-spy: the primitive you're reading is marked in the contents */
   .toc a.current { color: var(--accent); font-weight: 700; border-bottom-color: var(--accent); }
   .toc a[hidden] { display: none; }
@@ -85,14 +125,14 @@
   #clear-filters { display: none; font-family: var(--mono); font-size: .7rem; color: var(--accent); background: none; border: 0; cursor: pointer; padding: .42rem .3rem; min-height: 32px; }
   body.filtered #clear-filters { display: inline-block; }
   .count { font-family: var(--mono); font-size: .74rem; color: var(--muted); margin: 0 0 1rem; }
-  .count b { color: var(--accent-2); }
+  .count b { color: var(--accent); }
   section.prim[hidden] { display: none; }
   section.prim[hidden] + hr { display: none; }
   .empty { display: none; font-family: var(--sans); font-size: .95rem; color: var(--ink-soft); border: 1px dashed var(--rule); border-radius: 10px; padding: 1.6rem; text-align: center; }
   body.no-results .empty { display: block; }
 
   section.prim { margin-top: 4rem; scroll-margin-top: 1rem; }
-  section.prim .ptag { font-family: var(--mono); text-transform: uppercase; letter-spacing: .12em; font-size: .7rem; color: var(--accent-2); margin: 0 0 .35rem; }
+  section.prim .ptag { font-family: var(--mono); text-transform: uppercase; letter-spacing: .12em; font-size: .7rem; color: var(--accent); margin: 0 0 .35rem; }
   section.prim h2 { font-family: var(--serif); font-weight: 800; font-size: 1.7rem; letter-spacing: -.015em; line-height: 1.15; margin: 0 0 .4rem; }
   section.prim .blurb { color: var(--ink-soft); margin: 0 0 1.2rem; max-width: 42rem; }
 
@@ -126,7 +166,7 @@
   }
   .contract dt {
     font-family: var(--mono); font-size: .7rem;
-    color: var(--accent-2); text-transform: uppercase;
+    color: var(--accent); text-transform: uppercase;
     letter-spacing: .08em; padding-top: .15rem;
   }
   .contract dd {
@@ -145,12 +185,18 @@
   footer { margin-top: 4rem; padding-top: 1.2rem; border-top: 1px solid var(--rule); font-family: var(--mono); font-size: .72rem; color: var(--muted); display: flex; justify-content: space-between; flex-wrap: wrap; gap: .5rem; }
   footer a { color: var(--accent); text-decoration: none; }
   @media (max-width: 768px) { .wrap { padding: 2.5rem 1.1rem 4rem; } }
+.skip-link { position: fixed; top: .5rem; left: .5rem; z-index: 9999; padding: .5rem .9rem; background: var(--ink); color: var(--paper); font: 600 13px/1.2 var(--font-sans); text-decoration: none; border-radius: 4px; opacity: 0; pointer-events: none; transform: translateY(-120%); }
+.skip-link:focus, .skip-link:focus-visible { opacity: 1; pointer-events: auto; transform: translateY(0); outline: 2px solid var(--accent); outline-offset: 2px; }
 </style>
 </head>
 <body>
-<main class="wrap">
+<a class="skip-link" href="#main">Skip to content</a>
+<main class="wrap" id="main">
 
-  <p class="kicker">render-as-html · canonical primitives</p>
+  <div class="head-row">
+    <p class="kicker">render-as-html · canonical primitives</p>
+    <button id="theme-toggle" type="button" aria-label="Theme">Theme</button>
+  </div>
   <h1>Chart and table primitives.</h1>
   <p class="lede">Charts and tables that show up across the page shapes, locked to the one-truth palette, with their interaction contracts and anti-patterns written down once. Each frame below is the reference implementation — open it standalone, copy it, fork it.</p>
   <p class="meta">10 primitives · 6 charts · 4 tables · <b>self-contained</b>, zero external requests · WCAG-AA · same palette as every shape</p>
@@ -385,7 +431,7 @@
   <p class="empty" id="empty">No primitive matches that. <button id="empty-clear" type="button" style="background:none;border:0;color:var(--accent);cursor:pointer;font:inherit;text-decoration:underline">Clear the filters</button> to see all primitives.</p>
 
   <footer>
-    <span>examples/primitives.html · v2.8.2</span>
+    <span>examples/primitives.html · v3.0.0</span>
     <span>render-as-html · <a href="https://x.com/trq212/status/2052809885763747935" target="_blank" rel="noopener noreferrer">the unreasonable effectiveness of HTML</a></span>
   </footer>
 </main>
@@ -452,6 +498,21 @@ function bindSearch(input, clear, apply) {
     apply();
     input.focus();
   });
+  input.addEventListener('keydown', e => {
+    if (e.key === 'Escape' && input.value) {
+      e.preventDefault();
+      input.value = '';
+      apply();
+    }
+  });
+  document.addEventListener('keydown', e => {
+    if (e.key !== '/' || e.ctrlKey || e.metaKey || e.altKey) return;
+    const t = e.target;
+    if (t && (t.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName))) return;
+    e.preventDefault();
+    input.focus();
+    input.select();
+  });
 }
 /* shared:search:end */
 bindSearch(search, clearSearch, apply);
@@ -475,6 +536,86 @@ const spy = new IntersectionObserver(entries => {
 for (const sec of sections) spy.observe(sec);
 
 apply();
+
+// Theme sync: every frame follows the gallery's theme, including frames that load later.
+// The frames style dark mode with prefers-color-scheme only. Two things make them follow a
+// forced theme: color-scheme on the <iframe> (works across origins and for local files), and,
+// where the frame document can be reached, its prefers-color-scheme rules switched on or off.
+const schemeRules = new WeakMap();
+function syncFrames() {
+  const theme = document.documentElement.getAttribute('data-theme');
+  for (const frame of document.querySelectorAll('iframe')) {
+    frame.style.colorScheme = theme;
+    try {
+      const doc = frame.contentDocument;
+      doc.documentElement.setAttribute('data-theme', theme);
+      if (!schemeRules.has(doc)) {
+        schemeRules.set(doc, [...doc.styleSheets].flatMap(sheet => [...sheet.cssRules])
+          .filter(rule => rule.media && rule.conditionText.includes('prefers-color-scheme'))
+          .map(rule => [rule, rule.conditionText]));
+      }
+      for (const [rule, condition] of schemeRules.get(doc)) {
+        rule.media.mediaText = condition.replace(/\(prefers-color-scheme:\s*(dark|light)\)/g,
+          (match, scheme) => scheme === theme ? 'all' : 'not all');
+      }
+    } catch (e) {}
+  }
+}
+document.addEventListener('themechange', syncFrames);
+for (const frame of document.querySelectorAll('iframe')) frame.addEventListener('load', syncFrames);
+/* shared:theme:begin */
+// Theme, part 2 (end of <body>): #theme-toggle cycles Auto -> Light -> Dark.
+// Icons are inline SVG: the Unicode sun, moon and half-circle glyphs fall back to a wrong glyph on iOS.
+// Storage is guarded: file:// and sandboxed pages can throw on access.
+(function () {
+  const KEY = 'render-as-html.theme', OLD = 'l30-theme';
+  const MODES = ['auto', 'light', 'dark'];
+  const NAMES = { auto: 'Auto', light: 'Light', dark: 'Dark' };
+  const root = document.documentElement;
+  const btn = document.getElementById('theme-toggle');
+  const media = window.matchMedia ? matchMedia('(prefers-color-scheme: dark)') : null;
+  const svg = shape => '<svg class="theme-icon" viewBox="0 0 16 16" width="14" height="14" fill="none" ' +
+    'stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" ' +
+    'aria-hidden="true" focusable="false">' + shape + '</svg>';
+  const ICONS = {
+    auto: svg('<circle cx="8" cy="8" r="6"/><path d="M8 2a6 6 0 0 1 0 12Z" fill="currentColor"/>'),
+    light: svg('<circle cx="8" cy="8" r="3"/><path d="M8 1v2M8 13v2M1 8h2M13 8h2M3.05 3.05l1.4 1.4' +
+      'M11.55 11.55l1.4 1.4M3.05 12.95l1.4-1.4M11.55 4.45l1.4-1.4"/>'),
+    dark: svg('<path d="M13.5 9.5A6 6 0 0 1 6.5 2.5a6 6 0 1 0 7 7Z"/>'),
+  };
+  function read() {
+    let saved = null;
+    try {
+      saved = localStorage.getItem(KEY);
+      if (saved === null) saved = localStorage.getItem(OLD);  // briefs built before the shared key
+    } catch (e) {}
+    return MODES.includes(saved) ? saved : 'auto';
+  }
+  let mode = read();
+  function apply() {
+    const theme = mode === 'auto' ? (media && media.matches ? 'dark' : 'light') : mode;
+    root.setAttribute('data-theme', theme);
+    root.setAttribute('data-theme-mode', mode);
+    if (btn) {
+      const next = NAMES[MODES[(MODES.indexOf(mode) + 1) % MODES.length]];
+      btn.innerHTML = ICONS[mode] + '<span class="theme-label">' + NAMES[mode] + '</span>';
+      btn.setAttribute('aria-label', 'Theme: ' + NAMES[mode] + '. Switch to ' + next + '.');
+      btn.title = 'Theme: ' + NAMES[mode];
+    }
+    document.dispatchEvent(new CustomEvent('themechange', { detail: { mode, theme } }));
+  }
+  if (btn) btn.addEventListener('click', () => {
+    mode = MODES[(MODES.indexOf(mode) + 1) % MODES.length];
+    try { localStorage.setItem(KEY, mode); localStorage.removeItem(OLD); } catch (e) {}
+    apply();
+  });
+  if (media && media.addEventListener) media.addEventListener('change', apply);
+  window.addEventListener('storage', event => {
+    if (event.key === KEY || event.key === null) { mode = read(); apply(); }
+  });
+  apply();
+})();
+/* shared:theme:end */
 </script>
 </body>
 </html>

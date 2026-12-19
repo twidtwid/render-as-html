@@ -6,14 +6,13 @@
 // cropped, so a page that overflows at 375 looks fine (2026-11-09: a document
 // with squeezed tables passed the "resize to 375" check this way).
 //
-// How: a wrapper page holds the artifact in a <iframe width=375>. Media queries
-// and layout inside the frame see a 375px viewport. Headless Chrome loads the
-// wrapper with file access enabled, the wrapper measures the frame and writes
-// the result into its own DOM, and this script reads it back via --dump-dom.
+// A private Chrome instance measures same-origin iframes on a loopback server.
+// One case returns the historical JSON object. A batch returns {results, pass}
+// in file-major order. The screenshot always shows the first file and size.
 //
 // Usage:
-//   node scripts/phone-check.mjs <artifact.html> [--width 375] [--height 812] [--screenshot out.png] [--json]
-//
+//   node scripts/phone-check.mjs <artifact.html> [more.html ...] [--sizes 375x812,594x368]
+//       [--width 375 --height 812] [--screenshot out.png] [--json]
 // Exit codes: 0 ok · 1 runtime error, horizontal overflow or sub-16px form control · 2 usage /
 // no browser / measurement failed.
 //
@@ -21,11 +20,14 @@
 // candidate probe as bin/og-card.mjs.
 
 import fs from 'node:fs';
-import { readRegular, outputStat, installScreenshot } from './lib/local-files.mjs';
+import http from 'node:http';
+import { randomUUID } from 'node:crypto';
+import { once } from 'node:events';
+import { checkDirectory, readRegular, outputStat, installScreenshot } from './lib/local-files.mjs';
 import os from 'node:os';
 import path from 'node:path';
-import { execFileSync } from 'node:child_process';
-import { fileURLToPath, pathToFileURL } from 'node:url';
+import { execFileSync, spawn } from 'node:child_process';
+import { fileURLToPath } from 'node:url';
 
 export function findChrome(override = process.env.PHONE_CHECK_CHROME || process.env.OG_CARD_CHROME) {
   if (override) {
@@ -105,130 +107,235 @@ const isMain = (() => {
   }
 })();
 
-if (isMain) {
-  const args = process.argv.slice(2);
-  const values = new Map();
-  let file, invalid = false;
+// One Chrome instance, one disposable profile and a fresh same-origin iframe
+// for every case. Only preflighted pages are served. No directory is mounted.
+async function inFrame(measure, url, width, height, capture, single) {
+  document.body.replaceChildren();
+  localStorage.clear();
+  sessionStorage.clear();
+  const errors = [];
+  window.recordError = message => errors.push(String(message));
+  const frame = document.createElement('iframe');
+  frame.width = width;
+  frame.height = height;
+  frame.style.cssText = 'display:block;border:0;transform-origin:0 0';
+  await new Promise(resolve => {
+    frame.onload = resolve;
+    frame.src = url;
+    document.body.append(frame);
+  });
+  if (!frame.contentDocument?.querySelector('meta[name=task-page]')) throw Error('Artifact failed to load');
+  const layout = () => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+  await frame.contentDocument.fonts.ready;
+  if (single) await new Promise(resolve => setTimeout(resolve, 300));
+  await layout();
+  const result = measure(frame.contentWindow);
+  if (result.viewport !== width || result.height !== height) throw Error('Unexpected viewport');
+  if (capture) {
+    frame.height = Math.min(result.scrollHeight, 12000);
+    frame.style.transform = 'scale(' + Math.max(1, 500 / width) + ')';
+    await layout();
+  }
+  return { ...result, errors };
+}
+
+// Chrome's private debugging pipe uses NUL-delimited JSON. One outstanding
+// command at a time, so events can be skipped until the expected reply arrives.
+async function* messages(stream) {
+  let pending = '';
+  try {
+    for await (const chunk of stream.setEncoding('utf8')) {
+      const pieces = chunk.split('\0');
+      pending += pieces.shift();
+      if (pieces.length) {
+        yield JSON.parse(pending);
+        pending = pieces.pop();
+        for (const part of pieces) yield JSON.parse(part);
+      }
+    }
+  } catch (err) {
+    if (err && (err.code === 'ECONNRESET' || err.code === 'EPIPE'))
+      throw Error('Chrome exited before reporting');
+    throw err;
+  }
+  throw Error('Chrome exited before reporting');
+}
+
+async function runCases(child, url, cases, capture) {
+  const replies = messages(child.stdio[4]);
+  const queued = [];
+  let id = 0, sessionId;
+  async function receive(matches) {
+    const hit = queued.findIndex(matches);
+    if (hit !== -1) return queued.splice(hit, 1)[0];
+    for (;;) {
+      const { value } = await replies.next();
+      if (matches(value)) return value;
+      if (value && value.method) {
+        queued.push(value);
+        if (queued.length > 64) queued.shift();
+      }
+    }
+  }
+  async function send(method, params = {}) {
+    const request = { id: ++id, method, params, sessionId };
+    child.stdio[3].write(JSON.stringify(request) + '\0');
+    const response = await receive(message => message.id === request.id);
+    if (response.error) throw Error(method + ': ' + response.error.message);
+    return response.result;
+  }
+  const { targetId } = await send('Target.createTarget', { url: 'about:blank' });
+  ({ sessionId } = await send('Target.attachToTarget', { targetId, flatten: true }));
+  await send('Page.enable');
+  const { errorText } = await send('Page.navigate', { url });
+  if (errorText) throw Error(errorText);
+  await receive(message => message.sessionId === sessionId && message.method === 'Page.loadEventFired');
+
+  const results = [];
+  for (const { file, route, width, height } of cases) {
+    const shot = !!capture && !results.length;
+    const args = [route, width, height, shot, cases.length === 1];
+    const { exceptionDetails, result } = await send('Runtime.evaluate', {
+      expression: '(' + inFrame + ')(' + measure + ', ...' + JSON.stringify(args) + ')',
+      awaitPromise: true, returnByValue: true,
+    });
+    if (exceptionDetails) throw Error(file + ': ' + (exceptionDetails.exception?.description || exceptionDetails.text));
+    const row = result.value;
+    const overflow = row.scrollWidth > row.viewport;
+    const pass = !row.errors.length && !overflow && !row.smallControls.length;
+    results.push({ file, ...row, overflow, pass });
+    if (shot) {
+      const scale = Math.max(1, 500 / width);
+      const clip = { x: 0, y: 0, width: Math.max(500, width),
+        height: Math.ceil(Math.min(row.scrollHeight, 12000) * scale), scale: 2 };
+      const { data } = await send('Page.captureScreenshot', { format: 'png', captureBeyondViewport: true, clip });
+      fs.writeFileSync(capture, Buffer.from(data, 'base64'), { flag: 'wx' });
+    }
+  }
+  return results;
+}
+
+async function batch(chrome, pages, cases, shot, prior) {
+  const profile = fs.mkdtempSync(path.join(os.tmpdir(), 'phone-check-'));
+  const capture = shot && path.join(profile, 'capture.png');
+  // Keep local reports private even from unrelated clients on the same host.
+  const prefix = '/' + randomUUID();
+  const server = http.createServer((req, res) => {
+    if (req.method !== 'GET' || req.headers.host !== '127.0.0.1:' + server.address().port)
+      return res.writeHead(403).end();
+    const page = req.url.startsWith(prefix + '/') ? pages.get(req.url.slice(prefix.length)) : undefined;
+    if (page === undefined) return res.writeHead(404).end();
+    res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store', 'Referrer-Policy': 'no-referrer' });
+    res.end(page);
+  });
+  let timer, child, closed;
+  try {
+    server.listen(0, '127.0.0.1');
+    await once(server, 'listening');
+    const url = 'http://127.0.0.1:' + server.address().port + prefix + '/';
+    child = spawn(chrome, ['--headless=new', '--disable-gpu', '--hide-scrollbars', '--no-first-run',
+      '--remote-debugging-pipe', '--user-data-dir=' + path.join(profile, 'browser'), 'about:blank'],
+      { stdio: ['ignore', 'ignore', 'ignore', 'pipe', 'pipe'] });
+    closed = once(child, 'exit');
+    const spawnErr = new Promise((_, reject) => child.once('error', reject));
+    const results = await Promise.race([
+      runCases(child, url, cases, capture),
+      spawnErr,
+      closed.then(() => { throw Error('Chrome exited before reporting'); }),
+      once(child.stdio[3], 'error').then(([error]) => {
+        if (error && (error.code === 'EPIPE' || error.code === 'ECONNRESET'))
+          throw Error('Chrome exited before reporting');
+        throw error;
+      }),
+      new Promise((_, reject) => { timer = setTimeout(() => reject(Error('Chrome timed out')), 60000); }),
+    ]);
+    if (shot) installScreenshot(capture, shot, prior);
+    return results;
+  } finally {
+    clearTimeout(timer);
+    server.close();
+    server.closeAllConnections();
+    try {
+      if (child?.pid && child.exitCode === null && !child.signalCode) {
+        child.stdio[3].end();
+        child.stdio[4].resume();
+        child.kill('SIGTERM');
+        const force = setTimeout(() => child.kill('SIGKILL'), 3000);
+        try { await closed; } finally { clearTimeout(force); }
+      }
+    } finally {
+      fs.rmSync(profile, { recursive: true, force: true, maxRetries: 5 });
+    }
+  }
+}
+
+function options(args) {
+  const values = new Map(), files = [];
+  function usage() {
+    throw Error('usage: phone-check.mjs <artifact.html> [more.html ...] [--width 375 --height 812 | --sizes 375x812,594x368] [--screenshot out.png] [--json]');
+  }
   while (args.length) {
     const arg = args.shift();
-    if (values.has(arg)) invalid = true;
-    else if (arg === '--json') values.set(arg, true);
-    else if (['--width', '--height', '--screenshot'].includes(arg) && args[0] && !args[0].startsWith('--'))
+    if (values.has(arg)) usage();
+    if (arg === '--json') values.set(arg, true);
+    else if (['--width', '--height', '--screenshot', '--sizes'].includes(arg)) {
+      if (!args[0] || args[0].startsWith('--')) usage();
       values.set(arg, args.shift());
-    else if (!file && !arg.startsWith('--')) file = arg;
-    else invalid = true;
+    } else if (!arg || arg.startsWith('--')) usage();
+    else files.push(arg);
   }
-  const flag = name => values.get(name);
-  const width = Number(flag('--width') ?? 375);
-  const height = Number(flag('--height') ?? 812);
-  const shot = flag('--screenshot');
-  const asJson = values.has('--json');
-  if (invalid || !file || !Number.isInteger(width) || width < 240 || width > 4096 ||
-      !Number.isInteger(height) || height < 1 || height > 4096) {
-    console.error('usage: phone-check.mjs <artifact.html> [--width 375] [--height 812] [--screenshot out.png] [--json]');
-    process.exit(2);
+  if (!files.length || (values.has('--sizes') && (values.has('--width') || values.has('--height')))) usage();
+  const sizes = values.has('--sizes') ? values.get('--sizes').split(',').map(size => {
+    if (!/^\d+x\d+$/.test(size)) usage();
+    return size.split('x').map(Number);
+  }) : [[Number(values.get('--width') ?? 375), Number(values.get('--height') ?? 812)]];
+  for (const [w, h] of sizes) {
+    if (!Number.isInteger(w) || w < 240 || w > 4096 || !Number.isInteger(h) || h < 1 || h > 4096) usage();
   }
-  if (!fs.existsSync(file)) {
-    console.error(`phone-check: no such file: ${file}`);
-    process.exit(2);
-  }
+  return { files, sizes, shot: values.get('--screenshot'), asJson: values.has('--json') };
+}
 
-  let source, prior;
-  try {
-    source = readRegular(file, 'utf8');
-    if (shot) {
-      prior = outputStat(shot, true);
-      if (prior && fs.realpathSync(file) === fs.realpathSync(shot)) throw Error('Input and output must differ');
-    }
-  } catch (error) {
-    console.error('phone-check: ' + error.message);
-    process.exit(2);
+async function main() {
+  const { files, sizes, shot, asJson } = options(process.argv.slice(2));
+  const pages = new Map([['/', '<!doctype html><meta charset="utf-8"><body style="margin:0">']]);
+  const cases = [];
+  const output = shot && checkDirectory(shot);
+  const prior = output && outputStat(output, true);
+  const dirs = new Map();
+  for (const file of files) {
+    if (!fs.existsSync(file)) throw Error('no such file: ' + file);
+    const target = checkDirectory(file);
+    if (prior && fs.realpathSync(target) === fs.realpathSync(output)) throw Error('Input and output must differ');
+    const dir = path.dirname(target);
+    if (!dirs.has(dir)) dirs.set(dir, dirs.size);
+    const route = dirs.get(dir) + '/' + encodeURIComponent(path.basename(target));
+    pages.set('/' + route, instrument(readRegular(target, 'utf8')));
+    for (const [width, height] of sizes) cases.push({ file, route, width, height });
   }
   const chrome = findChrome();
-  if (!chrome) {
-    console.error('phone-check: no Chrome/Chromium found — set PHONE_CHECK_CHROME to a browser binary');
-    process.exit(2);
+  if (!chrome) throw Error('no Chrome/Chromium found — set PHONE_CHECK_CHROME to a browser binary');
+  const results = await batch(chrome, pages, cases, output, prior);
+  const pass = results.every(row => row.pass);
+  if (asJson) console.log(JSON.stringify(results.length === 1 ? results[0] : { results, pass }, null, 2));
+  else {
+    for (const row of results) printRow(row, results.length > 1);
+    if (shot) console.log('  screenshot: ' + path.resolve(shot));
   }
-
-  const MEASURE = `
-    const errors = [];
-    window.recordError = message => errors.push(message);
-    const done = payload => document.getElementById('result').textContent =
-      btoa(unescape(encodeURIComponent(JSON.stringify(payload))));
-    const frame = document.getElementById('frame');
-    frame.addEventListener('load', () => setTimeout(() => {
-      try {
-        if (!frame.contentDocument.querySelector('meta[name=task-page]')) throw Error('Artifact failed to load');
-        done({ ...(${measure})(frame.contentWindow), errors });
-      }
-      catch (e) { done({ ok: false, error: String(e) }); }
-    }, 300));
-  `;
-
-  const wrapper = (frameHeight, scale) => `<!doctype html>
-  <html lang="en"><head><meta charset="utf-8"><title>phone-check</title>
-  <style>html,body{margin:0;background:#fff}iframe{border:0;display:block;transform-origin:0 0;transform:scale(${scale})}pre{display:none}</style>
-  </head><body>
-  <iframe id="frame" width="${width}" height="${frameHeight}" src="artifact.html"></iframe>
-  <pre id="result"></pre>
-  <script>${MEASURE}</script>
-  </body></html>`;
-
-  const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'phone-check-'));
-  const wrapperPath = path.join(tmpDir, 'wrapper.html');
-  const base = [
-    '--headless=new', '--disable-gpu', '--hide-scrollbars', '--no-first-run',
-    '--allow-file-access-from-files', `--user-data-dir=${path.join(tmpDir, 'profile')}`,
-  ];
-  const run = (extra) => execFileSync(chrome, [...base, ...extra, pathToFileURL(wrapperPath).href], {
-    encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'], timeout: 60_000, maxBuffer: 64 * 1024 * 1024,
-  });
-
-  let result;
-  try {
-    const baseURL = pathToFileURL(path.resolve(file)).href;
-    const page = instrument(source).replace('<meta name="task-page">',
-      () => '<base href="' + baseURL.replaceAll('&', '&amp;') + '"><meta name="task-page">');
-    fs.writeFileSync(path.join(tmpDir, 'artifact.html'), page);
-    fs.writeFileSync(wrapperPath, wrapper(height, 1));
-    const dom = run(['--window-size=800,900', '--virtual-time-budget=5000', '--dump-dom']);
-    const encoded = dom.match(/<pre id="result">([^<]*)<\/pre>/)?.[1] ?? '';
-    if (!encoded) throw new Error('the wrapper produced no measurement (frame did not load?)');
-    result = JSON.parse(Buffer.from(encoded, 'base64').toString('utf8'));
-    if (!result.ok) throw new Error(result.error);
-
-    if (shot) {
-      // Second pass: frame as tall as the page, scaled so 375 CSS px fill the
-      // 500px minimum window. Rendered at 2x for legible crops.
-      const scale = Math.max(1, 500 / width);
-      const frameHeight = Math.min(result.scrollHeight, 12000);
-      fs.writeFileSync(wrapperPath, wrapper(frameHeight, scale));
-      const output = path.join(tmpDir, 'capture.png');
-      run([
-        `--window-size=${Math.max(500, width)},${Math.ceil(frameHeight * scale)}`, '--force-device-scale-factor=2',
-        '--virtual-time-budget=5000', `--screenshot=${output}`,
-      ]);
-      installScreenshot(output, shot, prior);
-    }
-  } catch (e) {
-    console.error(`phone-check: ${e.message}`);
-    process.exitCode = 2;
-  } finally {
-    fs.rmSync(tmpDir, { recursive: true, force: true, maxRetries: 5 });
-  }
-  if (process.exitCode === 2) process.exit(2);
-
-  const overflow = result.scrollWidth > result.viewport;
-  const failed = result.errors.length > 0 || overflow || result.smallControls.length > 0;
-  if (asJson) {
-    console.log(JSON.stringify({ file, ...result, overflow, pass: !failed }, null, 2));
-  } else {
-    console.log(`${failed ? 'FAIL' : 'PASS'}  ${file}  (viewport ${result.viewport}px · page ${result.scrollWidth}px wide · ${result.scrollHeight}px tall)`);
-    for (const error of result.errors) console.log('  ✗ JavaScript error: ' + error);
-    if (overflow) console.log(`  ✗ body scrolls horizontally: ${result.scrollWidth}px content in a ${result.viewport}px viewport`);
-    for (const w of result.wide) console.log(`  ${overflow ? '✗' : '⚠'} extends to ${w.right}px outside a scroll container: ${w.el}`);
-    for (const c of result.smallControls) console.log(`  ✗ form control under 16px (${c.fontSize}) zooms the page on iOS: ${c.el}`);
-    if (shot) console.log(`  screenshot: ${path.resolve(shot)}`);
-  }
-  process.exit(failed ? 1 : 0);
+  if (!pass) process.exitCode = 1;
 }
+
+function printRow(result, multiple) {
+  const { file, pass, overflow } = result;
+  const viewport = multiple ? result.viewport + 'x' + result.height : result.viewport + 'px';
+  console.log((pass ? 'PASS' : 'FAIL') + '  ' + file + '  (viewport ' + viewport + ' · page ' +
+    result.scrollWidth + 'px wide · ' + result.scrollHeight + 'px tall)');
+  for (const error of result.errors) console.log('  ✗ JavaScript error: ' + error);
+  if (overflow) console.log('  ✗ body scrolls horizontally: ' + result.scrollWidth + 'px content in a ' + result.viewport + 'px viewport');
+  for (const w of result.wide) console.log('  ' + (overflow ? '✗' : '⚠') + ' extends to ' + w.right + 'px outside a scroll container: ' + w.el);
+  for (const c of result.smallControls) console.log('  ✗ form control under 16px (' + c.fontSize + ') zooms the page on iOS: ' + c.el);
+}
+
+if (isMain) await main().catch(error => {
+  console.error('phone-check: ' + error.message);
+  process.exitCode = 2;
+});

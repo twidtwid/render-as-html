@@ -2,14 +2,16 @@
 // Trusted local candidates only: lint the entire set before executing any scripts.
 import path from 'node:path';
 import fs from 'node:fs';
-import { checkDirectory } from './lib/local-files.mjs';
+import { checkDirectory, outputStat } from './lib/local-files.mjs';
 import { fileURLToPath } from 'node:url';
 import { spawnSync } from 'node:child_process';
 import { pair } from './lib/publication.mjs';
 
-const usage = 'usage: node scripts/validate.mjs [--against prior.html] [--allow-dropped-id ID] [--allow-sensitive KIND] [--longform] [--published] candidate.html [more.html ...]';
+const usage = 'usage: node scripts/validate.mjs [--against prior.html] [--allow-dropped-id ID] [--allow-dropped-key KEY] [--sizes 375x812,594x368] [--screenshot out.png] [--allow-sensitive KIND] [--longform] [--published] candidate.html [more.html ...]';
 const files = new Set();
 const flags = [];
+const phone = [];
+let screenshot, sizes;
 const args = process.argv.slice(2);
 let prior;
 function invalid() {
@@ -20,7 +22,17 @@ while (args.length) {
   const arg = args.shift();
   if (arg === '--help') { console.log(usage); process.exit(0); }
   if (arg === '--published' || arg === '--longform') flags.push(arg);
-  else if (arg === '--against' || arg === '--allow-dropped-id' || arg === '--allow-sensitive') {
+  else if (arg === '--screenshot' || arg === '--sizes') {
+    if (!args[0] || args[0].startsWith('--')) invalid();
+    if (arg === '--screenshot') {
+      if (screenshot) invalid();
+      screenshot = path.resolve(args.shift());
+    } else {
+      if (sizes) invalid();
+      sizes = args.shift();
+      phone.push('--sizes', sizes);
+    }
+  } else if (['--against', '--allow-dropped-id', '--allow-dropped-key', '--allow-sensitive'].includes(arg)) {
     if (!args[0] || args[0].startsWith('--')) invalid();
     if (arg === '--against') {
       if (prior) invalid();
@@ -43,9 +55,16 @@ const baselineFor = file => file === first ? prior : path.join(path.dirname(prio
 const inputs = new Set(files);
 if (prior) for (const file of files) inputs.add(baselineFor(file));
 try {
+  if (screenshot) {
+    screenshot = checkDirectory(screenshot);
+    outputStat(screenshot, true);
+    phone.push('--screenshot', screenshot);
+  }
   for (const file of inputs) {
     const target = checkDirectory(file);
     if (!fs.lstatSync(target).isFile()) throw Error('Expected regular files for all candidates and priors');
+    if (screenshot && fs.existsSync(screenshot) && fs.realpathSync.native(target) === fs.realpathSync.native(screenshot))
+      throw Error('Screenshot output must differ from every candidate and prior');
   }
 } catch (error) {
   console.error('validate: ' + error.message);
@@ -62,4 +81,4 @@ if (prior) {
     run('lint-artifact.mjs', [...flags, '--against', baselineFor(file), file]);
   }
 } else run('lint-artifact.mjs', [...flags, ...files]);
-for (const file of files) run('phone-check.mjs', [file]);
+run('phone-check.mjs', [...files, ...phone]);

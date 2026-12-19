@@ -6,6 +6,8 @@ Load before building a `last30days` brief. Gold file: `examples/last30days.html`
 
 A finished `/last30days` run: the engine's compact output plus the host's synthesis (stories, pulled quotes, Polymarket odds, footer). Use `document` or `editorial` for other research.
 
+This is not `last30days --emit=html`. That engine flag writes a plain shareable brief straight from a run: badge, metadata, the synthesis verbatim, engine footer. `scripts/build-last30days.py` makes the designed, interactive artifact from a spec you write. Use the flag for a quick share, and this builder for a page someone will read closely, filter and send edits back from.
+
 ## How to build
 
 For a first render, write a spec JSON from the finished run and choose a **new** output path. The builder refuses to overwrite existing files.
@@ -28,7 +30,7 @@ To publish, inject the image into the reviewed HTML with `node bin/og-card.mjs <
 | 980–1279px | The left contents rail (sticky, scroll-spy) appears. The at-a-glance card stays inline. |
 | ≥ 1280px | Three columns: contents rail · 46rem prose · sticky at-a-glance rail. |
 
-The theme toggle cycles Auto → Light → Dark and is saved in `localStorage` (`l30-theme`). Auto follows `prefers-color-scheme`.
+The theme toggle is the shared one (`scripts/shared/theme.js`): Auto → Light → Dark with inline SVG icons, saved in `localStorage` as `render-as-html.theme`. Auto follows `prefers-color-scheme`. An older `l30-theme` choice is read as a fallback and removed on first toggle.
 
 ## Spec fields
 
@@ -36,13 +38,16 @@ The theme toggle cycles Auto → Light → Dark and is saved in `localStorage` (
 |---|---|
 | `topic`, `window{from,to}`, `badge` | The engine badge line, verbatim. |
 | `title`, `dek`, `description`, `byline`, `generated`, `engine` | Header and meta. The title argues a position. Keep personal names out of public pages. |
+| `register` | Optional audience badge: `default`, `exec`, `dev`, `creator` or `eli5`, as passed to the engine's `--register`. Omit it for no badge. |
 | `tldr[]` | 3–5 sentences, the short version. |
-| `sources[]` | `{id, items, engagement, unit}` from the engine footer. ids: reddit, x, youtube, tiktok, instagram, hackernews, bluesky, threads, polymarket, podcasts, github, web. Drives the bar chart and the glance card. |
+| `sources[]` | `{id, items, engagement, unit}` from the engine footer. Drives the bar chart and the glance card. Source ids are listed below. |
 | `total_items`, `freshness`, `top_voices[]`, `glance_odds[]` | At-a-glance card. `freshness` is the engine's thin-evidence warning, if any. |
-| `stories[]` | `{id, headline, sources[], html, quotes[], odds[], scorecard[]}`. Use unique, stable, whitespace-free IDs distinct from fixed page controls and the `fb-` prefix. Both `html` and `now_html` support only text, `<p>` and `<a href>` without other attributes. All citations require absolute HTTP(S) URLs. `sources` drives the source filter. |
+| `stories[]` | `{id, headline, sources[], uncertainty?, html, quotes[], odds[], scorecard[]}`. `uncertainty` is the engine's tag, `single-source` or `thin-evidence` (one or a list); it adds a labelled badge under the headline. Use unique, stable, whitespace-free IDs distinct from fixed page controls (including `comparison`, `hiring-signals`, `patent-signals`) and the `fb-` prefix. Both `html` and `now_html` support only text, `<p>` and `<a href>` without other attributes. All citations require absolute HTTP(S) URLs. `sources` drives the source filter. |
 | `quotes[]` | `{platform, author, url, meta, text, translated?}`. The six best pulled quotes in the whole brief, at most. |
 | `odds[]` | `{value, label, detail, url}`. Percentages only, never dollar volume. |
 | `scorecard[]` | `{k, pitch, now|now_html, status: gap|open|ok}`. Only for a company/product with a fetched pitch. |
+| `comparison` | Optional head-to-head table for a COMPARISON run: `{title?, entities[], rows[]{dimension, cells[]}, note?}`. One plain-text cell per entity, 5 to 15 words. |
+| `hiring_signals`, `patent_signals` | Optional: `{title?, digest?, signals[]{title, html}}`. Only when the report has a "Jobs Page Secret Signals" or "Patent Secret Signals" section. `digest` is the engine's `Board:` or `Filings:` line. `html` follows the story markup rule. An empty `signals` list renders nothing. |
 | `patterns[]` | `{text, cite, url}`. The KEY PATTERNS list. |
 | `where_headline`, `where_text` | The chart section; the headline argues. |
 | `evidence[]` | `{platform, date, voice, url, text, engagement|null}`. Every cited item. |
@@ -50,6 +55,12 @@ The theme toggle cycles Auto → Light → Dark and is saved in `localStorage` (
 | `followups[]` | The invitation's 2–3 questions; each copies a prompt. |
 | `engine_footer` | The engine's fenced footer text, verbatim, minus any local saved-file path. |
 | `og_image` | Publish only. |
+
+## Source ids
+
+Every v5.0.1 source has a label and a glyph: reddit, x, youtube, podcasts, tiktok, instagram, hackernews, bluesky, threads, truthsocial, polymarket, grounding (shown as Web), github, linkedin, pinterest, digg, arxiv, techmeme, news_rss, perplexity, trustpilot, amazon, meta_ads, jobs, corpus (Your files), devto, v2ex, juejin, xiaohongshu, dripstack, telegram, stocktwits.
+
+The engine's search aliases resolve to those ids: hn, dev.to, bsky, truth, web, xhs, meta, meta-ads, podcast, xquik. Specs that use `web` still build. An unknown id shows its own name and a neutral dot.
 
 ## Rules carried from /last30days
 

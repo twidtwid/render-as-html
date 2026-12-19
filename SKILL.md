@@ -1,6 +1,6 @@
 ---
 name: render-as-html
-version: 2.8.2
+version: 3.0.0
 description: Create or update a designed, self-contained HTML artifact as the source of truth. Use when the user says "make an HTML artifact", "render this as html", "make me a pretty version", "I want to read this carefully", "make it interactive/readable", "update this HTML", or "/render-as-html". Output is an editable HTML file, not a conversion preview of another canonical document.
 ---
 
@@ -172,9 +172,9 @@ Dark (via prefers-color-scheme):
 
 1. For updates, preserve an independent read-only prior (`prior/review.html`) and read the existing HTML. For rendered choices and dependent settings, see [edit recipes](references/edit-recipes.md).
 2. State reader task, registered shape ID, evidence, necessary primitives (possibly none) and how the design clears the bar. Set `data-shape` on `<html>`.
-3. Build the candidate separately with the intended basename. Inline CSS and vanilla JS. Reuse, don't retype or minify. Never slice examples by line number. For document scaffolds use `node scripts/extract-scaffold.mjs document --json` and replace `const ARTIFACT_PATH = 'document.html';` exactly once with a safely quoted basename.
+3. Build the candidate separately with the intended basename. Inline CSS and vanilla JS. Reuse, don't retype or minify. Never slice examples by line number. Use `node scripts/extract-scaffold.mjs <shape> --json` for scaffolded shapes (`document` exposes full parts and `ARTIFACT_PATH`; `dashboard` exposes `css` and `js-clipboard` — set `ARTIFACT` to the safely quoted basename).
 4. Apply only the delta. Preserve unrelated edits, controls and permanent IDs. HTML-escape reader text. Review headlines, dimensions, flattening and the copy loop. At 375px require no body overflow, local scroll for wide content and fields ≥16px. For ≥5,000 source words require ≥30KB.
-5. **Validate trusted candidates before replacement:** `node <this-skill-dir>/scripts/validate.mjs --against prior/review.html candidate/review.html` (omit `--against prior/review.html` for new files; add `--longform` for ≥5,000-word sources). This runs static checks then Chrome at a true 375px, including startup errors. For a podcast, pass the briefing; the transcript and its matching prior are included. Same-file baselines including symlinks and hard links fail; independent identical copies pass. Fix failures and review warnings. Reopen the candidate, verify controls, state and actual prompt targets. Replace only after validation and only if the original still matches the prior.
+5. **Validate trusted candidates before replacement:** `node <this-skill-dir>/scripts/validate.mjs --against prior/review.html [--sizes 375x812,594x368] [--screenshot out.png] candidate/review.html` (omit `--against prior/review.html` for new files; add `--longform` for ≥5,000-word sources; `--allow-dropped-key KEY` for intentional storage renames). This runs static checks (including dead `#anchor`, `data-shape`, `localStorage` key, and focus-outline guards) then one batched Chrome pass across all candidates and sizes. For a podcast, pass the briefing; the transcript and its matching prior are included. Same-file baselines including symlinks and hard links fail; independent identical copies pass. Fix failures and review warnings. Reopen the candidate, verify controls, state and actual prompt targets. Replace only after validation and only if the original still matches the prior.
 6. **Publish (when asked) — og:image is part of the contract.** Generate the social card, then validate in published mode (which *requires* og:image):
    ```bash
    node <this-skill-dir>/bin/og-card.mjs <output.html> --inject      # writes <stem>.og.png, injects og:image/twitter:image=<stem>.og.png, twitter:card=summary_large_image
