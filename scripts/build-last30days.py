@@ -197,19 +197,33 @@ a:hover { text-decoration-thickness: 2px; }
   background:var(--paper-card); border:1px solid var(--rule); padding:.6rem; box-shadow:0 8px 24px rgba(0,0,0,.18); }
 .toc-pop a { display:block; padding:.45rem .3rem; text-decoration:none; color:var(--ink); border-bottom:1px solid var(--rule-soft); }
 
-/* layout: mobile-first; rails attach only when their column exists */
-.layout { max-width:1360px; margin:0 auto; padding:1.2rem 1rem 0; display:grid; grid-template-columns:minmax(0,1fr); gap:2rem; }
+/* layout: mobile-first and fluid to widescreen; rails attach only when their column exists.
+   Rails flow with the page: no rail has its own scroll box. Prose keeps a reading
+   measure (--measure); tables, charts and card grids use the full column. */
+:root { --measure:46rem; }
+.layout { max-width:clamp(1200px,94vw,2160px); margin:0 auto; padding:1.2rem 1rem 0; display:grid; grid-template-columns:minmax(0,1fr); gap:2rem; }
 .rail-left, .rail-right { display:none; }
 main { min-width:0; }
+main > header, .tldr, .story > p, .story > .flag-row, .block > p, .patterns, .signals, .quote, .odds, .watch, .asks, .table-tools, .bars, .foot pre { max-width:var(--measure); }
 @media (min-width: 980px) {
-  .layout { grid-template-columns: 210px minmax(0,1fr); padding-top:2rem; }
-  .rail-left { display:block; position:sticky; top:64px; align-self:start; max-height:calc(100dvh - 80px); overflow-y:auto; overscroll-behavior:contain; font:13px/1.45 var(--font-sans); }
+  .layout { grid-template-columns: clamp(210px,15vw,300px) minmax(0,1fr); padding:2rem 1.5rem 0; }
+  .rail-left { display:block; font:13px/1.45 var(--font-sans); }
+  /* Only the short contents list sticks. It has no height or overflow of its own. */
+  .rail-left nav { position:sticky; top:64px; }
   .mobile-toc { display:none; }
 }
+@media (min-width: 980px) and (max-height: 640px) { .rail-left nav { position:static; } }
 @media (min-width: 1280px) {
-  .layout { grid-template-columns: 210px minmax(0,46rem) 270px; justify-content:center; }
-  .rail-right { display:block; position:sticky; top:64px; align-self:start; max-height:calc(100dvh - 80px); overflow-y:auto; overscroll-behavior:contain; }
+  .layout { grid-template-columns: clamp(210px,15vw,300px) minmax(0,1fr) clamp(270px,19vw,380px); gap:2.5rem; }
+  .rail-right { display:block; border-left:1px solid var(--rule); padding-left:1.5rem; }
   .glance-inline { display:none; }
+}
+/* Widescreen: quotes and odds sit beside the prose they support. */
+@media (min-width: 1800px) {
+  .story { display:grid; grid-template-columns:minmax(0,var(--measure)) minmax(0,1fr); column-gap:3rem; grid-auto-flow:dense; align-items:start; }
+  .story > * { grid-column:1; }
+  .story > .story-head, .story > .scorecard, .story > .prompt-fallback { grid-column:1 / -1; }
+  .story > .quote, .story > .odds { grid-column:2; grid-row:span 2; margin-top:.6rem; max-width:34rem; }
 }
 .rail-label { font:700 11px/1.2 var(--font-mono); letter-spacing:.1em; text-transform:uppercase; color:var(--muted); margin:0 0 .5rem; }
 .rail-left nav { border-top:2px solid var(--accent); padding-top:.7rem; }
@@ -224,13 +238,14 @@ h1 { font:700 clamp(1.9rem,4.5vw,2.6rem)/1.12 var(--font-serif); letter-spacing:
 .register { font:600 11.5px/1 var(--font-sans); border:1px solid var(--rule); background:var(--paper-tint); color:var(--ink-soft); padding:4px 8px; border-radius:99px; }
 
 /* glance card (right rail on wide screens, inline card otherwise) */
-.glance { font:14px/1.45 var(--font-sans); background:var(--paper-card); border:1px solid var(--rule); padding:.9rem 1rem; }
-.glance + .glance { margin-top:1rem; }
+.glance { font:14px/1.45 var(--font-sans); border-top:1px solid var(--rule); border-bottom:1px solid var(--rule); padding:.9rem 0; }
+.rail-right .glance { border:0; padding:0; }
+.rail-right .glance + .glance { margin-top:1.2rem; padding-top:1.2rem; border-top:1px solid var(--rule); }
 .glance h3 { font:700 11px/1.2 var(--font-mono); letter-spacing:.1em; text-transform:uppercase; color:var(--muted); margin:0 0 .6rem; }
 .glance dl { display:grid; grid-template-columns:auto auto; gap:.3rem .8rem; margin:0; }
 .glance dt { color:var(--muted); }
 .glance dd { margin:0; font-family:var(--font-mono); font-variant-numeric:tabular-nums; font-size:13px; }
-.glance-inline { margin:1.4rem 0; }
+.glance-inline { margin:1.4rem 0; max-width:var(--measure); }
 .fresh { margin-top:.7rem; padding-top:.6rem; border-top:1px solid var(--rule-soft); color:var(--warn); font-size:13px; }
 .fresh::before { content:"⚠ "; }
 
@@ -347,7 +362,7 @@ td.date { font-family:var(--font-mono); font-size:13px; white-space:nowrap; }
 .btn-primary { background:var(--accent-2); border-color:var(--accent-2); color:#1a1815; }
 @media (max-height:640px) { .watch-bar { position:static; } }
 
-.foot { max-width:1360px; margin:2rem auto 0; padding:1.2rem 1rem 2.5rem; border-top:1px solid var(--rule); font:12.5px/1.6 var(--font-mono); color:var(--muted); }
+.foot { max-width:clamp(1200px,94vw,2160px); margin:2rem auto 0; padding:1.2rem 1.5rem 2.5rem; border-top:1px solid var(--rule); font:12.5px/1.6 var(--font-mono); color:var(--muted); }
 .foot pre { white-space:pre-wrap; font:12px/1.5 var(--font-mono); background:var(--paper-card); border:1px solid var(--rule); padding:.8rem; overflow-x:auto; color:var(--ink-soft); }
 @media (prefers-reduced-motion: reduce) {
   html { scroll-behavior:auto; }
