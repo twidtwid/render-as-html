@@ -6,6 +6,8 @@ import { checkDirectory, outputStat } from './lib/local-files.mjs';
 import { fileURLToPath } from 'node:url';
 import { spawnSync } from 'node:child_process';
 import { pair } from './lib/publication.mjs';
+import { resolveConfig } from './config.mjs';
+import { attrValue } from './lib/html-checks.mjs';
 
 const usage = 'usage: node scripts/validate.mjs [--against prior.html] [--allow-dropped-id ID] [--allow-dropped-key KEY] [--sizes 375x812,594x368] [--screenshot out.png] [--allow-sensitive KIND] [--longform] [--published] candidate.html [more.html ...]';
 const files = new Set();
@@ -82,3 +84,23 @@ if (prior) {
   }
 } else run('lint-artifact.mjs', [...flags, ...files]);
 run('phone-check.mjs', [...files, ...phone]);
+
+// Non-blocking reminder when illo is enabled in user config/env and a reading/hybrid
+// artifact has no embedded raster hero illustration yet.
+try {
+  const cfg = resolveConfig();
+  if (cfg.illo?.enabled) {
+    const ILLO_SHAPES = new Set(['editorial', 'document', 'podcast', 'last30days', 'timeline']);
+    const RASTER_RE = /data:image\/(?:png|jpeg|jpg|webp|gif);base64,[A-Za-z0-9+/=\s]{4000,}/i;
+    for (const file of files) {
+      if (path.basename(file) === 'annotated-transcript.html') continue;
+      const html = fs.readFileSync(file, 'utf8');
+      const shape = attrValue(html.match(/<html\b[^>]*>/i)?.[0] || '', 'data-shape').toLowerCase();
+      if (ILLO_SHAPES.has(shape) && !RASTER_RE.test(html)) {
+        console.log(
+          `NOTE  ${path.basename(file)}: illo is enabled (character: ${cfg.illo.character}) but no embedded raster illustration was found — add a hero illo or set RENDER_AS_HTML_ILLO=0.`
+        );
+      }
+    }
+  }
+} catch { /* never fail validation on optional user config read */ }
