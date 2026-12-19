@@ -812,3 +812,27 @@ def test_focus_and_accent_warnings(tmp_path):
     r = _lint_fixture(tmp_path, "<style>.label { color: #c2901a; }</style>", "--json")
     assert r.returncode == 0
     assert any("accent-2" in warning for warning in json.loads(r.stdout)["results"][0]["warns"])
+
+
+def test_hidden_copy_prompt_and_small_table_filter_warn(tmp_path):
+    import json
+
+    r = _lint_fixture(tmp_path, "<style>.copy-section-btn { opacity: 0; }</style>", "--json")
+    assert r.returncode == 0
+    warns = json.loads(r.stdout)["results"][0]["warns"]
+    assert any("opacity: 0" in w for w in warns)
+
+    small_tbl = (
+        '<input id="tbl-filter" class="table-filter" aria-label="Filter">'
+        '<table><tbody><tr><td>a</td></tr><tr><td>b</td></tr><tr><td>c</td></tr><tr><td>d</td></tr></tbody></table>'
+    )
+    r2 = _lint_fixture(tmp_path, small_tbl, "--json")
+    assert r2.returncode == 0
+    warns2 = json.loads(r2.stdout)["results"][0]["warns"]
+    assert any("small table" in w for w in warns2)
+
+    # Dynamic empty tbody (populated by JS) must NOT trigger the small-table warning.
+    dyn_tbl = '<input id="tbl-filter" class="table-filter" aria-label="Filter"><table><tbody></tbody></table>'
+    r3 = _lint_fixture(tmp_path, dyn_tbl, "--json")
+    assert r3.returncode == 0
+    assert not any("small table" in w for w in json.loads(r3.stdout)["results"][0]["warns"])

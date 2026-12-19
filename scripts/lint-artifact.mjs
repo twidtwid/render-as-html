@@ -318,14 +318,29 @@ function checkMarkup(html, fails, warns) {
     fails.push('local anchor ' + href + ' has no target');
   }
   checkFocusAndAccent(styles.join('\n'), fails, warns);
+  checkTableFilterSize(html, warns);
+}
+
+function checkTableFilterSize(html, warns) {
+  const body = html.replace(/<!--[\s\S]*?-->|<(?:script|style|textarea)\b[^>]*>[\s\S]*?<\/(?:script|style|textarea)>/gi, '');
+  const hasTableFilter = /<input\b[^>]*(?:id|class)=["'][^"']*(?:tbl-filter|table-filter|tableFilter)[^"']*["'][^>]*>/i.test(body);
+  if (!hasTableFilter) return;
+  const tbodies = [...body.matchAll(/<tbody\b[^>]*>([\s\S]*?)<\/tbody>/gi)];
+  if (!tbodies.length) return;
+  const staticCounts = tbodies.map(m => (m[1].match(/<tr\b/gi) || []).length).filter(n => n > 0);
+  if (staticCounts.length && Math.max(...staticCounts) < 6) {
+    warns.push(`table filter input guards a small table (${Math.max(...staticCounts)} rows < 6); prefer cards or real domain interaction`);
+  }
 }
 
 function checkFocusAndAccent(css, fails, warns) {
   const hidden = new Map(), visible = new Set();
   const reset = /(?:^|;)\s*outline(?:-style)?\s*:\s*(?:none|0(?:px)?(?:\s+none)?)\s*(?:!important\s*)?(?:;|$)/i;
   const accent = /(?:^|;)\s*color\s*:\s*(?:var\(\s*--accent-2\s*[,)]|#c2901a\b)/i;
+  const zeroOpacity = /(?:^|;)\s*opacity\s*:\s*0(?:\.0+)?\s*(?:!important\s*)?(?:;|$)/i;
   const indicator = /(?:^|;)\s*(?:outline(?:-style)?|box-shadow|background(?:-color)?|border(?:-color)?|text-decoration)\s*:\s*(?!(?:none|transparent|0(?:px)?(?:\s+none)?)\s*(?:!important\s*)?(?:;|$))\S/i;
   let warnAccent = false;
+  let warnHiddenCopy = false;
   const source = css.replace(/\/\*[\s\S]*?\*\//g, '');
   for (const [, selectors, body] of source.matchAll(/([^{}]+)\{([^{}]*)\}/g)) {
     for (const selector of selectors.split(',').map(s => s.trim())) {
@@ -334,6 +349,8 @@ function checkFocusAndAccent(css, fails, warns) {
       if (/:focus(?:-visible)?(?![\w-])/i.test(selector) && indicator.test(body)) visible.add(base);
       if (accent.test(body) && !/(?:^|[.#-])star(?:s|-btn|-button|-icon)?(?=[:[.\s]|$)/i.test(selector))
         warnAccent = true;
+      if (zeroOpacity.test(body) && !/:(?:hover|focus)/i.test(selector) && /\.(?:copy-section-btn|copy-prompt|copy-as-prompt)\b/i.test(selector))
+        warnHiddenCopy = true;
     }
   }
   for (const [selector, initiallyHidden] of hidden) {
@@ -342,6 +359,7 @@ function checkFocusAndAccent(css, fails, warns) {
     (initiallyHidden ? warns : fails).push(issue);
   }
   if (warnAccent) warns.push('color: var(--accent-2) on non-star text may have insufficient contrast');
+  if (warnHiddenCopy) warns.push('copy-as-prompt button rests at opacity: 0 (hover-only); keep copy-as-prompt visibly discoverable');
 }
 
 // Only compare static localStorage keys. Comments, string examples, dynamic

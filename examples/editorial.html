@@ -314,8 +314,9 @@ mark.current {
 .section-heading {
   position: relative;
   display: flex;
-  align-items: flex-start;
-  gap: 0.6rem;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: 0.45rem 0.75rem;
   margin-top: 2.75rem;
   margin-bottom: 1.1rem;
 }
@@ -325,17 +326,11 @@ mark.current {
   font-weight: 700;
   line-height: 1.2;
   color: var(--ink);
-  flex: 1;
+  flex: 1 1 16rem;
 }
 .copy-section-btn {
-  /* Absolutely positioned so the hidden button reserves NO flex
-     width — otherwise the invisible button squeezes every h2 and
-     wraps section titles at a phantom narrow measure. */
-  position: absolute;
-  top: 0.2rem;
-  right: 0;
-  opacity: 0;
-  pointer-events: none;
+  flex-shrink: 0;
+  opacity: 0.88;
   background: var(--paper);
   border: 1px solid var(--rule);
   color: var(--muted);
@@ -352,15 +347,16 @@ mark.current {
 .section-heading:hover .copy-section-btn,
 .section-heading:focus-within .copy-section-btn {
   opacity: 1;
-  pointer-events: auto;
 }
 .copy-section-btn:hover {
   color: var(--accent);
   border-color: var(--accent);
+  opacity: 1;
 }
 .copy-section-btn.copied {
   color: var(--ok);
   border-color: var(--ok);
+  opacity: 1;
 }
 
 /* claim cards */
