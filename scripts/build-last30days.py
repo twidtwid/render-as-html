@@ -7,6 +7,12 @@ The spec is written by the agent from a finished /last30days run (engine output
 plus the synthesis). Spec fields are documented in references/shapes/last30days.md.
 Use a new destination. After handoff, edit the HTML, not the spec.
 
+This is not `last30days --emit=html`. That engine flag writes a plain shareable
+brief (badge, metadata, the synthesis verbatim, engine footer) straight from a
+run. This builder makes the designed, interactive render-as-html artifact from a
+spec the agent writes. Use the engine flag for a quick share and this for a page
+someone will read closely, filter and send edits back from.
+
 stdlib only. Output is one self-contained file with no network requests.
 """
 from __future__ import annotations
@@ -20,6 +26,8 @@ from urllib.parse import quote as fragment, urlsplit
 
 E = html.escape
 
+# Every last30days v5.0.1 source: id -> (label, glyph). Labels and glyphs follow the
+# engine footer. The glyph is decoration (aria-hidden); the label always sits beside it.
 PLATFORMS = {
     "reddit": ("Reddit", "🟠"),
     "x": ("X", "🔵"),
@@ -32,7 +40,43 @@ PLATFORMS = {
     "polymarket": ("Polymarket", "📊"),
     "podcasts": ("Podcasts", "🎙️"),
     "github": ("GitHub", "🐙"),
-    "web": ("Web", "🌐"),
+    "grounding": ("Web", "🌐"),
+    "truthsocial": ("Truth Social", "🇺🇸"),
+    "linkedin": ("LinkedIn", "👔"),
+    "pinterest": ("Pinterest", "📌"),
+    "digg": ("Digg", "⛏️"),
+    "arxiv": ("arXiv", "📄"),
+    "techmeme": ("Techmeme", "📰"),
+    "news_rss": ("News RSS", "🗞️"),
+    "perplexity": ("Perplexity", "🧠"),
+    "trustpilot": ("Trustpilot", "⭐"),
+    "amazon": ("Amazon", "🛒"),
+    "meta_ads": ("Meta Ads", "📣"),
+    "jobs": ("Jobs", "💼"),
+    "corpus": ("Your files", "🔒"),
+    "devto": ("dev.to", "👩‍💻"),
+    "v2ex": ("V2EX", "💬"),
+    "juejin": ("Juejin", "📘"),
+    "xiaohongshu": ("Xiaohongshu", "📕"),
+    "dripstack": ("DripStack", "💧"),
+    "telegram": ("Telegram", "📨"),
+    "stocktwits": ("StockTwits", "📈"),
+    "yahoo_finance": ("Yahoo Finance", "💹"),
+}
+
+# The engine's SEARCH_ALIAS table, plus the ids older specs used.
+ALIASES = {
+    "hn": "hackernews", "dev.to": "devto", "bsky": "bluesky", "truth": "truthsocial",
+    "web": "grounding", "xhs": "xiaohongshu", "meta": "meta_ads", "meta-ads": "meta_ads",
+    "podcast": "podcasts", "xquik": "x", "linkedin_profile": "linkedin",
+}
+
+REGISTERS = {"default": "Standard", "exec": "Executive", "dev": "Developer",
+             "creator": "Creator", "eli5": "Plain language"}
+
+UNCERTAIN = {
+    "single-source": ("Single source", "Only one platform found this story. Lower confidence."),
+    "thin-evidence": ("Thin evidence", "Every item behind this story scored low. Unconfirmed."),
 }
 
 STATUS = {"gap": "gap", "open": "open", "ok": "holds"}
@@ -91,8 +135,13 @@ def count(value: int) -> int:
     return value
 
 
+def canon(pid):
+    """Resolve an engine alias (hn, web, bsky, ...) to its source id."""
+    return ALIASES.get(pid.strip().lower(), pid) if isinstance(pid, str) else pid
+
+
 def plat(pid: str) -> tuple[str, str]:
-    return PLATFORMS.get(pid, (pid.title(), "•"))
+    return PLATFORMS.get(pid, (pid.replace("_", " ").title(), "•"))
 
 
 def chip(pid: str) -> str:
@@ -136,6 +185,8 @@ a:hover { text-decoration-thickness: 2px; }
 .btn { font:600 13px/1 var(--font-sans); padding:.5rem .7rem; min-height:34px; border:1px solid var(--rule); background:var(--paper-card); color:var(--ink); cursor:pointer; border-radius:4px; }
 .btn:hover { background:var(--paper-tint); }
 .btn[aria-pressed="true"] { background:var(--ink); color:var(--paper); border-color:var(--ink); }
+#theme-toggle { display:inline-flex; align-items:center; gap:.35rem; flex:none; }
+:focus-visible { outline:2px solid var(--accent); outline-offset:2px; }
 .mobile-toc { flex:none; }
 .mobile-toc summary { list-style:none; }
 .mobile-toc summary::-webkit-details-marker { display:none; }
@@ -167,7 +218,8 @@ main { min-width:0; }
 .badge { font:12px/1.5 var(--font-mono); color:var(--muted); letter-spacing:.02em; }
 h1 { font:700 clamp(1.9rem,4.5vw,2.6rem)/1.12 var(--font-serif); letter-spacing:-.01em; margin:.4rem 0 .6rem; }
 .dek { font-size:1.1rem; color:var(--ink-soft); margin:0 0 .8rem; }
-.meta { font:13px/1.5 var(--font-sans); color:var(--muted); display:flex; flex-wrap:wrap; gap:.3rem 1rem; }
+.meta { font:13px/1.5 var(--font-sans); color:var(--muted); display:flex; flex-wrap:wrap; gap:.3rem 1rem; align-items:center; }
+.register { font:600 11.5px/1 var(--font-sans); border:1px solid var(--rule); background:var(--paper-tint); color:var(--ink-soft); padding:4px 8px; border-radius:99px; }
 
 /* glance card (right rail on wide screens, inline card otherwise) */
 .glance { font:14px/1.45 var(--font-sans); background:var(--paper-card); border:1px solid var(--rule); padding:.9rem 1rem; }
@@ -206,6 +258,8 @@ h1 { font:700 clamp(1.9rem,4.5vw,2.6rem)/1.12 var(--font-serif); letter-spacing:
 .prompt-fallback { display:none; width:100%; min-height:6rem; font:16px/1.4 var(--font-mono); margin:.5rem 0; background:var(--paper-card); color:var(--ink); border:1px solid var(--rule); padding:.5rem; }
 .prompt-fallback.visible { display:block; }
 .story p { margin:.6rem 0; }
+.flag-row { display:flex; flex-wrap:wrap; gap:.3rem .6rem; align-items:center; margin:.1rem 0 .7rem; font:12.5px/1.4 var(--font-sans); color:var(--muted); }
+.flag { font:700 11px/1 var(--font-mono); letter-spacing:.04em; text-transform:uppercase; color:var(--warn); border:1px dashed currentColor; padding:4px 7px; border-radius:4px; white-space:nowrap; }
 
 /* quotes */
 .quote { margin:1rem 0; padding:.75rem .95rem; background:var(--paper-card); border:1px solid var(--rule); border-radius:4px; }
@@ -236,6 +290,13 @@ h1 { font:700 clamp(1.9rem,4.5vw,2.6rem)/1.12 var(--font-serif); letter-spacing:
 .patterns { padding-left:1.4rem; }
 .patterns li { margin:.5rem 0; }
 .patterns .per { font:13px var(--font-sans); color:var(--muted); }
+
+/* head-to-head and signal blocks */
+.cmp th { cursor:default; user-select:text; white-space:normal; }
+.cmp tbody th { background:none; font-weight:700; }
+.signals { padding-left:1.3rem; }
+.signals li { margin:.7rem 0; }
+.signals p { margin:.25rem 0; }
 
 /* bars */
 .chart-tools { display:flex; gap:.6rem; align-items:center; font:13px var(--font-sans); color:var(--ink-soft); margin:.4rem 0 .8rem; flex-wrap:wrap; }
@@ -269,6 +330,7 @@ td.date { font-family:var(--font-mono); font-size:13px; white-space:nowrap; }
   td { border:none; padding:.2rem 0; text-align:left !important; }
   td:not(:first-child)::before { content:attr(data-label); display:block; font:700 10px var(--font-mono); letter-spacing:.08em; text-transform:uppercase; color:var(--muted); }
   .story-head { flex-direction:column; gap:.3rem; }
+  .cmp tbody th { display:block; padding:0 0 .25rem; border:none; }
 }
 
 /* follow-ups + watch */
@@ -285,7 +347,32 @@ td.date { font-family:var(--font-mono); font-size:13px; white-space:nowrap; }
 
 .foot { max-width:1360px; margin:2rem auto 0; padding:1.2rem 1rem 2.5rem; border-top:1px solid var(--rule); font:12.5px/1.6 var(--font-mono); color:var(--muted); }
 .foot pre { white-space:pre-wrap; font:12px/1.5 var(--font-mono); background:var(--paper-card); border:1px solid var(--rule); padding:.8rem; overflow-x:auto; color:var(--ink-soft); }
-@media print { .topbar, .rail-left, .filterbar, .copy-btn, .watch-bar { display:none !important; } .layout { display:block; } }
+@media (prefers-reduced-motion: reduce) {
+  html { scroll-behavior:auto; }
+  *, *::before, *::after { transition:none !important; animation:none !important; }
+}
+@media print {
+  :root[data-theme] { --paper:#fff; --paper-tint:#f3f3f3; --paper-card:#fff; --ink:#000; --ink-soft:#222; --muted:#555; --rule:#bbb; --rule-soft:#ddd; --accent:#8a3a1a; --accent-2:#c2901a; --ok:#2f7d44; --warn:#9b641d; --note:#2f6fb3; color-scheme:light; }
+  .topbar, .rail-left, .rail-right, .filterbar, .filter-note, .copy-btn, .watch-bar, .table-tools, .chart-tools, .prompt-fallback, .ask button { display:none !important; }
+  .layout { display:block; } .glance-inline { display:block; }
+  .story, .block, .quote, .claim, tr { break-inside:avoid; }
+  .story.dim { opacity:1; } .quote.hidden { display:block; } tr.hidden { display:table-row; }
+}
+"""
+
+HEAD_JS = r"""
+/* shared:theme-head:begin */
+// Theme, part 1 (in <head>, before the stylesheet): set <html data-theme> before first paint.
+// Saved mode: 'auto' (follow the system), 'light' or 'dark', in 'render-as-html.theme'.
+(function () {
+  var mode = null;
+  try { mode = localStorage.getItem('render-as-html.theme') || localStorage.getItem('l30-theme'); } catch (e) {}
+  if (mode !== 'light' && mode !== 'dark') {
+    mode = window.matchMedia && matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
+  }
+  document.documentElement.setAttribute('data-theme', mode);
+})();
+/* shared:theme-head:end */
 """
 
 JS = r"""
@@ -312,27 +399,59 @@ function promptWithData(action, state) {
     DATA_BEGIN + '\n' + data + '\n' + DATA_END;
 }
 
-/* theme: system -> light -> dark, persisted */
+/* shared:theme:begin */
+// Theme, part 2 (end of <body>): #theme-toggle cycles Auto -> Light -> Dark.
+// Icons are inline SVG: the Unicode sun, moon and half-circle glyphs fall back to a wrong glyph on iOS.
+// Storage is guarded: file:// and sandboxed pages can throw on access.
 (function () {
+  const KEY = 'render-as-html.theme', OLD = 'l30-theme';
+  const MODES = ['auto', 'light', 'dark'];
+  const NAMES = { auto: 'Auto', light: 'Light', dark: 'Dark' };
   const root = document.documentElement;
   const btn = document.getElementById('theme-toggle');
-  const KEY = 'l30-theme';
-  const order = ['system', 'light', 'dark'];
-  const label = { system: '◐ Auto', light: '☀ Light', dark: '☾ Dark' };
-  let mode = 'system';
-  try { mode = localStorage.getItem(KEY) || 'system'; } catch (e) {}
-  function apply() {
-    if (mode === 'system') root.removeAttribute('data-theme'); else root.setAttribute('data-theme', mode);
-    btn.textContent = label[mode];
-    btn.setAttribute('aria-label', 'Color theme: ' + mode + '. Click to change.');
+  const media = window.matchMedia ? matchMedia('(prefers-color-scheme: dark)') : null;
+  const svg = shape => '<svg class="theme-icon" viewBox="0 0 16 16" width="14" height="14" fill="none" ' +
+    'stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" ' +
+    'aria-hidden="true" focusable="false">' + shape + '</svg>';
+  const ICONS = {
+    auto: svg('<circle cx="8" cy="8" r="6"/><path d="M8 2a6 6 0 0 1 0 12Z" fill="currentColor"/>'),
+    light: svg('<circle cx="8" cy="8" r="3"/><path d="M8 1v2M8 13v2M1 8h2M13 8h2M3.05 3.05l1.4 1.4' +
+      'M11.55 11.55l1.4 1.4M3.05 12.95l1.4-1.4M11.55 4.45l1.4-1.4"/>'),
+    dark: svg('<path d="M13.5 9.5A6 6 0 0 1 6.5 2.5a6 6 0 1 0 7 7Z"/>'),
+  };
+  function read() {
+    let saved = null;
+    try {
+      saved = localStorage.getItem(KEY);
+      if (saved === null) saved = localStorage.getItem(OLD);  // briefs built before the shared key
+    } catch (e) {}
+    return MODES.includes(saved) ? saved : 'auto';
   }
-  btn.addEventListener('click', () => {
-    mode = order[(order.indexOf(mode) + 1) % order.length];
-    try { localStorage.setItem(KEY, mode); } catch (e) {}
+  let mode = read();
+  function apply() {
+    const theme = mode === 'auto' ? (media && media.matches ? 'dark' : 'light') : mode;
+    root.setAttribute('data-theme', theme);
+    root.setAttribute('data-theme-mode', mode);
+    if (btn) {
+      const next = NAMES[MODES[(MODES.indexOf(mode) + 1) % MODES.length]];
+      btn.innerHTML = ICONS[mode] + '<span class="theme-label">' + NAMES[mode] + '</span>';
+      btn.setAttribute('aria-label', 'Theme: ' + NAMES[mode] + '. Switch to ' + next + '.');
+      btn.title = 'Theme: ' + NAMES[mode];
+    }
+    document.dispatchEvent(new CustomEvent('themechange', { detail: { mode, theme } }));
+  }
+  if (btn) btn.addEventListener('click', () => {
+    mode = MODES[(MODES.indexOf(mode) + 1) % MODES.length];
+    try { localStorage.setItem(KEY, mode); localStorage.removeItem(OLD); } catch (e) {}
     apply();
+  });
+  if (media && media.addEventListener) media.addEventListener('change', apply);
+  window.addEventListener('storage', event => {
+    if (event.key === KEY || event.key === null) { mode = read(); apply(); }
   });
   apply();
 })();
+/* shared:theme:end */
 
 /* scroll-spy for the left rail; mobile contents closes on tap */
 (function () {
@@ -387,7 +506,7 @@ document.querySelectorAll('.story .copy-btn').forEach(btn => btn.addEventListene
   const sec = btn.closest('.story');
   const head = sec.querySelector('h2').textContent.trim();
   const clone = sec.cloneNode(true);
-  clone.querySelectorAll('.copy-btn, .prompt-fallback, .src-row').forEach((el) => el.remove());
+  clone.querySelectorAll('.copy-btn, .prompt-fallback, .src-row, .flag-row').forEach((el) => el.remove());
   const text = clone.innerText.replace(/\s+\n/g, '\n').trim();
   const prompt = promptWithData('Revise the story with this ID.', {
     id: sec.id, headline: head, excerpt: text.slice(0, 900) + (text.length > 900 ? '…' : '')
@@ -519,24 +638,63 @@ document.querySelectorAll('.ask button').forEach((b) => {
 def build(spec: dict, out_name: str) -> str:
     topic = spec["topic"]
     win = spec["window"]
-    stories = spec["stories"]
-    sources = [s for s in spec.get("sources", []) if count(s["items"])]
+    # Aliases resolve on a copy, so the caller's spec is left as written.
+    stories = [{**st, "sources": list(dict.fromkeys(canon(p) for p in st.get("sources", []))),
+                "quotes": [{**q, "platform": canon(q["platform"])} for q in st.get("quotes", [])]}
+               for st in spec["stories"]]
+    evidence = [{**e, "platform": canon(e["platform"])} for e in spec.get("evidence", [])]
+    sources = [{**s, "id": canon(s["id"])} for s in spec.get("sources", []) if count(s["items"])]
+    register = spec.get("register")
+    if register is not None and register not in REGISTERS:
+        raise ValueError("register must be one of " + ", ".join(REGISTERS))
     for source in sources:
         count(source.get("engagement", 0))
     total = count(spec.get("total_items", sum(s["items"] for s in sources)))
-    used = sorted({p for st in stories for p in st.get("sources", [])} | {e["platform"] for e in spec.get("evidence", [])},
+    used = sorted({p for st in stories for p in st.get("sources", [])} | {e["platform"] for e in evidence},
                   key=lambda p: (list(PLATFORMS).index(p) if p in PLATFORMS else 99, p))
 
     toc = [(st["id"], st["headline"]) for st in stories]
     reserved = set("mobile-toc theme-toggle filter-clear filter-note patterns where bars bar-sort "
                    "evidence evidence-table t-filter t-clear t-count watch watch-list watch-count "
-                   "watch-copy watch-out followups ask-out".split())
+                   "watch-copy watch-out followups ask-out comparison hiring-signals patent-signals".split())
     for ident, _ in toc:
         if (not isinstance(ident, str) or not ident or ident in reserved or ident.startswith("fb-")
                 or any(c.isspace() or ord(c) < 32 for c in ident)):
             raise ValueError("story IDs must be unique, non-reserved and contain no whitespace")
         reserved.add(ident)
-    extra = [("patterns", "Key patterns"), ("where", "Where the conversation happened"), ("evidence", "Every item behind this brief")]
+    def comparison() -> str:
+        block = spec.get("comparison")
+        if not block: return ""
+        names, rows = block["entities"], block["rows"]
+        if len(names) < 2 or not all(isinstance(n, str) and n.strip() for n in names):
+            raise ValueError("comparison needs two or more named entities")
+        if not rows or any(len(r["cells"]) != len(names) for r in rows):
+            raise ValueError("comparison rows need one cell per entity")
+        head = "".join(f'<th scope="col">{E(n)}</th>' for n in names)
+        body = "".join(f'<tr><th scope="row">{E(r["dimension"])}</th>'
+                       + "".join(f'<td data-label="{E(n)}">{E(c)}</td>' for n, c in zip(names, r["cells"])) + "</tr>" for r in rows)
+        note = f'<p class="note">{E(block["note"])}</p>' if block.get("note") else ""
+        return (f'<section class="block" id="comparison" data-toc><h2>{E(block.get("title", "Head-to-head"))}</h2>'
+                f'<div class="table-wrap"><table class="cmp"><thead><tr><th scope="col">Dimension</th>{head}</tr></thead><tbody>{body}</tbody></table></div>{note}</section>')
+
+    def signals(key: str, ident: str, title: str, lead: str) -> str:
+        block = spec.get(key)
+        if not block or not block.get("signals"): return ""
+        items = "".join(f'<li><strong>{E(x["title"])}</strong>{prose(x["html"])}</li>' for x in block["signals"])
+        digest = f'<p class="note">{E(block["digest"])}</p>' if block.get("digest") else ""
+        return (f'<section class="block" id="{ident}" data-toc><h2>{E(block.get("title", title))}</h2>'
+                f'<p>{lead}</p><ul class="signals">{items}</ul>{digest}</section>')
+
+    cmp_html = comparison()
+    hiring = signals("hiring_signals", "hiring-signals", "Jobs page signals",
+                     "What the company's own job board shows this month. Postings are evidence, not statements by the company.")
+    patents = signals("patent_signals", "patent-signals", "Patent signals",
+                      "First US publications in the window. A filing shows what was claimed, not what will ship.")
+    extra = []
+    if cmp_html: extra.append(("comparison", spec["comparison"].get("title", "Head-to-head")))
+    if hiring: extra.append(("hiring-signals", spec["hiring_signals"].get("title", "Jobs page signals")))
+    if patents: extra.append(("patent-signals", spec["patent_signals"].get("title", "Patent signals")))
+    extra += [("patterns", "Key patterns"), ("where", "Where the conversation happened"), ("evidence", "Every item behind this brief")]
     if spec.get("watch"): extra.append(("watch", spec.get("watch_title", "What would change the story")))
     if spec.get("followups"): extra.append(("followups", "Ask a follow-up"))
     toc_all = toc + extra
@@ -570,11 +728,17 @@ def build(spec: dict, out_name: str) -> str:
     story_html = []
     for n, st in enumerate(stories, 1):
         tags = "".join(chip(p) for p in st.get("sources", []))
+        marks = st.get("uncertainty") or []
+        marks = [marks] if isinstance(marks, str) else marks
+        if any(m not in UNCERTAIN for m in marks):
+            raise ValueError("story uncertainty must be single-source or thin-evidence")
+        flags = "".join(f'<span class="flag" data-flag="{m}">{UNCERTAIN[m][0]}</span><span>{UNCERTAIN[m][1]}</span>' for m in dict.fromkeys(marks))
+        flags = f'<div class="flag-row">{flags}</div>' if flags else ""
         story_html.append(
             f'<section class="story" id="{E(st["id"])}" data-toc data-sources="{E(" ".join(st.get("sources", [])))}">'
             f'<div class="story-head"><div><span class="story-num">{n:02d}</span><h2>{E(st["headline"])}</h2></div>'
             f'<button class="copy-btn" type="button">copy as prompt</button></div>'
-            f'<div class="src-row">{tags}</div>'
+            f'<div class="src-row">{tags}</div>{flags}'
             f'<textarea class="prompt-fallback" id="fb-{E(st["id"])}" readonly aria-label="Prompt for {E(st["headline"])}"></textarea>'
             f'{prose(st["html"])}{score(st.get("scorecard", []))}{"".join(quote(q) for q in st.get("quotes", []))}{"".join(odds(o) for o in st.get("odds", []))}</section>')
 
@@ -586,7 +750,7 @@ def build(spec: dict, out_name: str) -> str:
         f'<tr data-src="{E(e["platform"])}"><td>{plat(e["platform"])[1]} {E(plat(e["platform"])[0])}</td><td class="date">{E(e["date"])}</td>'
         f'<td>{link_start(e["url"])}{E(e["voice"])}</a></td><td>{E(e["text"])}</td>'
         f'<td class="num" data-v="{count(e["engagement"]) if e.get("engagement") is not None else -1}">{count(e["engagement"]) if e.get("engagement") is not None else "–"}</td></tr>'
-        for e in spec.get("evidence", []))
+        for e in evidence)
 
     watch = ""
     if spec.get("watch"):
@@ -602,6 +766,7 @@ def build(spec: dict, out_name: str) -> str:
         follow = (f'<section class="block" id="followups" data-toc><h2>Ask a follow-up</h2><p>Each button copies a prompt that asks for a deeper answer from this research.</p>'
                   f'<div class="asks">{asks}</div><textarea class="prompt-fallback" id="ask-out" readonly aria-label="Follow-up prompt"></textarea></section>')
 
+    audience = f'<span class="register" data-register="{register}">Audience: {REGISTERS[register]}</span>' if register else ""
     tldr = "".join(f"<li>{E(t)}</li>" for t in spec.get("tldr", []))
     src_js = script_json([{"name": plat(s["id"])[0], "glyph": plat(s["id"])[1], "items": s["items"], "engagement": s.get("engagement", 0), "unit": s.get("unit", "eng.")} for s in sources])
     desc = spec.get("description", spec.get("dek", ""))
@@ -623,14 +788,14 @@ def build(spec: dict, out_name: str) -> str:
 <meta property="og:type" content="article">
 <meta property="og:site_name" content="last30days brief">
 {og}
-<script>try{{var t=localStorage.getItem('l30-theme');if(t&&t!=='system')document.documentElement.setAttribute('data-theme',t);}}catch(e){{}}</script>
+<script>{HEAD_JS}</script>
 <style>{CSS}</style>
 </head>
 <body>
 <div class="topbar">
   <span class="brand"><b>🌐 last30days</b> · {E(topic)} · {E(win["from"])} to {E(win["to"])}</span>
   <details class="mobile-toc" id="mobile-toc"><summary class="btn" role="button">Contents</summary><nav class="toc-pop" aria-label="Contents">{toc_links}</nav></details>
-  <button type="button" class="btn" id="theme-toggle">◐ Auto</button>
+  <button type="button" class="btn" id="theme-toggle" aria-label="Theme">Theme</button>
 </div>
 <div class="layout">
   <aside class="rail-left" aria-label="Contents"><nav><div class="rail-label">In this brief</div>{toc_links}</nav></aside>
@@ -639,13 +804,16 @@ def build(spec: dict, out_name: str) -> str:
       <div class="badge">{E(spec.get("badge", ""))}</div>
       <h1>{E(spec["title"])}</h1>
       <p class="dek">{E(spec.get("dek", ""))}</p>
-      <div class="meta"><span>{E(spec.get("byline", ""))}</span><span>Generated {E(spec.get("generated", ""))}</span></div>
+      <div class="meta"><span>{E(spec.get("byline", ""))}</span><span>Generated {E(spec.get("generated", ""))}</span>{audience}</div>
     </header>
     <div class="glance-inline">{glance()}</div>
     <div class="tldr"><div class="rail-label">The short version</div><ol>{tldr}</ol></div>
     <div class="filterbar" role="group" aria-label="Filter by source"><span class="lbl">Show one source:</span>{filt}<button type="button" class="btn filter-clear" id="filter-clear">× clear</button></div>
     <div class="filter-note" id="filter-note" aria-live="polite"></div>
     {"".join(story_html)}
+    {cmp_html}
+    {hiring}
+    {patents}
     <section class="block" id="patterns" data-toc><h2>Key patterns</h2><ol class="patterns">{patterns}</ol></section>
     <section class="block" id="where" data-toc><h2>{E(spec.get("where_headline", "Where the conversation happened"))}</h2><p>{E(spec.get("where_text", ""))}</p>
       <div class="chart-tools"><label for="bar-sort">Sort by</label><select id="bar-sort"><option value="eng">engagement</option><option value="items">items found</option><option value="alpha">source name</option></select></div>

@@ -85,3 +85,78 @@ def test_no_unescaped_counts(spec):
     spec["total_items"] = "<b>one</b>"
     with pytest.raises(ValueError, match="counts"):
         build(spec, "test.html")
+
+
+def test_v5_sources_and_aliases(spec):
+    engine = ("reddit x youtube podcasts tiktok instagram hackernews bluesky truthsocial polymarket grounding "
+              "xiaohongshu github perplexity threads pinterest digg arxiv techmeme news_rss trustpilot amazon "
+              "meta_ads jobs linkedin corpus dripstack telegram devto v2ex juejin stocktwits").split()
+    module = runpy.run_path(str(SCRIPT))
+    assert not set(engine) - set(module["PLATFORMS"])
+    assert all(label and glyph for label, glyph in module["PLATFORMS"].values())
+    aliases = {"hn": "hackernews", "dev.to": "devto", "bsky": "bluesky", "truth": "truthsocial", "web": "grounding",
+               "xhs": "xiaohongshu", "meta": "meta_ads", "meta-ads": "meta_ads", "podcast": "podcasts", "xquik": "x"}
+    assert all(module["ALIASES"][k] == v and v in module["PLATFORMS"] for k, v in aliases.items())
+    spec["sources"] = [{"id": "hn", "items": 2, "engagement": 5, "unit": "points"}, {"id": "stocktwits", "items": 1}]
+    spec["stories"][0]["sources"] = ["HN", "hackernews", "xhs"]
+    spec["evidence"][0]["platform"] = "bsky"
+    page = build(spec, "brief.html")
+    assert spec["stories"][0]["sources"] == ["HN", "hackernews", "xhs"]
+    assert 'data-sources="hackernews xiaohongshu"' in page and 'data-filter="hn"' not in page
+    assert '<span class="src-tag" data-src="hackernews"><span aria-hidden="true">🟡</span> Hacker News</span>' in page
+    assert '<tr data-src="bluesky"><td>🦋 Bluesky</td>' in page and "📈 StockTwits" in page
+
+
+def test_register_and_uncertainty_badges(spec):
+    plain = build({k: v for k, v in spec.items() if k != "register"}, "brief.html")
+    assert 'class="register"' not in plain and 'class="flag-row"' not in plain
+    spec["register"] = "exec"
+    spec["stories"][0]["uncertainty"] = "single-source"
+    spec["stories"][1]["uncertainty"] = ["thin-evidence", "single-source"]
+    page = build(spec, "brief.html")
+    assert '<span class="register" data-register="exec">Audience: Executive</span>' in page
+    assert page.count('data-flag="single-source">Single source</span>') == 2
+    assert page.count('data-flag="thin-evidence">Thin evidence</span>') == 1
+    for field, value in (("register", "boss"), ("uncertainty", "rumor")):
+        bad = json.loads(json.dumps(spec))
+        if field == "register": bad["register"] = value
+        else: bad["stories"][0]["uncertainty"] = value
+        with pytest.raises(ValueError, match=field):
+            build(bad, "brief.html")
+
+
+def test_comparison_and_signal_blocks(spec):
+    spec["comparison"] = {"entities": ["A <one>", "B"], "rows": [{"dimension": "Best for", "cells": ["Teams", "Solo & small"]}]}
+    spec["hiring_signals"] = {"digest": "Board: Example, 12 open roles", "signals": [
+        {"title": "Gas supply lead", "html": '<p>A role asks for <a href="https://example.org/job">pipeline experience</a>.</p>'}]}
+    spec["patent_signals"] = {"title": "Filings", "signals": [{"title": "Folding display", "html": "<p>One application.</p>"}]}
+    page = build(spec, "brief.html")
+    assert '<th scope="col">A &lt;one&gt;</th>' in page and '<td data-label="B">Solo &amp; small</td>' in page
+    order = [page.index(f'<section class="block" id="{i}"') for i in ("comparison", "hiring-signals", "patent-signals", "patterns")]
+    assert order == sorted(order)
+    assert page.count('href="#comparison"') == 2 and page.count('href="#hiring-signals"') == 2 and ">Filings</h2>" in page
+    assert "Board: Example, 12 open roles" in page and 'href="https://example.org/job" target="_blank"' in page
+    spec["hiring_signals"]["signals"] = []
+    assert 'id="hiring-signals"' not in build(spec, "brief.html")
+    spec["comparison"]["rows"][0]["cells"] = ["only one"]
+    with pytest.raises(ValueError, match="one cell per entity"):
+        build(spec, "brief.html")
+    spec["comparison"] = None
+    spec["patent_signals"]["signals"][0]["html"] = "<script>x</script>"
+    with pytest.raises(ValueError):
+        build(spec, "brief.html")
+
+
+@pytest.mark.parametrize("ident", ["comparison", "hiring-signals", "patent-signals"])
+def test_new_section_ids_are_reserved(spec, ident):
+    spec["stories"][0]["id"] = ident
+    with pytest.raises(ValueError, match="story IDs"):
+        build(spec, "test.html")
+
+
+def test_shared_theme_replaces_unicode_toggle(spec):
+    page = build(spec, "brief.html")
+    assert page.index("shared:theme-head:begin") < page.index("<style>") < page.index("shared:theme:begin")
+    assert "'render-as-html.theme'" in page and "'l30-theme'" in page
+    assert not any(glyph in page for glyph in "◐☀☾")
+    assert "@media (prefers-reduced-motion: reduce)" in page and "@media print" in page and ":focus-visible" in page

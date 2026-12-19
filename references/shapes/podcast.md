@@ -1,121 +1,78 @@
 # Podcast Shape Reference
 
-Load this reference before changing `bin/render-podcast` or the canonical podcast examples, or before generating a podcast artifact by hand. Normal artifact renders should use the compact `podcast` contract in `SKILL.md`.
+Load before changing `bin/render-podcast` or the podcast examples, or hand-making a podcast artifact.
 
-## Input Contract
+## Input
 
-The renderer consumes `episode.package.json` from the podcastify/podcast-transformer pipeline.
-
-Required fields read by the current renderer:
+`episode.package.json` from the podcastify/podcast-transformer pipeline:
 
 - `episode.{title,short_title,podcast_title,episode_number,episode_url,description,published_at,duration_seconds,hosts,guests}`
-- `bottom_line`
-- `built_for`
-- `takeaways[]`
-- `claims[]{topic,claim,evidence}`
+- `bottom_line`, `built_for`, `takeaways[]`, `claims[]{topic,claim,evidence}`
 - `terms[]{term,name,category,confidence,notes,url}`
 - `chapters[]{anchor_id,timestamp,title,turn_index,turn_id}`
 - `turns[]{speaker,text,id,timestamp,word_count}`
-- `links[]` or `read_next[]` with `{url,label,note}`
-- `outputs.{summary_html,annotated_transcript_html}`
+- `links[]` or `read_next[]` with `{url,label,note}`; `outputs.{summary_html,annotated_transcript_html}`
 
-Unknown future fields must be ignored. They must never break rendering.
+Unknown fields must never break rendering.
 
-## Output Contract
+## Output
 
-The podcast shape always produces two sibling files in the same directory:
+Always two sibling files: `podcast-at-a-glance.html` and `annotated-transcript.html`.
 
-- `podcast-at-a-glance.html`
-- `annotated-transcript.html`
+Run `uv run python bin/render-podcast episode.package.json -o draft/`. Identical reruns are harmless. After handoff, edit the HTML. To regenerate, use a fresh directory and compare; `--replace` discards destination edits (staged with rollback, not crash-atomic).
 
-Use `uv run python bin/render-podcast episode.package.json -o draft/`. Identical reruns are harmless. Once handed off, edit the HTML directly. Regenerate into a fresh directory and compare; only use `--replace` if discarding the destination edits is explicitly intended. Both pages are staged first; a failed second replacement rolls back the first. This does not make two filesystem operations crash-atomic.
+Keep the package and local pages private. To publish, use `--public -o shared/` in a separate, empty directory. It projects known display fields (`contracts/podcast-public.json`, shared with lint) into the page and its embedded source. It cannot redact personal data inside approved prose, and the scope marker is not proof of review. Review both pages and the JSON, reconcile local edits, inject both cards, then run `node scripts/validate.mjs --published` on each.
 
-Keep the original package and local pages private. For publication use `--public -o shared/` in a separate, empty directory. This projects known display fields before rendering both the visible document and its embedded source. It cannot redact personal information inside approved prose. Review both pages including JSON, reconcile any local HTML edits, inject both cards and run `node scripts/validate.mjs --published shared/podcast-at-a-glance.html` for both. The renderer and lint share `contracts/podcast-public.json`. The scope marker identifies the projection, not proof of a human review.
+Both files are standalone source documents:
 
-Both files must be standalone source documents:
+- They link each other through the folder tabs.
+- They include `<link rel="icon" href="data:,">` and the global summary-card metadata.
+- No `og:image`, `twitter:image` or `summary_large_image` without a real hosted sibling thumbnail.
+- They embed the **same** package JSON (`episode_dir` cut to its basename), or the same public projection, as `<script type="application/json" id="episode-data">`, escaping `<`, `>` and `&` so `</script>` cannot end the island.
 
-- They link each other through topbar folder tabs.
-- They include `<link rel="icon" href="data:,">`.
-- They emit the required summary-card metadata from the global Output contract.
-- Omit `og:image`, `twitter:image` and `summary_large_image` unless a real hosted sibling thumbnail exists.
-- They embed the same local package JSON (episode_dir reduced to its basename) or the same public projection as `<script type="application/json" id="episode-data">...</script>`, escaping `<`, `>`, and `&` so `</script>` cannot terminate the data island.
-- Put the colophon footer outside the main grid container.
+CSS: `examples/podcast.html` marks `scaffold:podcast-shared-css` (both pages) and `scaffold:podcast-briefing-css` (briefing only). Transcript CSS and page scripts live in the renderer; never repeat a shared rule there.
 
-## Briefing Layout
+## Briefing layout
 
-The briefing is a three-zone studio at `min-width: 1181px`:
+Three zones at `min-width: 1181px`: left rail (hero, host and guest cards), center (thesis, takeaways, claims), right inspector (terms, then read-next). Under `1181px` the inspector drops below the center and its toggle hides. Under `821px`, one column.
 
-- Left rail: episode hero, host profile card, guest profile card.
-- Center: thesis card, takeaways, claim cards.
-- Right inspector: terms grouped by category, then read-next links.
+Required: topbar (brand, folder tabs, hide-sidebar toggle, theme toggle); hero (kicker, serif `h1`, one-sentence summary, meta row); host and guest cards when data exists; thesis pull-quote from `bottom_line` (italic serif, left-aligned, no accent bar); numbered takeaways in one column, no tile grid; claim cards (topic, claim, Evidence line, copy-as-prompt); terms grouped People / Organizations / Concepts / Tools / Books and articles; read-next list.
 
-Collapse behavior:
+Compact: card gap near `0.6rem`, padding near `0.9rem 1.05rem 1rem`, no tall gap between thesis and takeaways.
 
-- Under `1181px`, the inspector drops below the center content.
-- Under `821px`, the layout becomes a single column.
-- The inspector toggle is hidden at `max-width: 1180px` because the inspector is no longer a collapsible sibling.
+## Transcript layout
 
-Required briefing primitives:
+- Chapter rail left, turns right at `min-width: 821px`. Below that, one column with the rail capped to an internal scroll area.
+- Tools top the reading column: search, match count, previous/next, visible clear, and speaker chips when there are two or more speakers. Sticky only at `min-width: 821px` and `min-height: 641px`.
+- Search covers turn text only: `<mark>` inside `.turn p`, hiding nothing. A speaker chip hides the other speakers' turns.
+- Each turn has `id="turn-N"`, `data-speaker`, `data-ts` and a copy-quote-as-prompt button. Chapter anchors cannot be `turn-N` or a tool id.
+- Consecutive turns by one speaker hide the repeated label, unless a speaker filter is on.
+- Rail rows use flex so wrapped titles stay clear of the timestamp: row `display: flex; align-items: flex-start`; `<time>` `flex: 0 0 auto; min-width: 4.2rem`; title `<span class="ch-title">` `flex: 1 1 auto; min-width: 0`.
 
-- Topbar with brand, folder tabs, hide-sidebar toggle, and theme toggle.
-- Episode hero: kicker, serif `h1`, one-sentence summary, meta row.
-- Host and guest cards when data exists.
-- Thesis pull-quote from `bottom_line`, italic serif, left-aligned, no left accent bar.
-- Numbered takeaways, single column, no tile grid.
-- Claim cards with topic, claim body, and Evidence line.
-- Term inspector grouped by People / Organizations / Concepts / Tools / Books and articles.
-- Read-next list.
+## Topbar parity
 
-Density is intentionally compact: card gap around `0.6rem`, card padding around `0.9rem 1.05rem 1rem`, no tall whitespace between thesis and takeaways.
+Folder tabs keep the same X position on both pages.
 
-## Transcript Layout
+- Brand text is identical. No "Transcript" or other view suffix.
+- Same toggle slot: it hides the chapter rail (transcript) or the term inspector (briefing).
+- Search and speaker chips never go in the topbar.
+- Tabs are page links: `<nav>` + `<a>`, `aria-current="page"` on the active one. No `role="tablist"`, `role="tab"` or `aria-selected`.
 
-The transcript view is an instrument-style browser:
+## Theme and a11y
 
-- Chapter rail on the left and the speaker-turn list on the right at `min-width: 821px`.
-- Below `821px`, use a single column with the in-flow chapter rail capped to an internal scroll area.
-- Bind search to the turn corpus only when it is implemented.
-- Hide speaker labels on consecutive turns by the same speaker so monologues read continuously.
+- Shared toggle, Auto → Light → Dark (`scripts/shared/theme.js`). Auto follows the system and is the default; it replaced the light-default `body.dark` rule (owner decision D1).
+- Dark tokens sit on `:root[data-theme="dark"]`, plus a `prefers-color-scheme` copy for script-off loads. The renderer asserts the exact dark block; change both together.
+- A `<head>` script sets `data-theme` before first paint. The choice is saved in `localStorage` key `render-as-html.theme`, inside `try/catch` (`file://`, sandboxes).
+- Icons are inline SVG (Unicode sun and moon break on iOS Safari).
+- Tabs, buttons, fields and links need visible `:focus-visible`. Keep the print and reduced-motion rules.
+- The transcript has `<h1 class="sr-only">` inside `<main>`.
+- Inactive folder-tab text uses `--ink-soft`, not `--muted`, for contrast.
 
-Chapter rail rows must use flex layout:
+## Scroll and footer
 
-- Row: `display: flex; align-items: flex-start`.
-- `<time>`: `flex: 0 0 auto; min-width: 4.2rem`.
-- Title wrapper: `<span class="ch-title">` with `flex: 1 1 auto; min-width: 0`.
-
-This prevents wrapped chapter titles from falling underneath the timestamp column.
-
-## Topbar Parity
-
-The briefing and transcript topbars must keep folder tabs in the same on-screen X position.
-
-Rules:
-
-- Brand text is identical across views. Do not append "Transcript" or any view suffix to the transcript brand row.
-- Both views keep the same toggle slot. The transcript hide-sidebar toggle hides the chapter rail; the briefing toggle hides the term inspector.
-- The folder tabs are normal page navigation links: `<nav>` + `<a>` with `aria-current="page"` on the active link. Do not use `role="tablist"`, `role="tab"`, or `aria-selected`.
-
-## Theme And A11y
-
-- Light is the default. Do not use `@media (prefers-color-scheme: dark)` for generated podcast output.
-- Dark mode is opt-in with `body.dark`, a topbar button, and `localStorage` key `render-as-html.theme`.
-- Wrap localStorage access in `try/catch` for `file://` and sandboxed contexts.
-- Use inline SVG moon/sun glyphs; small Unicode moon/sun glyphs rendered poorly on iOS Safari in the 2026-05-24 audit.
-- All tab links, buttons, and body links need visible `:focus-visible`.
-- Transcript must include `<h1 class="sr-only">` inside `<main>`.
-- Use `--ink-soft` for inactive folder-tab text instead of `--muted` to preserve contrast.
-
-## Scroll And Footer Invariants
-
-- The right inspector is sticky only on the wide layout where it has a column.
-- The inspector is a bounded independent scrollbox: `max-height: calc(100dvh - <topbar>)`, `overflow-y: auto`, `overscroll-behavior: contain`.
-- The left rail follows the same sticky + max-height + overflow pattern at the two-column breakpoint.
-- The footer is a sibling after the `.studio` grid. Never put it inside the grid with `grid-column: 1 / -1`; sticky rails can paint over it at scroll-bottom.
+- The inspector is sticky only on the wide layout, as a bounded scrollbox: `max-height: calc(100dvh - <topbar>)`, `overflow-y: auto`, `overscroll-behavior: contain`. The left rail does the same from the two-column breakpoint.
+- The colophon footer follows the main grid as a sibling. Never put it in the grid with `grid-column: 1 / -1`; sticky rails can paint over it.
 
 ## Avoid
 
-- One mega-scroll containing briefing and transcript together.
-- Hero stat tiles that count words, turns, or production artifacts.
-- External fonts, scripts, or image resources.
-- Fabricated term URLs. If `terms[].url` is missing, render plain text.
-- Copy/export controls that imply another canonical format.
+One mega-scroll holding both views. Hero stat tiles counting words, turns or production artifacts. External fonts, scripts or images. Fabricated term URLs (no `url` means plain text). Copy or export controls that imply another canonical format.
