@@ -1,41 +1,33 @@
 # Design System — Detailed Contract
 
-Detailed design-system contract — loaded on demand via the preflight READ; the routing stub lives in SKILL.md §Design system.
+Loaded on demand via preflight READ; the routing stub lives in `SKILL.md` §Design system.
 
 ### Layout principles
 
-- **Max-width 1280px** on dashboards, 880px on documents, fluid below
-- **Multi-column grids** for parallel content, NOT sequential h2 sections
-- **Sticky top nav** with section anchors for docs >5 sections
-- **Filter bar** when content is filterable — vanilla JS, no framework
-- **Design for mobile first.** Measure at a true 375px with `node scripts/phone-check.mjs <file> [--screenshot out.png]` before saving. Headless `chrome --window-size=375,…` is not a 375px check: Chrome clamps the window to about 500px and crops the screenshot, so real overflow and squeezed tables pass unseen (2026-11-09). For a manual check, resize a real browser to ~375px and test the intermediate widths (~1100px, ~950px), where multi-zone layouts break most often. Cards stack to one column under ~700px, the sticky nav collapses cleanly, touch targets are ≥32px, the body has no horizontal scroll (tables in scroll containers are fine), and font sizes may drop 1-2px.
-- **Sticky-rail collapse rule (any multi-zone shape: editorial, dashboard, document, network-map):** a `position: sticky` rail with a viewport-tall `height` is only safe while it owns a grid column. A sticky element keeps its own scroll box and paint layer after the grid collapses, so a rail that stays sticky without a column paints *on top of* the prose. **Write mobile-first:** the rail is plain in-flow at the base width, and `position: sticky` joins the grid column inside the wide `@media (min-width: …)` rule. Then the failure state cannot occur. A desktop-first stylesheet must reset to `position: static; height: auto` at every breakpoint where the column is lost. Full-width sticky bars can also crowd out content; at short heights, collapse them or return them to normal flow, including any export fallback. At 594×368 leave at least half the height free after scrolling, even when clipboard access is denied. Keep visible text fields, selects and textareas at least 16px on touch layouts, including 951px. Test both dimensions with `node scripts/phone-check.mjs <file> --width 594 --height 368`, and run `make browser-tasks` for the trusted examples. **Footer:** keep the page footer *outside* the grid that contains a sticky rail (a sibling after the grid container, not a `grid-column: 1/-1` child). The rail's containing block is the grid, so an in-grid footer gets painted over by the still-pinned rail at the bottom of the scroll. **Scrollbox:** any sticky side rail whose content can exceed the viewport must be a bounded scrollbox (`max-height: calc(100dvh - <top>); overflow-y: auto; overscroll-behavior: contain`), added in the same rule that makes it sticky; otherwise content past the fold is unreachable and a programmatic scroll-to-item drags the whole document. A click that cross-links between panels scrolls *the other* panel (minimally, `block:'nearest'` or a no-op when visible), never the panel that was clicked. Verify at the breakpoint boundaries and at the very bottom of a long page, not only at the extremes.
+- **Max-width:** `1280px` dashboards, `880px` documents, fluid below. Use multi-column grids for parallel content, not sequential `h2` sections; sticky top nav with section anchors for docs >5 sections; vanilla-JS filter bars when filterable.
+- **Mobile first (hard requirement).** Measure at true `375px` with `node scripts/phone-check.mjs <file> [--screenshot out.png]` before saving. Never trust `chrome --window-size=375,…` (Chrome clamps to ~500px and crops, hiding overflow). Test intermediate widths (~1100px, ~950px) where multi-zone layouts break. Under ~700px cards stack to one column, sticky nav collapses, touch targets ≥32px, zero body horizontal scroll (tables inside scroll containers OK), and font sizes drop 1–2px.
+- **Sticky-rail collapse rule (editorial, dashboard, document, network-map):** a `position: sticky` rail with viewport height is safe only while it owns a grid column; otherwise it keeps its scroll box and paint layer and paints over prose. Write mobile-first: plain in-flow at base, attaching `position: sticky` inside the wide `@media (min-width: …)` rule (desktop-first must reset `position: static; height: auto` at every collapse breakpoint).
+  - **Short screens:** collapse or unstick full-width sticky bars (and export fallbacks) at short heights. At `594×368`, leave ≥50% viewport height free after scrolling, even with clipboard denied. Keep visible text inputs, selects, and textareas ≥16px on touch widths through `951px`. Verify with `node scripts/phone-check.mjs <file> --width 594 --height 368` and `make browser-tasks`.
+  - **Footer:** place the page footer *outside* any grid containing a sticky rail (sibling after the grid, never `grid-column: 1/-1`), or the pinned rail paints over it at scroll-bottom.
+  - **Scrollbox:** add `max-height: calc(100dvh - <top>); overflow-y: auto; overscroll-behavior: contain` in the same rule that makes a side rail sticky. Cross-panel clicks scroll *the other* panel (`block: 'nearest'` or no-op if visible), never the clicked panel. Verify at breakpoint boundaries and scroll-bottom.
+- **Print & accessibility:** provide `@media print` (light colors, hide interactive chrome, linearize sticky/scrollboxes, `break-inside: avoid`), visible `:focus-visible`, `@media (prefers-reduced-motion: reduce)`, skip-to-content link, and `aria-live="polite"` on live counts.
 
-### Density
+### Density & Typography
 
-- **Reading register:** 17–18px serif body, line-height 1.6, prose measure capped at `46rem` (~70ch) even when chrome is wider. Section gap ~2.5rem. Real horizontal rules between sections, not boxed borders.
-- **Instrument register:** 14–15px sans body, line-height 1.5, table cell padding `8px 10px`, packed. Stat tiles allowed *only* when the metric is the subject (see Content discipline, in "The bar").
-- Headlines line-height 1.2 in both.
-
-### Typography detail
-
-- Mono is metadata/numerics/code in both registers. `font-variant-numeric: tabular-nums` on all tables and numeric columns.
-- Reading register may use mono small-caps for kicker/eyebrow lines (e.g. `SAN FRANCISCO · 14 MAY 2021`).
-- Instrument register uses serif sparingly or not at all (e.g. a single pull-quote), never for dense tabular content.
+- **Reading register:** 17–18px serif, line-height 1.6, measure capped at `46rem` (~70ch), ~2.5rem section gap, real horizontal rules (not boxed borders). Mono small-caps OK for kickers (e.g. `SAN FRANCISCO · 14 MAY 2021`).
+- **Instrument register:** 14–15px sans, line-height 1.5, table cells `8px 10px`, packed. Stat tiles only when the metric is the subject. Serif sparingly or omitted; never in dense tables.
+- Headlines line-height 1.2 in both. Mono for metadata/numerics/code; `font-variant-numeric: tabular-nums` on all tables and numeric columns.
 
 ### Interactivity
 
-**Every filter needs a visible clear path.** If clicking activates a filter, clicking again has to deactivate it (toggle), and a visible "× clear" affordance has to appear while the filter is active. Never rely on double-click, escape, or "click outside" to reset. Those gestures are undiscoverable.
-
-**Use real controls for real actions.** When something needs to be toggleable, editable, pickable, or clickable, use a control that looks like one: `<input type="checkbox">`, `<input type="range">`, `<select>`, `<button>`. Don't invent gestures on decorative elements ("click this pill", "shift-click this badge", "double-tap this card"). Pills and badges and stat tiles read as static information; making them interactive is invisible and inscrutable. If a pill needs editing, put a real checkbox or button next to it. The pill stays read-only.
-
-**Every copy button needs a fallback.** `navigator.clipboard.writeText()` can fail in local files, hardened browsers, iframes, and permission-restricted contexts. If copy fails, place the exact text in a visible `<textarea>`, focus it, and select it.
-
-**In-text `<mark>` search.** When search filters content, mark the actual occurrences with `<mark>` and scroll to the first match. Never highlight an entire block because the term appears somewhere inside it; the visible part of a long block often does not contain the term. Cache original text (e.g. `data-original`) so clearing search restores cleanly.
+- **Visible filter clear:** clicking toggles a filter; show a visible `× clear` control whenever active. Never rely on double-click, Escape, or click-outside alone.
+- **Real controls:** use `<input>`, `<select>`, `<button>` for actions. Never attach click gestures to static pills, badges, or stat tiles.
+- **Copy fallback:** `navigator.clipboard.writeText()` can fail locally or in restricted contexts. On failure, reveal a visible `<textarea>` with the exact text, focus it, and select it.
+- **In-text `<mark>` search:** wrap actual occurrences with `<mark>` via DOM text nodes and scroll to the first match (never highlight whole blocks or regex-rewrite `innerHTML`). Cache original text (`data-original`) to restore cleanly.
 
 ### Prose-heavy tables on phones (opt-in `stack-sm`)
 
-A table whose cells hold sentences does not survive 375px: three columns leave about 12 characters a line, and a horizontal scroll container hides the text a reader came for. Keep the default scroll container for numeric tables. For prose tables, add `stack-sm` to the wrapper so each row becomes a labelled card under 640px. The first cell is the card title; every other cell shows its column header above it.
+Keep scroll containers for numeric tables. For prose tables, add `stack-sm` to the wrapper so rows become labelled cards under `640px` (first cell = card title; others show `data-label` headers):
 
 ```css
 @media (max-width: 640px) {
@@ -45,16 +37,11 @@ A table whose cells hold sentences does not survive 375px: three columns leave a
   .stack-sm tr { border: 1px solid var(--rule); background: var(--paper-card); padding: 0.7rem 0.9rem; margin-bottom: 0.7rem; }
   .stack-sm tr:hover td { background: transparent; }
   .stack-sm td { border: none; padding: 0.3rem 0; text-align: left; white-space: normal; }
-  .stack-sm td:not(:first-child)::before {
-    content: attr(data-label); display: block;
-    font-family: var(--font-mono); font-size: 10px; letter-spacing: 0.08em;
-    text-transform: uppercase; color: var(--muted); font-weight: 700;
-  }
+  .stack-sm td:not(:first-child)::before { content: attr(data-label); display: block; font: 700 10px var(--font-mono); letter-spacing: 0.08em; text-transform: uppercase; color: var(--muted); }
 }
 ```
 
 ```js
-// Copy each column header onto its cells so the stacked layout can label them.
 document.querySelectorAll('.stack-sm table').forEach((table) => {
   const heads = [...table.querySelectorAll('thead th')].map((th) => th.textContent.trim());
   table.querySelectorAll('tbody tr').forEach((row) => {
@@ -63,4 +50,4 @@ document.querySelectorAll('.stack-sm table').forEach((table) => {
 });
 ```
 
-Check the result with `node scripts/phone-check.mjs <file> --screenshot <png>` and read the screenshot. A resized desktop window or `chrome --window-size=375,…` does not show this defect (see the mobile rule above).
+Verify visually with `node scripts/phone-check.mjs <file> --screenshot <png>`.

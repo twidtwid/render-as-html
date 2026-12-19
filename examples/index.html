@@ -38,7 +38,7 @@
   .lede{font-style:italic;color:var(--ink-soft);font-size:1.2rem;max-width:42rem;margin:0 0 .4rem}
   .lede a{color:inherit}
   .meta{font-family:var(--mono);font-size:.78rem;color:var(--muted);margin:1rem 0 0}
-  .meta b{color:var(--accent-2)}
+  .meta b{color:var(--accent)}
   hr{border:0;border-top:1px solid var(--rule);margin:2.5rem 0}
   .grid{display:grid;grid-template-columns:repeat(2,1fr);gap:1rem}
   @media (max-width:760px){.grid{grid-template-columns:1fr}}
@@ -47,7 +47,7 @@
     transition:border-color .12s,transform .12s}
   a.card:hover,a.card:focus-visible{border-color:var(--accent);transform:translateY(-2px);outline:none}
   .tag{font-family:var(--mono);font-size:.68rem;text-transform:uppercase;
-    letter-spacing:.1em;color:var(--accent-2)}
+    letter-spacing:.1em;color:var(--accent)}
   .ct{font-family:var(--sans);font-weight:700;font-size:1.12rem;margin:.35rem 0 .3rem;letter-spacing:-.01em}
   .cd{font-size:.95rem;color:var(--ink-soft);line-height:1.45;margin:0}
   footer{margin-top:3rem;padding-top:1.2rem;border-top:1px solid var(--rule);
@@ -81,7 +81,7 @@
     background:none;border:0;cursor:pointer;padding:.42rem .3rem;min-height:32px}
   body.filtered #clear-filters{display:inline-block}
   .count{font-family:var(--mono);font-size:.74rem;color:var(--muted);margin:0 0 1rem}
-  .count b{color:var(--accent-2)}
+  .count b{color:var(--accent)}
   a.card[hidden]{display:none}
   mark{background:var(--accent-2);color:var(--ink);border-radius:2px;padding:0 .1em}
   .empty{display:none;font-family:var(--sans);font-size:.95rem;color:var(--ink-soft);
@@ -93,10 +93,16 @@
     a.card{min-height:44px}
     .wrap{padding:2.5rem 1.1rem 4rem}
   }
+  .skip-link{position:fixed;top:.5rem;left:.5rem;z-index:9999;padding:.5rem .9rem;background:var(--ink);color:var(--paper);font:600 13px/1.2 var(--sans);text-decoration:none;border-radius:4px;opacity:0;pointer-events:none;transform:translateY(-120%)}
+  .skip-link:focus,.skip-link:focus-visible{opacity:1;pointer-events:auto;transform:translateY(0);outline:2px solid var(--accent);outline-offset:2px}
+  a:focus-visible,button:focus-visible,input:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+  @media (prefers-reduced-motion:reduce){html{scroll-behavior:auto!important}*,*::before,*::after{transition-duration:.01ms!important;animation-duration:.01ms!important}}
+  @media print{:root{--paper:#fff;--paper-tint:#f7f7f7;--paper-card:#fff;--ink:#000;--ink-soft:#222;--muted:#555;--rule:#ccc;--rule-soft:#e5e5e5;--accent:#8a3a1a}body{background:#fff!important;color:#000!important}.skip-link,.controls{display:none!important}.wrap{max-width:none;padding:0}a.card{break-inside:avoid}}
 </style>
 </head>
 <body>
-<main class="wrap">
+<a class="skip-link" href="#main-content">Skip to main content</a>
+<main class="wrap" id="main-content">
   <p class="kicker">render-as-html · example gallery</p>
   <h1>The examples are about the thing that made them.</h1>
   <p class="lede">Self-contained examples: page shapes, a checklist and the primitive reference. Inspired by <a href="https://x.com/trq212/status/2052809885763747935" target="_blank" rel="noopener noreferrer">@trq212's "The Unreasonable Effectiveness of HTML."</a> A gallery that documents the system by being built in it.</p>
@@ -118,9 +124,11 @@
     </div>
     <button id="clear-filters" type="button">× clear all</button>
   </div>
+  <div aria-live="polite">
 <!-- generated:examples-count:begin -->
   <p class="count" id="count"><b>15</b> of 15 examples</p>
 <!-- generated:examples-count:end -->
+  </div>
 
   <div class="grid">
 <!-- generated:cards:begin -->
@@ -225,6 +233,21 @@ function bindSearch(input, clear, apply) {
     input.value = '';
     apply();
     input.focus();
+  });
+  input.addEventListener('keydown', e => {
+    if (e.key === 'Escape' && input.value) {
+      e.preventDefault();
+      input.value = '';
+      apply();
+    }
+  });
+  document.addEventListener('keydown', e => {
+    if (e.key !== '/' || e.ctrlKey || e.metaKey || e.altKey) return;
+    const t = e.target;
+    if (t && (t.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName))) return;
+    e.preventDefault();
+    input.focus();
+    input.select();
   });
 }
 /* shared:search:end */
