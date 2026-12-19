@@ -1,0 +1,222 @@
+<!doctype html>
+<html lang="en"><head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="icon" href="data:,">
+<title>Waterfall — cumulative bridge</title>
+<meta name="description" content="Waterfall primitive that bridges a start value to a net total through signed steps, with a delta view, sign glyphs and a pinnable readout.">
+<meta property="og:title" content="Waterfall — cumulative bridge">
+<meta property="og:description" content="Waterfall primitive that bridges a start value to a net total through signed steps, with a delta view, sign glyphs and a pinnable readout.">
+<meta property="og:type" content="article">
+<meta property="og:site_name" content="render-as-html">
+<meta name="twitter:card" content="summary">
+<style>
+  :root {
+    --paper:#faf6ef; --paper-tint:#f3ede1; --paper-card:#fbf7f0;
+    --ink:#1a1815; --ink-soft:#4a443c; --muted:#736d62;
+    --rule:#d9d1c2; --rule-soft:#ece5d6;
+    --accent:#8a3a1a; --accent-2:#c2901a;
+    --ok:#2f7d44; --warn:#9b641d; --note:#2f6fb3;
+    --font-sans: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+    --font-mono: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root:not([data-theme="light"]) {
+      --paper:#1a1815; --paper-tint:#221f1a; --paper-card:#211e19;
+      --ink:#f0eee8; --ink-soft:#c9c3b6; --muted:#9a948a;
+      --rule:#38332b; --rule-soft:#2c2820;
+      --accent:#e0794f; --accent-2:#d8a73a;
+      --ok:#5cae6f; --warn:#c79a4a; --note:#6f9fd0;
+    }
+  }
+  :root[data-theme="dark"] {
+      --paper:#1a1815; --paper-tint:#221f1a; --paper-card:#211e19;
+      --ink:#f0eee8; --ink-soft:#c9c3b6; --muted:#9a948a;
+      --rule:#38332b; --rule-soft:#2c2820;
+      --accent:#e0794f; --accent-2:#d8a73a;
+      --ok:#5cae6f; --warn:#c79a4a; --note:#6f9fd0;
+  }
+  html, body { background: var(--paper); color: var(--ink); font-family: var(--font-sans); margin:0; max-width:100%; }
+  body { padding: 32px; font-size: 14px; line-height: 1.5; }
+  .stage { max-width: 720px; margin: 0 auto; }
+  .tile { background: var(--paper-card); border: 1px solid var(--rule); border-radius: 6px; padding: 20px 22px; }
+  .tile-head { display: flex; justify-content: space-between; align-items: baseline; gap: 6px 14px; flex-wrap: wrap; border-bottom: 1px solid var(--rule-soft); padding-bottom: 10px; margin-bottom: 14px; }
+  .tile-title { font-weight: 700; font-size: 13px; color: var(--ink); letter-spacing: 0.01em; }
+  .tile-meta { font-family: var(--font-mono); font-size: 11px; color: var(--muted); font-variant-numeric: tabular-nums; }
+  .toolbar { display: flex; gap: 8px; align-items: center; margin-bottom: 10px; flex-wrap: wrap; }
+  .chip { font: 600 12px/1.2 var(--font-sans); min-height: 32px; padding: 4px 11px; border: 1px solid var(--rule); border-radius: 999px; background: var(--paper-card); color: var(--muted); cursor: pointer; display: inline-flex; align-items: center; gap: 6px; }
+  .chip[aria-pressed="true"] { border-color: var(--ink); box-shadow: inset 0 0 0 1px var(--ink); background: var(--paper-tint); color: var(--ink); }
+  .chip[aria-pressed="true"]::before { content: "\2713"; font-size: 11px; }
+  .readout { margin: 0 0 10px; padding: 8px 10px; min-height: 2.6em; background: var(--paper-tint); border-left: 3px solid var(--accent); font-family: var(--font-mono); font-size: 12px; color: var(--ink); font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+  .hint { margin: 10px 0 0; font-size: 12px; color: var(--muted); }
+  .axis-line { stroke: var(--rule); stroke-width: 1; }
+  .grid { stroke: var(--rule-soft); stroke-width: 1; }
+  .axis-label { font-family: var(--font-mono); font-size: 11px; fill: var(--muted); }
+  .axis-title { font-family: var(--font-sans); font-size: 12px; fill: var(--ink-soft); font-weight: 600; }
+  svg.chart { display: block; width: 100%; height: auto; }
+  .bar { cursor: pointer; }
+  .bar rect.body { stroke: var(--ink); stroke-width: 1; }
+  .bar.total rect.body { fill: var(--ink-soft); }
+  .bar.add rect.body { fill: var(--accent); }
+  .bar.cut rect.body { fill: url(#hatch); }
+  .hatch-bg { fill: var(--paper-card); } .hatch-line { stroke: var(--ok); stroke-width: 3; }
+  .bar.pinned rect.body, .bar:hover rect.body { stroke-width: 2.5; }
+  .bar.pinned .ring { stroke: var(--ink); stroke-width: 1.5; stroke-dasharray: 2 2; fill: none; }
+  .ring { fill: none; stroke: none; }
+  .value { font-family: var(--font-mono); font-size: 12px; font-weight: 700; fill: var(--ink); }
+  .step-label { font-family: var(--font-sans); font-size: 11px; fill: var(--ink-soft); }
+  .connector { stroke: var(--ink-soft); stroke-width: 1; stroke-dasharray: 3 3; }
+  .zero { stroke: var(--ink); stroke-width: 1.5; }
+  .lg-total { fill: var(--ink-soft); stroke: var(--ink); } .lg-add { fill: var(--accent); stroke: var(--ink); } .lg-cut { fill: url(#hatch); stroke: var(--ink); }
+  .legend { display: flex; gap: 6px 16px; flex-wrap: wrap; margin-top: 12px; font-size: 12px; color: var(--ink-soft); }
+  .legend span { display: inline-flex; align-items: center; gap: 6px; }
+  .legend svg { width: 14px; height: 14px; flex: none; }
+  @media (max-width: 560px) {
+    body { padding: 18px 12px; }
+    .tile { padding: 16px 14px; }
+  }
+  .skip-link { position: fixed; top: .5rem; left: .5rem; z-index: 9999; padding: .45rem .8rem; background: var(--ink); color: var(--paper); font: 600 13px/1.2 var(--font-sans); text-decoration: none; border-radius: 4px; opacity: 0; pointer-events: none; transform: translateY(-120%); }
+  .skip-link:focus, .skip-link:focus-visible { opacity: 1; pointer-events: auto; transform: translateY(0); outline: 2px solid var(--accent); outline-offset: 2px; }
+  a:focus-visible, button:focus-visible, [tabindex]:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+  @media (prefers-reduced-motion: reduce) { *, *::before, *::after { transition: none !important; animation: none !important; } }
+  @media print { :root { --paper: #fff; --paper-tint: #f7f7f7; --paper-card: #fff; --ink: #000; --ink-soft: #222; --muted: #555; --rule: #ccc; --rule-soft: #e5e5e5; --accent: #8a3a1a; } body { background: #fff !important; color: #000 !important; } .skip-link { display: none !important; } .tile { break-inside: avoid; } }
+</style>
+</head>
+<body>
+<a class="skip-link" href="#main-content">Skip to content</a>
+<div class="stage" id="main-content">
+  <div class="tile">
+    <div class="tile-head">
+      <div class="tile-title">Monthly cloud spend, October to November</div>
+      <div class="tile-meta">$ thousand · net +6.6 (+7.9%)</div>
+    </div>
+    <div class="toolbar" role="group" aria-label="View">
+      <button type="button" class="chip" id="view-bridge" aria-pressed="true">Waterfall bridge</button>
+      <button type="button" class="chip" id="view-delta" aria-pressed="false">Before → After deltas</button>
+    </div>
+    <p class="readout" id="readout" aria-live="polite">No step pinned</p>
+    <svg class="chart" id="plot" viewBox="0 0 640 380" role="group" aria-label="Waterfall chart bridging October cloud spend of 84.0 thousand dollars to November spend of 90.6 thousand dollars through three increases and three savings"></svg>
+    <div class="legend" aria-hidden="true">
+      <span><svg viewBox="0 0 14 14"><rect x="1" y="1" width="12" height="12" class="lg-total"/></svg>= total</span>
+      <span><svg viewBox="0 0 14 14"><rect x="1" y="1" width="12" height="12" class="lg-add"/></svg>+ increase (solid)</span>
+      <span><svg viewBox="0 0 14 14"><rect x="1" y="1" width="12" height="12" class="lg-cut"/></svg>− saving (hatched)</span>
+    </div>
+    <p class="hint">Click a bar, or focus it and press Enter or Space, to pin its detail. Escape clears.</p>
+  </div>
+</div>
+<script>
+  // Start value, signed steps, net total. Every step carries a sign glyph and a
+  // fill style, so the direction reads without color.
+  const STEPS = [
+    { label: ['Oct', 'total'], name: 'October total', kind: 'total', value: 84.0 },
+    { label: ['Compute', 'growth'], name: 'Compute growth', kind: 'add', value: 12.4 },
+    { label: ['New GPU', 'pool'], name: 'New GPU pool', kind: 'add', value: 9.8 },
+    { label: ['Data', 'egress'], name: 'Data egress', kind: 'add', value: 3.1 },
+    { label: ['Reserved', 'instances'], name: 'Reserved instances', kind: 'cut', value: -8.6 },
+    { label: ['Storage', 'tiering'], name: 'Storage tiering', kind: 'cut', value: -4.2 },
+    { label: ['Idle', 'cleanup'], name: 'Idle cleanup', kind: 'cut', value: -5.9 },
+    { label: ['Nov', 'total'], name: 'November total', kind: 'total', value: 90.6 },
+  ];
+  let running = 0;
+  for (const s of STEPS) {
+    if (s.kind === 'total') { s.from = 0; s.to = s.value; running = s.value; }
+    else { s.from = running; running = +(running + s.value).toFixed(1); s.to = running; }
+  }
+  const state = { view: 'bridge', pinned: null };
+  const fmt = v => v.toFixed(1);
+  const glyph = s => s.kind === 'total' ? '= ' + fmt(s.value) : (s.value > 0 ? '+' : '\u2212') + fmt(Math.abs(s.value));
+
+  const W = 640, H = 380, M = { t: 24, r: 10, b: 50, l: 44 };
+  const plotW = W - M.l - M.r, plotH = H - M.t - M.b, slot = plotW / STEPS.length, barW = slot * 0.62;
+  const svg = document.getElementById('plot');
+  const readout = document.getElementById('readout');
+  const NS = 'http://www.w3.org/2000/svg';
+  const el = (n, a = {}, text) => { const e = document.createElementNS(NS, n); for (const k in a) e.setAttribute(k, a[k]); if (text !== undefined) e.textContent = text; return e; };
+
+  function describe(s) {
+    if (s.kind === 'total') return s.name + ': $' + fmt(s.value) + 'k';
+    const change = (s.value > 0 ? 'adds $' : 'saves $') + fmt(Math.abs(s.value)) + 'k';
+    return s.name + ': ' + change + ' · running total $' + fmt(s.from) + 'k \u2192 $' + fmt(s.to) + 'k';
+  }
+
+  function draw() {
+    svg.textContent = '';
+    const defs = el('defs');
+    const pattern = el('pattern', { id: 'hatch', width: 6, height: 6, patternUnits: 'userSpaceOnUse', patternTransform: 'rotate(45)' });
+    pattern.appendChild(el('rect', { width: 6, height: 6, class: 'hatch-bg' }));
+    pattern.appendChild(el('line', { x1: 1.5, y1: 0, x2: 1.5, y2: 6, class: 'hatch-line' }));
+    defs.appendChild(pattern); svg.appendChild(defs);
+
+    const bridge = state.view === 'bridge';
+    const [lo, hi, ticks] = bridge ? [0, 120, [0, 30, 60, 90, 120]] : [-15, 15, [-15, -10, -5, 0, 5, 10, 15]];
+    const sy = v => M.t + (1 - (v - lo) / (hi - lo)) * plotH;
+    for (const v of ticks) {
+      svg.appendChild(el('line', { x1: M.l, y1: sy(v), x2: M.l + plotW, y2: sy(v), class: v === 0 ? 'zero' : 'grid' }));
+      svg.appendChild(el('text', { x: M.l - 7, y: sy(v) + 4, 'text-anchor': 'end', class: 'axis-label' }, (v > 0 && !bridge ? '+' : v < 0 ? '\u2212' : '') + Math.abs(v)));
+    }
+    svg.appendChild(el('text', { x: 12, y: M.t + plotH / 2, 'text-anchor': 'middle', class: 'axis-title', transform: `rotate(-90 12 ${M.t + plotH / 2})` },
+      bridge ? 'spend ($k)' : 'change from October ($k)'));
+
+    STEPS.forEach((s, i) => {
+      const x = M.l + slot * i + (slot - barW) / 2;
+      // Bridge: bars float between running totals. Delta: every change starts at zero.
+      const total = s.kind === 'total';
+      const a = bridge ? s.from : 0, b = bridge ? s.to : (total ? 0 : s.value);
+      const top = sy(Math.max(a, b)), height = Math.max(3, Math.abs(sy(a) - sy(b)));
+      const g = el('g', { class: 'bar ' + s.kind + (state.pinned === i ? ' pinned' : ''), tabindex: 0, role: 'button', 'aria-pressed': String(state.pinned === i), 'aria-label': describe(s) });
+      g.appendChild(el('title', {}, describe(s)));
+      g.appendChild(el('rect', { x: x - 4, y: top - 22, width: barW + 8, height: height + 26, class: 'ring' }));
+      if (bridge || !total) g.appendChild(el('rect', { x, y: top, width: barW, height, class: 'body' }));
+      const text = !bridge && total ? (i ? 'After' : 'Before') : glyph(s);
+      const below = !bridge && !total && s.value < 0;
+      g.appendChild(el('text', { x: x + barW / 2, y: below ? top + height + 14 : top - 6, 'text-anchor': 'middle', class: 'value' }, text));
+      if (!bridge && total) g.appendChild(el('text', { x: x + barW / 2, y: top + 14, 'text-anchor': 'middle', class: 'value' }, '$' + fmt(s.value) + 'k'));
+      g.addEventListener('click', () => pin(i));
+      g.addEventListener('keydown', e => {
+        if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); pin(i); }
+        if (e.key === 'Escape') pin(null);
+      });
+      svg.appendChild(g);
+      // Dashed connector carries the running total to the next bar.
+      if (bridge && i < STEPS.length - 1) svg.appendChild(el('line', { x1: x + barW, y1: sy(s.to), x2: x + slot, y2: sy(s.to), class: 'connector' }));
+      s.label.forEach((line, n) => svg.appendChild(el('text', { x: x + barW / 2, y: M.t + plotH + 16 + n * 13, 'text-anchor': 'middle', class: 'step-label' }, line)));
+    });
+    readout.textContent = state.pinned === null ? 'No step pinned' : describe(STEPS[state.pinned]);
+  }
+
+  function pin(i) {
+    const prev = state.pinned;
+    state.pinned = i === state.pinned ? null : i;
+    draw();
+    const restore = i !== null ? i : prev;
+    if (restore !== null) svg.querySelectorAll('.bar')[restore]?.focus();
+  }
+  document.addEventListener('keydown', e => {
+    if (e.key === 'Escape' && state.pinned !== null) {
+      const prev = state.pinned;
+      state.pinned = null;
+      draw();
+      svg.querySelectorAll('.bar')[prev]?.focus();
+    }
+  });
+  const views = { bridge: document.getElementById('view-bridge'), delta: document.getElementById('view-delta') };
+  for (const [view, button] of Object.entries(views)) button.addEventListener('click', () => {
+    state.view = view;
+    for (const [name, b] of Object.entries(views)) b.setAttribute('aria-pressed', String(name === view));
+    draw();
+  });
+  draw();
+
+// Theme sync from parent gallery (works across file:// opaque origins via postMessage).
+window.addEventListener('message', (e) => {
+  if (e.source !== window.parent) return;
+  const d = e.data;
+  if (d && d.type === 'render-as-html:theme' && (d.theme === 'light' || d.theme === 'dark')) {
+    document.documentElement.setAttribute('data-theme', d.theme);
+  }
+});
+if (window.parent && window.parent !== window) {
+  try { window.parent.postMessage({ type: 'render-as-html:theme-ready' }, '*'); } catch (e) {}
+}
+</script>
+</body></html>

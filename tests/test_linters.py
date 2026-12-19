@@ -266,8 +266,8 @@ def test_missing_reader_rule(tmp_path):
 def test_check_contracts_clean():
     r = _run("scripts/check-contracts.mjs")
     assert r.returncode == 0, r.stdout + r.stderr
-    assert "13 shapes" in r.stdout
-    assert "10 primitives" in r.stdout
+    assert "16 shapes" in r.stdout
+    assert "15 primitives" in r.stdout
 
 
 def test_check_contracts_fails_when_json_drops_shape_still_named_in_skill(tmp_path):
@@ -289,7 +289,7 @@ def test_check_contracts_fails_when_json_drops_shape_still_named_in_skill(tmp_pa
     )
     assert r.returncode == 1, r.stdout + r.stderr
     out = r.stdout + r.stderr
-    assert dropped["id"] in out or "expected 13 shapes" in out
+    assert dropped["id"] in out or "expected 16 shapes" in out
 
 
 def test_check_contracts_fails_when_json_lists_missing_stub_reference(tmp_path):

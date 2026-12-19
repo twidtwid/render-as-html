@@ -43,7 +43,7 @@ const components = {
   clipboard: [...shapes.map(s => s.example), example('checklist'), example('podcast-transcript'), 'bin/render-podcast', 'index.html',
     'references/config.html','references/alternatives.html','scripts/build-last30days.py',
     ...primitives.filter(p => p.requiredFeatures.includes('copy_as_prompt') || p.id === 'comparison-matrix').map(p => p.example)],
-  state: ['checklist','document','editorial','execution-log','last30days','triage-board'].map(example)
+  state: ['calculator','checklist','document','editorial','execution-log','itinerary','last30days','triage-board','visual-compare'].map(example)
     .concat('index.html','references/config.html','references/alternatives.html','scripts/build-last30days.py',
       example('podcast'), example('podcast-transcript'), 'bin/render-podcast'),
   search: ['dashboard','triage-board','index','primitives'].map(example),
@@ -54,7 +54,7 @@ for (const [name, files] of Object.entries(components)) {
   for (const file of files) block(file, name, [source], true);
 }
 // One source, two blocks: theme-head runs in <head> before first paint, theme wires the toggle.
-const themed = ['document','editorial','podcast','podcast-transcript','last30days','deck-review','execution-log','primitives'].map(example)
+const themed = ['calculator','document','editorial','itinerary','podcast','podcast-transcript','last30days','deck-review','execution-log','primitives','visual-compare'].map(example)
   .concat('bin/render-podcast','scripts/build-last30days.py','references/config.html','references/alternatives.html');
 const [themeHead, themeToggle, ...themeExtra] = read('scripts/shared/theme.js').split('// theme:toggle\n');
 if (!themeToggle || themeExtra.length) throw Error('scripts/shared/theme.js: expected one theme:toggle divider');

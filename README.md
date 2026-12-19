@@ -66,7 +66,7 @@ Contracts load **on demand** from `references/`. The delivered HTML remains the 
 - `SKILL.md` — read this first. Page shapes, design system, canonical primitives, copy-as-prompt, and the "flatten it to static text: what disappears?" bar. Each shape and primitive has a picker entry in the generated tables; the full contract loads on demand from `references/`.
 - `DESIGN.md` — the canonical design tokens in the [design.md](https://github.com/google-labs-code/design.md) format. The single source of truth for the palette/type that `SKILL.md` and `index.html` derive from. Internal build input, not a user-tunable knob.
 - `index.html` — the design system as a single file (the live link above).
-- `examples/` — the gallery (`index.html`) plus sixteen self-contained artifacts: one per page shape (with `podcast-transcript.html` as the podcast sibling view), the `checklist` sub-pattern, and the canonical-primitives reference. Browse the [example gallery](https://twidtwid.github.io/render-as-html/examples/).
+- `examples/` — the gallery (`index.html`) plus nineteen self-contained artifacts: one per page shape (with `podcast-transcript.html` as the podcast sibling view), the `checklist` sub-pattern, and the canonical-primitives reference. Browse the [example gallery](https://twidtwid.github.io/render-as-html/examples/).
 - `contracts/` — the shape and primitive registry (`shapes.json`, `primitives.json`), `podcast-public.json`, and `public-sensitivity.json`; `scripts/sync-generated.mjs` writes the generated picker, gallery and inventory blocks from them.
 - `references/` — on-demand contracts for shape references, primitives, the detailed design rules, and the two editing recipes (`alternatives.html`, `config.html`).
 - `bin/render-podcast` — Python CLI that consumes podcastify's `episode.package.json` and writes a `podcast-at-a-glance.html` + `annotated-transcript.html` pair matching the canonical examples. Usage: `uv run python bin/render-podcast <package.json> [-o OUT_DIR]`. Changed destinations are protected unless `--replace` is explicit. For sharing, generate `--public -o shared/` and [review the pair](references/shapes/podcast.md).
@@ -87,7 +87,7 @@ Contracts load **on demand** from `references/`. The delivered HTML remains the 
 
 Pick the shape by the reader's task and source evidence. [The picker](SKILL.md#page-shapes-pick-before-designing) mirrors the registry. For structured inputs, `node scripts/route.mjs '{"task":"compare options"}'` resolves a task, optional package schema, finished research flag (`researchComplete`) or explicit `override`; unresolved requests return `ask`. See [two tested editing recipes](references/edit-recipes.md).
 
-Thirteen shapes, each with a contract covering layout, required primitives, density and what to avoid:
+Sixteen shapes, each with a contract covering layout, required primitives, density and what to avoid:
 
 | Shape | For | Distinct because |
 |---|---|---|
@@ -104,10 +104,13 @@ Thirteen shapes, each with a contract covering layout, required primitives, dens
 | <code>deck&#8209;review</code> | Slide deck review and approval workflows | Status memo + slide preview + per-slide notes + send-back export |
 | `last30days` | A completed research run and synthesis | Stories, quotes, source filters, odds, sortable evidence and a watch list |
 | `podcast` | Podcast episodes from the podcastextract pipeline | Briefing + transcript pair, episode hero + thesis + takeaways + claims + term inspector, hide-sidebar focus mode |
+| `calculator` | Budgets, pricing models, capacity sizing, cost estimators | Scenario presets, synced sliders and numeric inputs, live KPI rollups, dynamic waterfall SVG |
+| `itinerary` | Trips, multi-day plans, conference schedules | Day tabs, booking status badges, transit cues, live budget rollup, Keep/Swap/Cut controls, prep checklist |
+| <code>visual&#8209;compare</code> | Design critiques, mockups, illustration rolls, before/after options | Interactive wipe slider, side-by-side cards, keyboard lightbox zoom, Favorite/Keep/Reject votes |
 
 ## Canonical primitives
 
-The page shapes are built out of ten reusable chart and table primitives. They share one palette, one type system, and one set of interaction rules, so a dashboard and a developer artifact feel like the same system.
+The page shapes are built out of fifteen reusable chart and table primitives. They share one palette, one type system, and one set of interaction rules, so a dashboard and a developer artifact feel like the same system.
 
 | Primitive | Pick when |
 |---|---|
@@ -121,6 +124,11 @@ The page shapes are built out of ten reusable chart and table primitives. They s
 | `annotated-diff` | Code changes or line-anchored critique where the diff and its comments sit together |
 | `log-stream` | A tail of timestamped events with a categorical level, read newest first |
 | `scatter` | Two well-spread dimensions across ≥10 points where the relationship is the signal |
+| <code>line&#8209;chart</code> | 2–5 continuous series across an ordered time axis where trends, slopes, and threshold crossings are the signal |
+| `waterfall` | A starting total moving through signed additions and reductions to a net total |
+| `heatmap` | A 2D row-by-column matrix where intensity patterns and threshold hotspots are the signal |
+| `gantt` | Parallel tracks with start/end windows, milestones, dependencies, and a schedule cutoff |
+| <code>flow&#8209;diagram</code> | A directed lifecycle, pipeline, or state machine where ordered transitions, guards, and failure branches are the signal |
 
 Each one has a live reference with code at [`examples/primitives.html`](https://twidtwid.github.io/render-as-html/examples/primitives.html). Its full contract (when to pick, required pieces, interactions, what to avoid) lives in `references/primitives/<id>.md`; `SKILL.md` carries the generated picker. The referenced [design system page](https://twidtwid.github.io/render-as-html/#charts) shows the live primitives.
 

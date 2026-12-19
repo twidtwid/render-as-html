@@ -53,8 +53,8 @@ typography:
     mono:  'ui-monospace, "SF Mono", Menlo, Consolas, monospace'
   registers:
     reading:    { shapes: [document, editorial, timeline, last30days], display: serif, body: serif, size: 17-18px, line-height: 1.6, measure: 46rem }
-    instrument: { shapes: [dashboard, comparison, developer, runbook, triage-board, network-map, execution-log], display: sans, body: sans, size: 14-15px, line-height: 1.5, cell-padding: "8px 10px" }
-    hybrid:     { shapes: [deck-review, podcast], display: serif, body: sans, size: 14-17px, line-height: 1.5 }
+    instrument: { shapes: [dashboard, comparison, developer, runbook, triage-board, network-map, execution-log, calculator], display: sans, body: sans, size: 14-15px, line-height: 1.5, cell-padding: "8px 10px" }
+    hybrid:     { shapes: [deck-review, podcast, itinerary, visual-compare], display: serif, body: sans, size: 14-17px, line-height: 1.5 }
   numerics: tabular-nums on every table and numeric column
 
 rounded:

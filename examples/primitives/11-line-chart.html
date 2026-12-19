@@ -1,0 +1,209 @@
+<!doctype html>
+<html lang="en"><head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="icon" href="data:,">
+<title>Line chart — series over time</title>
+<meta name="description" content="Line chart primitive for two to four series on one time axis, with a threshold line, series toggles and a keyboard and pointer crosshair readout.">
+<meta property="og:title" content="Line chart — series over time">
+<meta property="og:description" content="Line chart primitive for two to four series on one time axis, with a threshold line, series toggles and a keyboard and pointer crosshair readout.">
+<meta property="og:type" content="article">
+<meta property="og:site_name" content="render-as-html">
+<meta name="twitter:card" content="summary">
+<style>
+  :root {
+    --paper:#faf6ef; --paper-tint:#f3ede1; --paper-card:#fbf7f0;
+    --ink:#1a1815; --ink-soft:#4a443c; --muted:#736d62;
+    --rule:#d9d1c2; --rule-soft:#ece5d6;
+    --accent:#8a3a1a; --accent-2:#c2901a;
+    --ok:#2f7d44; --warn:#9b641d; --note:#2f6fb3;
+    --font-sans: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+    --font-mono: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root:not([data-theme="light"]) {
+      --paper:#1a1815; --paper-tint:#221f1a; --paper-card:#211e19;
+      --ink:#f0eee8; --ink-soft:#c9c3b6; --muted:#9a948a;
+      --rule:#38332b; --rule-soft:#2c2820;
+      --accent:#e0794f; --accent-2:#d8a73a;
+      --ok:#5cae6f; --warn:#c79a4a; --note:#6f9fd0;
+    }
+  }
+  :root[data-theme="dark"] {
+      --paper:#1a1815; --paper-tint:#221f1a; --paper-card:#211e19;
+      --ink:#f0eee8; --ink-soft:#c9c3b6; --muted:#9a948a;
+      --rule:#38332b; --rule-soft:#2c2820;
+      --accent:#e0794f; --accent-2:#d8a73a;
+      --ok:#5cae6f; --warn:#c79a4a; --note:#6f9fd0;
+  }
+  html, body { background: var(--paper); color: var(--ink); font-family: var(--font-sans); margin:0; max-width:100%; }
+  body { padding: 32px; font-size: 14px; line-height: 1.5; }
+  .stage { max-width: 720px; margin: 0 auto; }
+  .tile { background: var(--paper-card); border: 1px solid var(--rule); border-radius: 6px; padding: 20px 22px; }
+  .tile-head { display: flex; justify-content: space-between; align-items: baseline; gap: 6px 14px; flex-wrap: wrap; border-bottom: 1px solid var(--rule-soft); padding-bottom: 10px; margin-bottom: 14px; }
+  .tile-title { font-weight: 700; font-size: 13px; color: var(--ink); letter-spacing: 0.01em; }
+  .tile-meta { font-family: var(--font-mono); font-size: 11px; color: var(--muted); font-variant-numeric: tabular-nums; }
+  .toolbar { display: flex; gap: 8px; align-items: center; margin-bottom: 10px; flex-wrap: wrap; }
+  .chip { font: 600 12px/1.2 var(--font-sans); min-height: 32px; padding: 4px 11px; border: 1px solid var(--rule); border-radius: 999px; background: var(--paper-card); color: var(--muted); cursor: pointer; display: inline-flex; align-items: center; gap: 6px; }
+  .chip[aria-pressed="true"] { border-color: var(--ink); box-shadow: inset 0 0 0 1px var(--ink); background: var(--paper-tint); color: var(--ink); }
+  .chip[aria-pressed="true"]::before { content: "\2713"; font-size: 11px; }
+  .readout { margin: 0 0 10px; padding: 8px 10px; min-height: 2.6em; background: var(--paper-tint); border-left: 3px solid var(--accent); font-family: var(--font-mono); font-size: 12px; color: var(--ink); font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+  .hint { margin: 10px 0 0; font-size: 12px; color: var(--muted); }
+  .axis-line { stroke: var(--rule); stroke-width: 1; }
+  .grid { stroke: var(--rule-soft); stroke-width: 1; }
+  .axis-label { font-family: var(--font-mono); font-size: 11px; fill: var(--muted); }
+  .axis-title { font-family: var(--font-sans); font-size: 12px; fill: var(--ink-soft); font-weight: 600; }
+  svg.chart { display: block; width: 100%; height: auto; }
+  svg.chart { touch-action: pan-y; cursor: crosshair; }
+  .series { fill: none; stroke-width: 2; stroke-linejoin: round; stroke-linecap: round; }
+  .s-p50 { stroke: var(--ok); } .m-p50 { fill: var(--ok); }
+  .s-p95 { stroke: var(--note); stroke-dasharray: 8 5; } .m-p95 { fill: var(--note); }
+  .s-p99 { stroke: var(--accent); stroke-dasharray: 1 5; } .m-p99 { fill: var(--accent); }
+  .sla { stroke: var(--ink-soft); stroke-width: 1.5; stroke-dasharray: 10 4 2 4; }
+  .sla-label { font-family: var(--font-mono); font-size: 11px; fill: var(--ink-soft); font-weight: 700; }
+  .cross { stroke: var(--ink); stroke-width: 1; }
+  .cross-dot { fill: var(--paper-card); stroke: var(--ink); stroke-width: 2; }
+  .chip svg { width: 30px; height: 12px; flex: none; }
+  @media (max-width: 560px) {
+    body { padding: 18px 12px; }
+    .tile { padding: 16px 14px; }
+  }
+  .skip-link { position: fixed; top: .5rem; left: .5rem; z-index: 9999; padding: .45rem .8rem; background: var(--ink); color: var(--paper); font: 600 13px/1.2 var(--font-sans); text-decoration: none; border-radius: 4px; opacity: 0; pointer-events: none; transform: translateY(-120%); }
+  .skip-link:focus, .skip-link:focus-visible { opacity: 1; pointer-events: auto; transform: translateY(0); outline: 2px solid var(--accent); outline-offset: 2px; }
+  a:focus-visible, button:focus-visible, [tabindex]:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+  @media (prefers-reduced-motion: reduce) { *, *::before, *::after { transition: none !important; animation: none !important; } }
+  @media print { :root { --paper: #fff; --paper-tint: #f7f7f7; --paper-card: #fff; --ink: #000; --ink-soft: #222; --muted: #555; --rule: #ccc; --rule-soft: #e5e5e5; --accent: #8a3a1a; } body { background: #fff !important; color: #000 !important; } .skip-link { display: none !important; } .tile { break-inside: avoid; } }
+</style>
+</head>
+<body>
+<a class="skip-link" href="#main-content">Skip to content</a>
+<div class="stage" id="main-content">
+  <div class="tile">
+    <div class="tile-head">
+      <div class="tile-title">API latency by percentile, 14 days</div>
+      <div class="tile-meta">lower is better · ms · Mar 1 to Mar 14</div>
+    </div>
+    <div class="toolbar" id="chips" role="group" aria-label="Series and threshold"></div>
+    <p class="readout" id="readout" aria-live="polite">No day selected</p>
+    <svg class="chart" id="plot" viewBox="0 0 640 340" tabindex="0" role="group" aria-label="Line chart of p50, p95 and p99 API latency for 14 days. Use the Left and Right arrow keys to move the crosshair, Home and End for the first and last day, Escape to clear." aria-describedby="chart-hint"></svg>
+    <p class="hint" id="chart-hint">Drag or hover across the chart, or focus it and press ← → Home End. Escape clears. Each series has its own line style and marker shape.</p>
+  </div>
+</div>
+<script>
+  // Three series on one time axis: the case a line chart is for.
+  const days = Array.from({ length: 14 }, (_, i) => 'Mar ' + (i + 1));
+  const SERIES = [
+    { id: 'p50', label: 'p50', shape: 'circle',   values: [118,121,119,124,122,127,125,131,128,126,133,129,127,130] },
+    { id: 'p95', label: 'p95', shape: 'square',   values: [282,290,301,296,318,342,335,361,352,340,388,371,355,362] },
+    { id: 'p99', label: 'p99', shape: 'triangle', values: [455,470,512,498,540,610,585,655,628,590,720,668,612,640] },
+  ];
+  const SLA = { value: 600, label: 'SLA p99 600 ms' };
+  const state = { hidden: new Set(), sla: true, index: null };
+
+  const W = 640, H = 340, M = { t: 16, r: 18, b: 44, l: 52 };
+  const plotW = W - M.l - M.r, plotH = H - M.t - M.b, ymax = 800;
+  const sx = i => M.l + i / (days.length - 1) * plotW;
+  const sy = v => M.t + (1 - v / ymax) * plotH;
+  const svg = document.getElementById('plot');
+  const readout = document.getElementById('readout');
+  const NS = 'http://www.w3.org/2000/svg';
+  const el = (n, a = {}, text) => { const e = document.createElementNS(NS, n); for (const k in a) e.setAttribute(k, a[k]); if (text !== undefined) e.textContent = text; return e; };
+
+  // Identity is carried by line style and marker shape as well as color.
+  function marker(shape, cx, cy, r, cls) {
+    if (shape === 'square') return el('rect', { x: cx - r, y: cy - r, width: r * 2, height: r * 2, class: cls });
+    if (shape === 'triangle') return el('polygon', { points: `${cx},${cy - r * 1.3} ${cx + r * 1.2},${cy + r} ${cx - r * 1.2},${cy + r}`, class: cls });
+    return el('circle', { cx, cy, r, class: cls });
+  }
+
+  function draw() {
+    svg.textContent = '';
+    [0, 200, 400, 600, 800].forEach(v => {
+      svg.appendChild(el('line', { x1: M.l, y1: sy(v), x2: M.l + plotW, y2: sy(v), class: v ? 'grid' : 'axis-line' }));
+      svg.appendChild(el('text', { x: M.l - 8, y: sy(v) + 4, 'text-anchor': 'end', class: 'axis-label' }, v));
+    });
+    svg.appendChild(el('line', { x1: M.l, y1: M.t, x2: M.l, y2: M.t + plotH, class: 'axis-line' }));
+    days.forEach((d, i) => {
+      svg.appendChild(el('line', { x1: sx(i), y1: M.t + plotH, x2: sx(i), y2: M.t + plotH + 4, class: 'axis-line' }));
+      if (i % 2 === 0) svg.appendChild(el('text', { x: sx(i), y: M.t + plotH + 17, 'text-anchor': 'middle', class: 'axis-label' }, i + 1));
+    });
+    svg.appendChild(el('text', { x: M.l + plotW / 2, y: H - 6, 'text-anchor': 'middle', class: 'axis-title' }, 'day of March'));
+    svg.appendChild(el('text', { x: 14, y: M.t + plotH / 2, 'text-anchor': 'middle', class: 'axis-title', transform: `rotate(-90 14 ${M.t + plotH / 2})` }, 'latency (ms)'));
+    if (state.sla) {
+      svg.appendChild(el('line', { x1: M.l, y1: sy(SLA.value), x2: M.l + plotW, y2: sy(SLA.value), class: 'sla' }));
+      svg.appendChild(el('text', { x: M.l + 6, y: sy(SLA.value) - 6, class: 'sla-label' }, SLA.label));
+    }
+    for (const s of SERIES) {
+      if (state.hidden.has(s.id)) continue;
+      svg.appendChild(el('polyline', { points: s.values.map((v, i) => sx(i) + ',' + sy(v)).join(' '), class: 'series s-' + s.id }));
+      s.values.forEach((v, i) => svg.appendChild(marker(s.shape, sx(i), sy(v), 3.2, 'm-' + s.id)));
+    }
+    if (state.index !== null) {
+      const x = sx(state.index);
+      svg.appendChild(el('line', { x1: x, y1: M.t, x2: x, y2: M.t + plotH, class: 'cross' }));
+      for (const s of SERIES) if (!state.hidden.has(s.id)) svg.appendChild(el('circle', { cx: x, cy: sy(s.values[state.index]), r: 5.5, class: 'cross-dot' }));
+    }
+    describe();
+  }
+
+  function describe() {
+    if (state.index === null) { readout.textContent = 'No day selected'; return; }
+    const i = state.index;
+    const parts = SERIES.filter(s => !state.hidden.has(s.id)).map(s => s.label + ' ' + s.values[i] + ' ms');
+    const p99 = SERIES[2].values[i];
+    const sla = state.sla ? (p99 > SLA.value ? ' · p99 is ' + (p99 - SLA.value) + ' ms over the SLA' : ' · p99 is within the SLA') : '';
+    readout.textContent = days[i] + ': ' + (parts.join(' · ') || 'no series shown') + sla;
+  }
+
+  function move(index) {
+    state.index = index === null ? null : Math.max(0, Math.min(days.length - 1, index));
+    draw();
+  }
+  svg.addEventListener('keydown', e => {
+    const at = state.index;
+    const next = { ArrowRight: at === null ? 0 : at + 1, ArrowLeft: at === null ? days.length - 1 : at - 1, Home: 0, End: days.length - 1 }[e.key];
+    if (next !== undefined) { e.preventDefault(); move(next); }
+    else if (e.key === 'Escape') move(null);
+  });
+  function scrub(e) {
+    const r = svg.getBoundingClientRect();
+    const x = (e.clientX - r.left) / r.width * W;
+    const index = Math.round((x - M.l) / plotW * (days.length - 1));
+    if (index !== state.index) move(index);
+  }
+  svg.addEventListener('pointerdown', scrub);
+  svg.addEventListener('pointermove', scrub);
+
+  const chips = document.getElementById('chips');
+  function chip(label, pressed, swatch, toggle) {
+    const b = document.createElement('button');
+    b.type = 'button'; b.className = 'chip';
+    b.setAttribute('aria-pressed', String(pressed));
+    b.innerHTML = swatch;
+    b.append(label);
+    b.addEventListener('click', () => { b.setAttribute('aria-pressed', String(toggle())); draw(); });
+    chips.appendChild(b);
+  }
+  const swatchMark = { circle: '<circle cx="15" cy="6" r="3.2"', square: '<rect x="11.8" y="2.8" width="6.4" height="6.4"', triangle: '<polygon points="15,1.8 19,9.2 11,9.2"' };
+  for (const s of SERIES) {
+    chip(s.label, true, `<svg viewBox="0 0 30 12" aria-hidden="true"><line x1="1" y1="6" x2="29" y2="6" class="series s-${s.id}"/>${swatchMark[s.shape]} class="m-${s.id}"/></svg>`, () => {
+      state.hidden.has(s.id) ? state.hidden.delete(s.id) : state.hidden.add(s.id);
+      return !state.hidden.has(s.id);
+    });
+  }
+  chip('SLA line', true, '<svg viewBox="0 0 30 12" aria-hidden="true"><line x1="1" y1="6" x2="29" y2="6" class="sla"/></svg>', () => (state.sla = !state.sla));
+  draw();
+
+// Theme sync from parent gallery (works across file:// opaque origins via postMessage).
+window.addEventListener('message', (e) => {
+  if (e.source !== window.parent) return;
+  const d = e.data;
+  if (d && d.type === 'render-as-html:theme' && (d.theme === 'light' || d.theme === 'dark')) {
+    document.documentElement.setAttribute('data-theme', d.theme);
+  }
+});
+if (window.parent && window.parent !== window) {
+  try { window.parent.postMessage({ type: 'render-as-html:theme-ready' }, '*'); } catch (e) {}
+}
+</script>
+</body></html>

@@ -1,0 +1,196 @@
+<!doctype html>
+<html lang="en"><head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="icon" href="data:,">
+<title>Heatmap — row by column density</title>
+<meta name="description" content="Heatmap primitive for a row by column matrix, with a number in every cell, an ordered tint ramp, row and column means, a threshold view and cell selection.">
+<meta property="og:title" content="Heatmap — row by column density">
+<meta property="og:description" content="Heatmap primitive for a row by column matrix, with a number in every cell, an ordered tint ramp, row and column means, a threshold view and cell selection.">
+<meta property="og:type" content="article">
+<meta property="og:site_name" content="render-as-html">
+<meta name="twitter:card" content="summary">
+<style>
+  :root {
+    --paper:#faf6ef; --paper-tint:#f3ede1; --paper-card:#fbf7f0;
+    --ink:#1a1815; --ink-soft:#4a443c; --muted:#736d62;
+    --rule:#d9d1c2; --rule-soft:#ece5d6;
+    --accent:#8a3a1a; --accent-2:#c2901a;
+    --ok:#2f7d44; --warn:#9b641d; --note:#2f6fb3;
+    --font-sans: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+    --font-mono: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root:not([data-theme="light"]) {
+      --paper:#1a1815; --paper-tint:#221f1a; --paper-card:#211e19;
+      --ink:#f0eee8; --ink-soft:#c9c3b6; --muted:#9a948a;
+      --rule:#38332b; --rule-soft:#2c2820;
+      --accent:#e0794f; --accent-2:#d8a73a;
+      --ok:#5cae6f; --warn:#c79a4a; --note:#6f9fd0;
+    }
+  }
+  :root[data-theme="dark"] {
+      --paper:#1a1815; --paper-tint:#221f1a; --paper-card:#211e19;
+      --ink:#f0eee8; --ink-soft:#c9c3b6; --muted:#9a948a;
+      --rule:#38332b; --rule-soft:#2c2820;
+      --accent:#e0794f; --accent-2:#d8a73a;
+      --ok:#5cae6f; --warn:#c79a4a; --note:#6f9fd0;
+  }
+  html, body { background: var(--paper); color: var(--ink); font-family: var(--font-sans); margin:0; max-width:100%; }
+  body { padding: 32px; font-size: 14px; line-height: 1.5; }
+  .stage { max-width: 720px; margin: 0 auto; }
+  .tile { background: var(--paper-card); border: 1px solid var(--rule); border-radius: 6px; padding: 20px 22px; }
+  .tile-head { display: flex; justify-content: space-between; align-items: baseline; gap: 6px 14px; flex-wrap: wrap; border-bottom: 1px solid var(--rule-soft); padding-bottom: 10px; margin-bottom: 14px; }
+  .tile-title { font-weight: 700; font-size: 13px; color: var(--ink); letter-spacing: 0.01em; }
+  .tile-meta { font-family: var(--font-mono); font-size: 11px; color: var(--muted); font-variant-numeric: tabular-nums; }
+  .toolbar { display: flex; gap: 8px; align-items: center; margin-bottom: 10px; flex-wrap: wrap; }
+  .chip { font: 600 12px/1.2 var(--font-sans); min-height: 32px; padding: 4px 11px; border: 1px solid var(--rule); border-radius: 999px; background: var(--paper-card); color: var(--muted); cursor: pointer; display: inline-flex; align-items: center; gap: 6px; }
+  .chip[aria-pressed="true"] { border-color: var(--ink); box-shadow: inset 0 0 0 1px var(--ink); background: var(--paper-tint); color: var(--ink); }
+  .chip[aria-pressed="true"]::before { content: "\2713"; font-size: 11px; }
+  .readout { margin: 0 0 10px; padding: 8px 10px; min-height: 2.6em; background: var(--paper-tint); border-left: 3px solid var(--accent); font-family: var(--font-mono); font-size: 12px; color: var(--ink); font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+  .hint { margin: 10px 0 0; font-size: 12px; color: var(--muted); }
+  .axis-line { stroke: var(--rule); stroke-width: 1; }
+  .grid { stroke: var(--rule-soft); stroke-width: 1; }
+  .axis-label { font-family: var(--font-mono); font-size: 11px; fill: var(--muted); }
+  .axis-title { font-family: var(--font-sans); font-size: 12px; fill: var(--ink-soft); font-weight: 600; }
+  svg.chart { display: block; width: 100%; height: auto; }
+  .scroll { overflow-x: auto; }
+  .visually { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+  table.heat { width: 100%; border-collapse: separate; border-spacing: 2px; table-layout: fixed; font-variant-numeric: tabular-nums; }
+  table.heat th { font: 600 11px/1.2 var(--font-sans); color: var(--ink-soft); padding: 4px 2px; text-align: center; }
+  table.heat th:first-child { width: 23%; text-align: left; }
+  table.heat td { padding: 0; }
+  .cell { display: block; width: 100%; min-height: 34px; padding: 0; border: 1px solid var(--rule); border-radius: 3px; font: 500 12px/1 var(--font-mono); cursor: pointer; color: var(--ink); }
+  /* Ordered ramp, light to dark. The number stays readable on every step. */
+  .t0 { background: var(--paper-card); }
+  .t1 { background: color-mix(in srgb, var(--accent) 14%, var(--paper-card)); }
+  .t2 { background: color-mix(in srgb, var(--accent) 30%, var(--paper-card)); }
+  .t3 { background: color-mix(in srgb, var(--accent) 55%, var(--paper-card)); }
+  .t4 { background: color-mix(in srgb, var(--accent) 85%, var(--paper-card)); color: var(--paper); }
+  .cell.hot { font-weight: 800; border: 2px solid var(--ink); }
+  .cell.dim { background: transparent; color: var(--muted); border-style: dashed; font-weight: 500; }
+  .cell[aria-pressed="true"] { outline: 3px solid var(--ink); outline-offset: 1px; }
+  .mean { display: block; min-height: 34px; line-height: 34px; text-align: center; font: 600 12px/34px var(--font-mono); color: var(--ink-soft); border-left: 2px solid var(--rule); }
+  tfoot .mean { border-left: 0; border-top: 2px solid var(--rule); }
+  .ramp { display: flex; flex-wrap: wrap; gap: 6px 10px; margin-top: 12px; font: 11px var(--font-mono); color: var(--ink-soft); align-items: center; }
+  .ramp span { display: inline-flex; align-items: center; gap: 5px; }
+  .ramp i { width: 16px; height: 16px; border: 1px solid var(--rule); border-radius: 3px; display: inline-block; }
+  .ramp i.hot { border: 2px solid var(--ink); }
+  @media (max-width: 560px) {
+    body { padding: 18px 12px; }
+    .tile { padding: 16px 14px; }
+  }
+  .skip-link { position: fixed; top: .5rem; left: .5rem; z-index: 9999; padding: .45rem .8rem; background: var(--ink); color: var(--paper); font: 600 13px/1.2 var(--font-sans); text-decoration: none; border-radius: 4px; opacity: 0; pointer-events: none; transform: translateY(-120%); }
+  .skip-link:focus, .skip-link:focus-visible { opacity: 1; pointer-events: auto; transform: translateY(0); outline: 2px solid var(--accent); outline-offset: 2px; }
+  a:focus-visible, button:focus-visible, [tabindex]:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+  @media (prefers-reduced-motion: reduce) { *, *::before, *::after { transition: none !important; animation: none !important; } }
+  @media print { :root { --paper: #fff; --paper-tint: #f7f7f7; --paper-card: #fff; --ink: #000; --ink-soft: #222; --muted: #555; --rule: #ccc; --rule-soft: #e5e5e5; --accent: #8a3a1a; } body { background: #fff !important; color: #000 !important; } .skip-link { display: none !important; } .tile { break-inside: avoid; } }
+</style>
+</head>
+<body>
+<a class="skip-link" href="#main-content">Skip to content</a>
+<div class="stage" id="main-content">
+  <div class="tile">
+    <div class="tile-head">
+      <div class="tile-title">Error rate by service and time window</div>
+      <div class="tile-meta">% of requests · lower is better · UTC, 4-hour windows</div>
+    </div>
+    <div class="toolbar" role="group" aria-label="Cells to highlight">
+      <button type="button" class="chip" id="show-all" aria-pressed="true">All cells</button>
+      <button type="button" class="chip" id="show-hot" aria-pressed="false">Above 2.0% threshold</button>
+    </div>
+    <p class="readout" id="readout" aria-live="polite">No cell selected</p>
+    <div class="scroll"><table class="heat" id="heat"><caption class="tile-meta" style="caption-side:bottom;text-align:left;padding-top:8px">Rows are services, columns are window start hours. The last column and row are means.</caption></table></div>
+    <div class="ramp" id="ramp" aria-hidden="true"></div>
+    <p class="hint">Click a cell, or focus it and press Enter or Space, to select it. Escape clears. Cells at or above the threshold have a heavy border and bold number.</p>
+  </div>
+</div>
+<script>
+  // A dense row x column matrix. Every cell prints its value, so the tint is a
+  // second cue and never the only one.
+  const COLS = ['00', '04', '08', '12', '16', '20'];
+  const ROWS = [
+    ['auth',     [0.2, 0.3, 0.4, 0.6, 0.5, 0.3]],
+    ['gateway',  [0.4, 0.5, 0.9, 1.4, 1.1, 0.6]],
+    ['checkout', [0.6, 0.8, 1.9, 4.8, 3.2, 1.1]],
+    ['search',   [0.3, 0.3, 0.7, 1.2, 2.4, 0.9]],
+    ['billing',  [0.1, 0.2, 0.5, 2.2, 2.9, 0.4]],
+    ['media',    [1.1, 0.9, 1.3, 1.8, 1.6, 1.2]],
+    ['notify',   [0.2, 0.1, 0.3, 0.5, 6.1, 0.7]],
+  ];
+  const THRESHOLD = 2.0;
+  const BINS = [[0.5, 'under 0.5'], [1, '0.5 to 1'], [2, '1 to 2'], [4, '2 to 4'], [Infinity, '4 and over']];
+  const tint = v => BINS.findIndex(([limit]) => v < limit);
+  const mean = values => values.reduce((a, b) => a + b, 0) / values.length;
+  const fmt = v => v.toFixed(1);
+  const rowMeans = ROWS.map(([, values]) => mean(values));
+  const colMeans = COLS.map((_, c) => mean(ROWS.map(([, values]) => values[c])));
+  const state = { hotOnly: false, selected: null };
+
+  const table = document.getElementById('heat');
+  const readout = document.getElementById('readout');
+  const windowName = c => COLS[c] + ':00 to ' + String((+COLS[c] + 4) % 24).padStart(2, '0') + ':00';
+
+  function build() {
+    const head = table.createTHead().insertRow();
+    head.innerHTML = '<th scope="col"><span class="visually">service</span></th>' + COLS.map(c => `<th scope="col">${c}h</th>`).join('') + '<th scope="col">mean</th>';
+    const body = table.createTBody();
+    ROWS.forEach(([name, values], r) => {
+      const row = body.insertRow();
+      row.innerHTML = `<th scope="row">${name}</th>`;
+      values.forEach((v, c) => {
+        const button = document.createElement('button');
+        button.type = 'button';
+        button.dataset.r = r; button.dataset.c = c;
+        button.textContent = fmt(v);
+        button.setAttribute('aria-pressed', 'false');
+        button.setAttribute('aria-label', `${name}, ${windowName(c)}: ${fmt(v)} percent${v >= THRESHOLD ? ', at or above threshold' : ''}`);
+        button.addEventListener('click', () => select(button));
+        row.insertCell().appendChild(button);
+      });
+      row.insertCell().innerHTML = `<span class="mean">${fmt(rowMeans[r])}</span>`;
+    });
+    const foot = table.createTFoot().insertRow();
+    foot.innerHTML = '<th scope="row">mean</th>' + colMeans.map(v => `<td><span class="mean">${fmt(v)}</span></td>`).join('') + `<td><span class="mean">${fmt(mean(rowMeans))}</span></td>`;
+    document.getElementById('ramp').innerHTML = BINS.map(([, label], i) => `<span><i class="t${i}${i >= 3 ? ' hot' : ''}"></i>${label}</span>`).join('') + '<span>heavy border = at or above 2.0%</span>';
+  }
+
+  function paint() {
+    for (const button of table.querySelectorAll('button')) {
+      const v = ROWS[button.dataset.r][1][button.dataset.c];
+      const hot = v >= THRESHOLD;
+      button.className = 'cell t' + tint(v) + (hot ? ' hot' : '') + (state.hotOnly && !hot ? ' dim' : '');
+      button.setAttribute('aria-pressed', String(button === state.selected));
+    }
+    if (!state.selected) { readout.textContent = 'No cell selected'; return; }
+    const r = +state.selected.dataset.r, c = +state.selected.dataset.c, v = ROWS[r][1][c];
+    readout.textContent = `${ROWS[r][0]} · ${windowName(c)}: ${fmt(v)}% errors (${v >= THRESHOLD ? 'at or above' : 'below'} the ${fmt(THRESHOLD)}% threshold) · service mean ${fmt(rowMeans[r])}% · window mean ${fmt(colMeans[c])}%`;
+  }
+
+  function select(button) {
+    state.selected = state.selected === button ? null : button;
+    paint();
+  }
+  document.addEventListener('keydown', e => { if (e.key === 'Escape' && state.selected) { state.selected = null; paint(); } });
+  const modes = [[document.getElementById('show-all'), false], [document.getElementById('show-hot'), true]];
+  for (const [button, hotOnly] of modes) button.addEventListener('click', () => {
+    state.hotOnly = hotOnly;
+    for (const [b, value] of modes) b.setAttribute('aria-pressed', String(value === hotOnly));
+    paint();
+  });
+  build();
+  paint();
+
+// Theme sync from parent gallery (works across file:// opaque origins via postMessage).
+window.addEventListener('message', (e) => {
+  if (e.source !== window.parent) return;
+  const d = e.data;
+  if (d && d.type === 'render-as-html:theme' && (d.theme === 'light' || d.theme === 'dark')) {
+    document.documentElement.setAttribute('data-theme', d.theme);
+  }
+});
+if (window.parent && window.parent !== window) {
+  try { window.parent.postMessage({ type: 'render-as-html:theme-ready' }, '*'); } catch (e) {}
+}
+</script>
+</body></html>

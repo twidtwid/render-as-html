@@ -202,7 +202,7 @@
   </div>
   <h1>Chart and table primitives.</h1>
   <p class="lede">Charts and tables that show up across the page shapes, locked to the one-truth palette, with their interaction contracts and anti-patterns written down once. Each frame below is the reference implementation — open it standalone, copy it, fork it.</p>
-  <p class="meta">10 primitives · 6 charts · 4 tables · <b>self-contained</b>, zero external requests · WCAG-AA · same palette as every shape</p>
+  <p class="meta">15 primitives · 11 charts · 4 tables · <b>self-contained</b>, zero external requests · WCAG-AA · same palette as every shape</p>
 
   <hr>
 
@@ -219,7 +219,7 @@
     <button id="clear-filters" type="button">× clear all</button>
   </div>
 <!-- generated:primitives-count:begin -->
-  <p class="count" id="count"><b>10</b> of 10 primitives</p>
+  <p class="count" id="count"><b>15</b> of 15 primitives</p>
 <!-- generated:primitives-count:end -->
 
   <nav class="toc" aria-label="Table of contents">
@@ -234,6 +234,11 @@
     <a data-toc="diff" href="#diff"><span class="num">08</span>Annotated diff <span class="group">table</span></a>
     <a data-toc="logs" href="#logs"><span class="num">09</span>Log / event stream <span class="group">table</span></a>
     <a data-toc="scatter" href="#scatter"><span class="num">10</span>Scatter — trade-off <span class="group">chart</span></a>
+    <a data-toc="line-chart" href="#line-chart"><span class="num">11</span>Line chart — series over time <span class="group">chart</span></a>
+    <a data-toc="waterfall" href="#waterfall"><span class="num">12</span>Waterfall — cumulative bridge <span class="group">chart</span></a>
+    <a data-toc="heatmap" href="#heatmap"><span class="num">13</span>Heatmap — 2D density matrix <span class="group">chart</span></a>
+    <a data-toc="gantt" href="#gantt"><span class="num">14</span>Gantt — parallel schedule <span class="group">chart</span></a>
+    <a data-toc="flow-diagram" href="#flow-diagram"><span class="num">15</span>Flow diagram — directed states <span class="group">chart</span></a>
 <!-- generated:toc:end -->
   </nav>
 
@@ -427,6 +432,101 @@
     </dl>
   </section>
 
+  <!-- ============================================================ -->
+  <section class="prim" data-group="chart" data-num="11" id="line-chart">
+    <p class="ptag">11 · chart</p>
+    <h2>Line chart — multi-series over time</h2>
+    <p class="blurb">When 2–5 continuous series move across an ordered time axis and slopes, divergence, or threshold crossings are the signal. Distinct line styles (solid, dashed, dotted) and marker shapes distinguish series without relying on color alone, while keyboard and pointer scrubbing drive a live readout.</p>
+    <div class="frame-wrap">
+<!-- generated:frame-line-chart:begin -->
+      <div class="frame-bar"><span class="live"></span>line-chart <span class="src">source: <a href="primitives/11-line-chart.html">primitives/11-line-chart.html</a></span></div>
+      <iframe src="primitives/11-line-chart.html" loading="lazy" title="Line chart — multi-series over time" style="height: 520px;"></iframe>
+<!-- generated:frame-line-chart:end -->
+    </div>
+    <dl class="contract">
+      <dt>pick when</dt><dd>2–5 continuous series across an ordered time axis where trends, slopes, and threshold crossings are the signal.</dd>
+      <dt>required</dt><dd>Labeled X and Y axes with units and light gridlines; series differentiated by stroke pattern and marker shape as well as color; optional dashed threshold line; live crosshair readout.</dd>
+      <dt>interaction</dt><dd>Pointer scrub or ArrowLeft/ArrowRight/Home/End keyboard focus to inspect a day; Escape clears; series and SLA toggle chips.</dd>
+      <dt>avoid</dt><dd>More than 5 tangled series (spaghetti chart); unordered categories on the X axis; color-only line identity.</dd>
+    </dl>
+  </section>
+
+  <!-- ============================================================ -->
+  <section class="prim" data-group="chart" data-num="12" id="waterfall">
+    <p class="ptag">12 · chart</p>
+    <h2>Waterfall — cumulative bridge</h2>
+    <p class="blurb">Shows how a starting baseline moves through positive additions and negative reductions to a net total — ideal for cloud spend bridges, latency budgets, and P&amp;L walks. Dashed connectors carry the running balance while signs and fills encode direction without relying on color alone.</p>
+    <div class="frame-wrap">
+<!-- generated:frame-waterfall:begin -->
+      <div class="frame-bar"><span class="live"></span>waterfall <span class="src">source: <a href="primitives/12-waterfall.html">primitives/12-waterfall.html</a></span></div>
+      <iframe src="primitives/12-waterfall.html" loading="lazy" title="Waterfall — cumulative bridge" style="height: 540px;"></iframe>
+<!-- generated:frame-waterfall:end -->
+    </div>
+    <dl class="contract">
+      <dt>pick when</dt><dd>A starting total moves through signed additions and reductions to an ending total (budgets, latency waterfalls, P&amp;L bridges).</dd>
+      <dt>required</dt><dd>Baseline and ending total bars grounded at zero; floating step bars connected by dashed running-total lines; explicit <code>+</code>/<code>−</code>/<code>=</code> labels and distinct fills/hatches.</dd>
+      <dt>interaction</dt><dd>Toggle between cumulative bridge and zero-based delta view; click or press Enter/Space to pin a step's running-total readout; Escape clears.</dd>
+      <dt>avoid</dt><dd>Independent items that do not sum to a whole (use <code>bar</code>); unlabeled bars where sign relies only on red/green.</dd>
+    </dl>
+  </section>
+
+  <!-- ============================================================ -->
+  <section class="prim" data-group="chart" data-num="13" id="heatmap">
+    <p class="ptag">13 · chart</p>
+    <h2>Heatmap — row by column density</h2>
+    <p class="blurb">A 2D categorical matrix where intensity and threshold hotspots jump out across both axes — service error rates by time window, test coverage, or hazard matrices. Every cell prints its exact value alongside an ordered tint ramp and threshold border so the grid stays readable in greyscale.</p>
+    <div class="frame-wrap">
+<!-- generated:frame-heatmap:begin -->
+      <div class="frame-bar"><span class="live"></span>heatmap <span class="src">source: <a href="primitives/13-heatmap.html">primitives/13-heatmap.html</a></span></div>
+      <iframe src="primitives/13-heatmap.html" loading="lazy" title="Heatmap — row by column density" style="height: 520px;"></iframe>
+<!-- generated:frame-heatmap:end -->
+    </div>
+    <dl class="contract">
+      <dt>pick when</dt><dd>Two categorical dimensions form a 2D grid where hotspots and row/column patterns matter together.</dd>
+      <dt>required</dt><dd>Ordered single-hue ramp with a legend; exact value printed inside every cell; heavy border + bold weight on cells at/above threshold; row and column summary rollups.</dd>
+      <dt>interaction</dt><dd>Click or keyboard-select any cell to pin its full comparison against row/column means; filter toggle to dim below-threshold cells; Escape clears.</dd>
+      <dt>avoid</dt><dd>Rainbow palettes; color-only cells with no printed value; sparse matrices where most cells are empty.</dd>
+    </dl>
+  </section>
+
+  <!-- ============================================================ -->
+  <section class="prim" data-group="chart" data-num="14" id="gantt">
+    <p class="ptag">14 · chart</p>
+    <h2>Gantt — parallel release schedule</h2>
+    <p class="blurb">Horizontal parallel tracks showing start/end windows, durations, milestone diamonds, dependency arrows, and a live cutoff line. Different from the vertical prose <code>timeline</code>: overlapping workstreams and schedule slack are the whole point.</p>
+    <div class="frame-wrap">
+<!-- generated:frame-gantt:begin -->
+      <div class="frame-bar"><span class="live"></span>gantt <span class="src">source: <a href="primitives/14-gantt.html">primitives/14-gantt.html</a></span></div>
+      <iframe src="primitives/14-gantt.html" loading="lazy" title="Gantt — parallel release schedule" style="height: 560px;"></iframe>
+<!-- generated:frame-gantt:end -->
+    </div>
+    <dl class="contract">
+      <dt>pick when</dt><dd>Parallel tracks with start/end windows, milestones, and dependencies where overlap and schedule slippage matter.</dd>
+      <dt>required</dt><dd>Track groupings, date columns, status label + fill per bar (never color-only), milestone diamonds, dependency connectors, toggleable cutoff line, and a local horizontal scroll wrapper on phones.</dd>
+      <dt>interaction</dt><dd>Filter by track; toggle the Today/cutoff marker; click or press Enter/Space on any bar to pin owner, dates, dependencies, and notes; Escape clears.</dd>
+      <dt>avoid</dt><dd>Using Gantt for a dated narrative diary (use <code>timeline</code>); hiding status behind color alone; overflowing narrow viewports.</dd>
+    </dl>
+  </section>
+
+  <!-- ============================================================ -->
+  <section class="prim" data-group="chart" data-num="15" id="flow-diagram">
+    <p class="ptag">15 · chart</p>
+    <h2>Flow diagram — directed state machine</h2>
+    <p class="blurb">Directed stages, guards, and rollback branches where transition order and failure paths are the signal. Distinct node geometry (pill start, rectangle step, diamond guard, octagon hazard) separates roles visually, and selecting a node highlights its incoming and outgoing edges with its invariant readout.</p>
+    <div class="frame-wrap">
+<!-- generated:frame-flow-diagram:begin -->
+      <div class="frame-bar"><span class="live"></span>flow-diagram <span class="src">source: <a href="primitives/15-flow-diagram.html">primitives/15-flow-diagram.html</a></span></div>
+      <iframe src="primitives/15-flow-diagram.html" loading="lazy" title="Flow diagram — directed state machine" style="height: 480px;"></iframe>
+<!-- generated:frame-flow-diagram:end -->
+    </div>
+    <dl class="contract">
+      <dt>pick when</dt><dd>Ordered transitions, decision guards, pipelines, or state machines where direction and failure paths matter.</dd>
+      <dt>required</dt><dd>Typed node shapes + uppercase role labels; labeled directed arrows; responsive wide/narrow layout; click/focus readout naming invariants and incoming/outgoing edges.</dd>
+      <dt>interaction</dt><dd>Click or press Enter/Space on any node to highlight connected transitions and inspect its rule; toggle failure/rollback branches; Escape clears.</dd>
+      <dt>avoid</dt><dd>Undirected relationship clouds (use <code>topology</code>); unlabeled arrows; static diagrams that cannot be inspected by keyboard.</dd>
+    </dl>
+  </section>
+
   <hr>
 
   <p style="font-family: var(--sans); font-size: .95rem; color: var(--ink-soft); max-width: 42rem;">All primitives share the one-truth palette and the shape-chosen register split — several sit naturally inside <em>instrument</em>-register shapes (dashboard, comparison, developer, execution-log, runbook, triage-board, network-map), while others compose into reading or hybrid shapes when prose, slides, or transcripts need a real chart or table. Same tokens, same content-discipline rules.</p>
@@ -443,7 +543,7 @@
 // The primitives reference as an instrument: search across every contract
 // (pick-when / required / interaction / avoid), chart-vs-table chips, and a
 // scroll-spy that marks the primitive you're reading in the contents.
-// Counts always report against all 10 — filters hide sections, they never lie
+// Counts always report against all primitives — filters hide sections, they never lie
 // about how many primitives exist.
 const sections = [...document.querySelectorAll('section.prim')];
 const tocLinks = [...document.querySelectorAll('.toc a[data-toc]')];

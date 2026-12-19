@@ -545,7 +545,7 @@ a:focus-visible, button:focus-visible, input:focus-visible, textarea:focus-visib
 <footer aria-label="Artifact metadata">
   <span id="footer-path">network-map.html</span>
   <span id="footer-ts"></span>
-  <span>23 concepts · 4 clusters · hand-positioned layout</span>
+  <span>26 concepts · 4 clusters · hand-positioned layout</span>
 </footer>
 
 <script>
@@ -599,6 +599,9 @@ const NODES = [
   { id: 's-deck', label: 'deck-review', cluster: 'Shapes', r: 16, note: "Slide deck review/approval surfaces — status memo, slide preview, per-slide notes, send-back workflow" },
   { id: 's-podcast', label: 'podcast', cluster: 'Shapes', r: 16, note: "A podcast episode rendered as a briefing alongside a transcript browser" },
   { id: 's-research', label: 'last30days', cluster: 'Shapes', r: 16, note: "A finished /last30days research run rendered as a brief — stories with pulled quotes, source filter, odds, evidence table" },
+  { id: 's-calculator', label: 'calculator', cluster: 'Shapes', r: 16, note: "Budgets, pricing models, cost estimators, capacity sizing — tuning sliders/assumptions to see totals move live" },
+  { id: 's-itinerary', label: 'itinerary', cluster: 'Shapes', r: 16, note: "Trips, conference schedules, multi-day plans — time blocks, booking status, transit legs, budget rollups, keep/swap decisions" },
+  { id: 's-visual', label: 'visual-compare', cluster: 'Shapes', r: 16, note: "Design critiques, mockups, illustration rolls, before/after visual options — side-by-side comparison, wipe slider, lightbox zoom, keep/reject" },
 /* generated:nodes:end */
 
   // Sub-patterns — interaction patterns that ride inside shapes
@@ -646,6 +649,9 @@ const EDGES = [
   { s: 's-research',   t: 'pr-bar', rel: 'gated-by→' },
   { s: 's-research',   t: 'pr-copy', rel: 'exports→' },
   { s: 's-podcast',    t: 'pr-bar', rel: 'gated-by→' },
+  { s: 's-calculator', t: 'pr-bar', rel: 'gated-by→' },
+  { s: 's-itinerary',  t: 'pr-bar', rel: 'gated-by→' },
+  { s: 's-visual',     t: 'pr-bar', rel: 'gated-by→' },
 
   // Every shape uses copy-as-prompt
   { s: 's-dashboard',  t: 'pr-copy', rel: 'uses→' },
@@ -656,14 +662,20 @@ const EDGES = [
   { s: 's-execution',  t: 'pr-copy', rel: 'uses→' },
   { s: 's-deck',       t: 'pr-copy', rel: 'exports→' },
   { s: 's-podcast',    t: 'pr-copy', rel: 'links→' },
+  { s: 's-calculator', t: 'pr-copy', rel: 'exports→' },
+  { s: 's-itinerary',  t: 'pr-copy', rel: 'exports→' },
+  { s: 's-visual',     t: 'pr-copy', rel: 'exports→' },
 
   // Shape relationships
-  { s: 's-editorial',  t: 's-document',  rel: 'sibling-of→' },
-  { s: 's-comparison', t: 's-dashboard', rel: 'axis-flip-of→' },
-  { s: 's-runbook',    t: 's-document',  rel: 'not-just→' },
-  { s: 's-execution',  t: 's-dashboard', rel: 'ops-cousin→' },
-  { s: 's-deck',       t: 's-document',  rel: 'review-of→' },
-  { s: 's-podcast',    t: 's-editorial', rel: 'briefs-like→' },
+  { s: 's-editorial',  t: 's-document',   rel: 'sibling-of→' },
+  { s: 's-comparison', t: 's-dashboard',  rel: 'axis-flip-of→' },
+  { s: 's-runbook',    t: 's-document',   rel: 'not-just→' },
+  { s: 's-execution',  t: 's-dashboard',  rel: 'ops-cousin→' },
+  { s: 's-deck',       t: 's-document',   rel: 'review-of→' },
+  { s: 's-podcast',    t: 's-editorial',  rel: 'briefs-like→' },
+  { s: 's-calculator', t: 's-comparison', rel: 'models-live→' },
+  { s: 's-itinerary',  t: 's-timeline',   rel: 'plans-ahead→' },
+  { s: 's-visual',     t: 's-deck',       rel: 'compares-side→' },
 
   // Sub-patterns ride inside shapes
   { s: 'p-checklist', t: 's-editorial', rel: 'rides-in→' },
@@ -711,6 +723,9 @@ const POS = {
   's-deck':       [0.34, 0.78],
   's-research':   [0.18, 0.62],
   's-podcast':    [0.10, 0.84],
+  's-calculator': [0.58, 0.82],
+  's-itinerary':  [0.26, 0.92],
+  's-visual':     [0.80, 0.92],
 
   // Sub-patterns — left edge
   'p-checklist':  [0.07, 0.62],

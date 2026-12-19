@@ -70,6 +70,9 @@ Collect edits into a precise instruction targeting the delivered HTML, not a sid
 | `deck-review` | approve slides | Slide deck review/approval surfaces — status memo, slide preview, per-slide notes, send-back workflow | hybrid |
 | `podcast` | explore an episode | A podcast episode rendered as a briefing alongside a transcript browser | hybrid |
 | `last30days` | review research | A finished /last30days research run rendered as a brief — stories with pulled quotes, source filter, odds, evidence table | reading |
+| `calculator` | model scenarios | Budgets, pricing models, cost estimators, capacity sizing — tuning sliders/assumptions to see totals move live | instrument |
+| `itinerary` | plan days | Trips, conference schedules, multi-day plans — time blocks, booking status, transit legs, budget rollups, keep/swap decisions | hybrid |
+| `visual-compare` | pick visuals | Design critiques, mockups, illustration rolls, before/after visual options — side-by-side comparison, wipe slider, lightbox zoom, keep/reject | hybrid |
 
 Gold: `examples/<id>.html`. Read `references/shapes/<id>.md` first for `editorial`, `execution-log`, `deck-review`, `podcast`, `last30days`.
 <!-- generated:shapes:end -->
@@ -106,6 +109,11 @@ The primitive picker is generated from `contracts/primitives.json`. Load `refere
 | `annotated-diff` | code changes or line-anchored critique where adjacency to the source beats a side panel | `08-diff.html` |
 | `log-stream` | a tail of timestamped events with a categorical level; newest-first reading | `09-logs.html` |
 | `scatter` | two genuinely independent, well-spread dimensions across ≥10 points where the relationship is the signal | `10-scatter.html` |
+| `line-chart` | 2–5 continuous series across an ordered time axis where trends, slopes, and threshold crossings are the signal | `11-line-chart.html` |
+| `waterfall` | a starting total moves through positive and negative steps to a net total (budgets, latency bridges, P&L deltas) | `12-waterfall.html` |
+| `heatmap` | a 2D row-by-column matrix where intensity patterns and threshold hotspots across two categories are the signal | `13-heatmap.html` |
+| `gantt` | parallel tracks with start/end windows, dependencies, milestones, and a schedule cutoff | `14-gantt.html` |
+| `flow-diagram` | a directed lifecycle, pipeline, or state machine where ordered transitions, guards, and failure branches are the signal | `15-flow-diagram.html` |
 <!-- generated:primitives:end -->
 
 Use CSS subgrid for parallel rows. Filtering hides rows, never changes totals.

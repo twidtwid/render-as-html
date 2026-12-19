@@ -1,0 +1,241 @@
+<!doctype html>
+<html lang="en"><head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="icon" href="data:,">
+<title>Release schedule — parallel tracks</title>
+<meta name="description" content="Compare twelve days of release work across three tracks. Pin a task to inspect its dependencies and milestones.">
+<meta property="og:title" content="Release schedule — parallel tracks">
+<meta property="og:description" content="Compare twelve days of release work across three tracks. Pin a task to inspect its dependencies and milestones.">
+<meta property="og:type" content="article">
+<meta property="og:site_name" content="render-as-html">
+<meta name="twitter:card" content="summary">
+<style>
+  :root {
+    --paper:#faf6ef; --paper-tint:#f3ede1; --paper-card:#fbf7f0;
+    --ink:#1a1815; --ink-soft:#4a443c; --muted:#736d62;
+    --rule:#d9d1c2; --rule-soft:#ece5d6;
+    --accent:#8a3a1a; --accent-2:#c2901a;
+    --ok:#2f7d44; --warn:#9b641d; --note:#2f6fb3;
+    --font-sans: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+    --font-mono: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root:not([data-theme="light"]) {
+      --paper:#1a1815; --paper-tint:#221f1a; --paper-card:#211e19;
+      --ink:#f0eee8; --ink-soft:#c9c3b6; --muted:#9a948a;
+      --rule:#38332b; --rule-soft:#2c2820;
+      --accent:#e0794f; --accent-2:#d8a73a;
+      --ok:#5cae6f; --warn:#c79a4a; --note:#6f9fd0;
+    }
+  }
+  :root[data-theme="dark"] {
+      --paper:#1a1815; --paper-tint:#221f1a; --paper-card:#211e19;
+      --ink:#f0eee8; --ink-soft:#c9c3b6; --muted:#9a948a;
+      --rule:#38332b; --rule-soft:#2c2820;
+      --accent:#e0794f; --accent-2:#d8a73a;
+      --ok:#5cae6f; --warn:#c79a4a; --note:#6f9fd0;
+  }
+  html, body { background: var(--paper); color: var(--ink); font-family: var(--font-sans); margin:0; max-width:100%; }
+  body { padding: 32px; font-size: 14px; line-height: 1.5; }
+  .stage { max-width: 720px; margin: 0 auto; }
+  .tile { background: var(--paper-card); border: 1px solid var(--rule); border-radius: 6px; padding: 20px 22px; }
+  .tile-head { display: flex; justify-content: space-between; align-items: baseline; border-bottom: 1px solid var(--rule-soft); padding-bottom: 10px; margin-bottom: 14px; }
+  .tile-title { font-weight: 700; font-size: 13px; color: var(--ink); letter-spacing: 0.01em; }
+  .tile-meta { font-family: var(--font-mono); font-size: 11px; color: var(--muted); font-variant-numeric: tabular-nums; }
+  .toolbar { display: flex; gap: 12px; align-items: center; margin-bottom: 10px; font-size: 12px; flex-wrap: wrap; }
+  .toolbar label { color: var(--muted); display: inline-flex; align-items: center; gap: 5px; cursor: pointer; }
+  .toolbar .right { margin-left: auto; color: var(--muted); font-family: var(--font-mono); font-variant-numeric: tabular-nums; font-size: 11px; }
+  .tile-head { flex-wrap: wrap; gap: 4px 12px; }
+  .tile-title { font-size: 16px; margin: 0; }
+  .tile-meta { color: var(--ink-soft); }
+  .toolbar { gap: 6px; }
+  button { cursor:pointer; font:600 12px var(--font-sans); color:var(--ink-soft); background:transparent; border:1px solid var(--rule); padding:6px 10px; min-height:34px; border-radius:4px; }
+  button:hover { border-color: var(--accent); }
+  button[aria-pressed="true"] { color:var(--paper); background:var(--ink); border-color:var(--ink); }
+  .toolbar label { margin-left:auto; min-height:34px; color:var(--ink-soft); }
+  input { accent-color:var(--accent); width:16px; height:16px; }
+  input:focus-visible { outline:2px solid var(--accent); outline-offset:2px; }
+  .plot-wrap { overflow-x:auto; overscroll-behavior-x:contain; }
+  svg { display:block; width:100%; height:auto; font:12px var(--font-sans); fill:var(--ink); }
+  svg [role="button"] { cursor:pointer; }
+  .readout { margin:12px 0 0; border-top:1px solid var(--rule); padding-top:12px; color:var(--ink-soft); font-size:13px; min-height:3em; }
+  .readout strong { color:var(--ink); }
+  .stage { max-width: 810px; }
+  .schedule { min-width: 690px; font-variant-numeric:tabular-nums; }
+  .track, .date { font: 11px var(--font-mono); fill:var(--ink-soft); }
+  .name { font-weight:600; }
+  .row { fill:transparent; }
+  .task:hover .row, .task[aria-pressed="true"] .row { fill:var(--paper-tint); }
+  .task:focus-visible .row, .task[aria-pressed="true"] .row { stroke:var(--accent); stroke-width:1.5; }
+  .bar { stroke:currentColor; fill:currentColor; fill-opacity:.18; }
+  .done { color:var(--ok); }
+  .active { color:var(--note); }
+  .blocked { color:var(--accent); }
+  .blocked .bar { stroke-dasharray:4 2; }
+  .duration { fill:var(--ink); font:600 11px var(--font-mono); }
+  .key { display:flex; gap:14px; flex-wrap:wrap; color:var(--ink-soft); font-size:12px; }
+  .key b { color:var(--ink); margin-right:4px; }
+  .scroll-hint { display:none; }
+  @media screen and (max-width:810px) { .scroll-hint { display:inline; font-size:12px; color:var(--ink-soft); } }
+  @media print { .schedule { min-width:0; } .plot-wrap { overflow:visible; } }
+  @media (max-width: 560px) {
+    body { padding: 18px 12px; }
+    .tile { padding: 16px 14px; }
+    .toolbar label { font-size: 14px; }
+  }
+  .skip-link { position: fixed; top: .5rem; left: .5rem; z-index: 9999; padding: .45rem .8rem; background: var(--ink); color: var(--paper); font: 600 13px/1.2 var(--font-sans); text-decoration: none; border-radius: 4px; opacity: 0; pointer-events: none; transform: translateY(-120%); }
+  .skip-link:focus, .skip-link:focus-visible { opacity: 1; pointer-events: auto; transform: translateY(0); outline: 2px solid var(--accent); outline-offset: 2px; }
+  a:focus-visible, button:focus-visible, [tabindex]:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+  @media (prefers-reduced-motion: reduce) { *, *::before, *::after { transition: none !important; animation: none !important; } }
+  @media print { :root { --paper: #fff; --paper-tint: #f7f7f7; --paper-card: #fff; --ink: #000; --ink-soft: #222; --muted: #555; --rule: #ccc; --rule-soft: #e5e5e5; --accent: #8a3a1a; } body { background: #fff !important; color: #000 !important; } .skip-link { display: none !important; } .tile { break-inside: avoid; } }
+</style>
+</head>
+<body>
+<a class="skip-link" href="#main-content">Skip to content</a>
+<div class="stage" id="main-content">
+  <div class="tile">
+    <div class="tile-head">
+      <h1 class="tile-title">Release schedule</h1>
+      <div class="tile-meta">08–19 Jun · 12 calendar days</div>
+    </div>
+    <div class="toolbar" role="group" aria-label="Schedule controls">
+      <button class="chip" data-filter="All" aria-pressed="true">All tracks</button>
+      <button class="chip" data-filter="Design" aria-pressed="false">Design</button>
+      <button class="chip" data-filter="Build" aria-pressed="false">Build</button>
+      <button class="chip" data-filter="Release" aria-pressed="false">Release</button>
+      <span class="scroll-hint">Scroll for later dates →</span>
+      <label><input id="today" type="checkbox" checked> Show today</label>
+    </div>
+    <div class="plot-wrap" role="region" aria-label="Schedule, scroll horizontally for later dates" tabindex="0">
+      <svg class="schedule" id="plot" viewBox="0 0 748 368" role="group" aria-label="Task durations and dependencies, June 8 through 19"></svg>
+    </div>
+    <div class="key"><span><b>◆</b>Milestone</span><span><b>↳</b>Dependency</span><span id="count"></span></div>
+    <div class="readout" id="readout" aria-live="polite"></div>
+  </div>
+</div>
+<script>
+  // Inclusive day numbers in June. Today is fixed to the sample snapshot.
+  const today = 13;
+  const tasks = [
+    { id:'brief', track:'Design', name:'Wireframes', start:8, end:9, status:'done', owner:'Maya', note:'The team agreed on the checkout sequence.' },
+    { id:'review', track:'Design', name:'Design review', start:11, end:13, status:'active', owner:'Maya', needs:'brief', gate:'Design approval', note:'Review error messages before sign-off.' },
+    { id:'api', track:'Build', name:'Core API', start:8, end:11, status:'done', owner:'Sam', note:'The test endpoint is ready.' },
+    { id:'beta', track:'Build', name:'Integration', start:13, end:15, status:'active', owner:'Sam', needs:'api', gate:'Beta build', note:'Connect the checkout screen to the test endpoint.' },
+    { id:'cases', track:'Release', name:'Test plan', start:10, end:12, status:'done', owner:'Inez', note:'The plan covers success, retry and timeout cases.' },
+    { id:'test', track:'Release', name:'Smoke tests', start:17, end:18, status:'blocked', owner:'Inez', needs:'beta', note:'The beta build must pass all three cases before release.' },
+    { id:'ship', track:'Release', name:'Rollout', start:19, end:19, status:'blocked', owner:'Inez', needs:'test', gate:'General availability', note:'Start with a small group and check error rates.' }
+  ];
+  const statusLabel = {done:'✓ Done', active:'◉ Active', blocked:'⊘ Blocked'};
+  const svg = document.getElementById('plot');
+  const readout = document.getElementById('readout');
+  const chips = document.querySelectorAll('.chip');
+  const left = 211, day = 43, row = 38;
+  const x = date => left + (date - 8) * day;
+  const taskById = id => tasks.find(t => t.id === id);
+  let track = 'All', pinned = null, cutoff;
+
+  function add(parent, tag, attrs, text) {
+    const node = document.createElementNS(svg.namespaceURI, tag);
+    for (const [key, value] of Object.entries(attrs)) node.setAttribute(key, value);
+    if (text !== undefined) node.textContent = text;
+    parent.append(node);
+    return node;
+  }
+  function describe(t) {
+    const needs = t.needs ? ' Waits for ' + taskById(t.needs).name + '.' : '';
+    const gate = t.gate ? ' Milestone on ' + t.end + ' Jun · ' + t.gate + '.' : '';
+    return t.name + ' · ' + t.start + (t.start === t.end ? '' : '–' + t.end) + ' Jun · ' +
+      statusLabel[t.status] + ' · ' + t.owner + '.' + needs + gate + ' ' + t.note;
+  }
+  function pin(id) {
+    pinned = pinned === id ? null : id;
+    for (const task of svg.querySelectorAll('.task')) {
+      task.setAttribute('aria-pressed', String(task.dataset.id === pinned));
+    }
+    readout.textContent = pinned ? describe(taskById(pinned)) :
+      'Select a task to pin its dates, owner and dependencies. Press Escape to clear.';
+  }
+
+  function draw() {
+    svg.replaceChildren();
+    const visible = tasks.filter(t => track === 'All' || t.track === track);
+    const positions = new Map();
+    const defs = add(svg, 'defs', {});
+    const marker = add(defs, 'marker', {id:'arrow', viewBox:'0 0 8 8', refX:7, refY:4, markerWidth:6, markerHeight:6, orient:'auto'});
+    add(marker, 'path', {d:'M0 0L8 4L0 8Z', fill:'var(--ink-soft)'});
+    let y = 45, group;
+    for (const t of visible) {
+      if (group !== t.track) {
+        group = t.track;
+        add(svg,'line',{x1:3,x2:742,y1:y,y2:y,stroke:'var(--rule)'});
+        add(svg,'text',{x:8,y:y+17,class:'track'},group.toUpperCase());
+        y += 24;
+      }
+      positions.set(t.id, y + row/2);
+      y += row;
+    }
+    svg.setAttribute('viewBox','0 0 748 ' + (y+12));
+    for (let date = 8; date <= 19; date++) {
+      add(svg,'text',{x:x(date)+day/2,y:34,class:'date','text-anchor':'middle'},String(date).padStart(2,'0'));
+      add(svg,'line',{x1:x(date),x2:x(date),y1:40,y2:y,stroke:'var(--rule-soft)'});
+    }
+    add(svg,'text',{x:8,y:34,class:'date'},'TASK');
+    add(svg,'text',{x:129,y:34,class:'date'},'STATUS');
+    cutoff = add(svg,'g',{id:'cutoff','pointer-events':'none'});
+    const cx = x(today) + day/2;
+    add(cutoff,'line',{x1:cx,x2:cx,y1:40,y2:y,stroke:'var(--accent)','stroke-width':1.6,'stroke-dasharray':'4 3'});
+    add(cutoff,'text',{x:cx,y:15,'text-anchor':'middle',fill:'var(--accent)','font-weight':700},'Today');
+    toggleToday();
+
+    for (const t of visible) {
+      const cy = positions.get(t.id), start = x(t.start)+3, end = x(t.end+1)-3;
+      const name = describe(t);
+      const g = add(svg,'g',{class:'task '+t.status,'data-id':t.id,tabindex:0,role:'button','aria-label':name,'aria-pressed':false});
+      add(g,'title',{},name);
+      add(g,'rect',{x:3,y:cy-17,width:739,height:34,rx:4,class:'row'});
+      add(g,'text',{x:8,y:cy+4,class:'name'},t.name);
+      add(g,'text',{x:129,y:cy+4},statusLabel[t.status]);
+      add(g,'rect',{class:'bar',x:start,y:cy-12,width:end-start,height:24,rx:4});
+      add(g,'text',{x:(start+end)/2,y:cy+4,'text-anchor':'middle',class:'duration'},(t.end-t.start+1)+'d');
+      if (t.gate) add(g,'path',{transform:'translate('+end+' '+cy+')',d:'M0 -7L7 0L0 7L-7 0Z',fill:'var(--ink)'});
+      g.addEventListener('click', () => pin(t.id));
+      g.addEventListener('keydown', e => {
+        if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); pin(t.id); }
+      });
+    }
+    for (const t of visible) {
+      if (!positions.has(t.needs)) continue;
+      const prev = taskById(t.needs);
+      const start = x(prev.end+1)-14, end = x(t.start)+1;
+      const d = 'M'+start+' '+(positions.get(prev.id)+12)+' V'+positions.get(t.id)+' H'+end;
+      add(svg,'path',{d,stroke:'var(--ink-soft)','stroke-width':1.4,fill:'none','marker-end':'url(#arrow)','pointer-events':'none'});
+    }
+    document.getElementById('count').textContent = visible.length + ' of ' + tasks.length + ' tasks';
+    pin(null);
+  }
+  function toggleToday() {
+    cutoff.style.display = document.getElementById('today').checked ? '' : 'none';
+  }
+  chips.forEach(chip => chip.addEventListener('click', () => {
+    track = chip.dataset.filter;
+    chips.forEach(c => c.setAttribute('aria-pressed', String(c === chip)));
+    draw();
+  }));
+  document.getElementById('today').addEventListener('change', toggleToday);
+  document.addEventListener('keydown', e => { if (e.key === 'Escape') pin(null); });
+  draw();
+
+// Theme sync from parent gallery (works across file:// opaque origins via postMessage).
+window.addEventListener('message', (e) => {
+  if (e.source !== window.parent) return;
+  const d = e.data;
+  if (d && d.type === 'render-as-html:theme' && (d.theme === 'light' || d.theme === 'dark')) {
+    document.documentElement.setAttribute('data-theme', d.theme);
+  }
+});
+if (window.parent && window.parent !== window) {
+  try { window.parent.postMessage({ type: 'render-as-html:theme-ready' }, '*'); } catch (e) {}
+}
+</script>
+</body></html>
