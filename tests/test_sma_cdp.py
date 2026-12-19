@@ -158,3 +158,49 @@ def test_published_lint_blocks_entity_hidden_token_and_passes_public_host(tmp_pa
     hidden = node("scripts/lint-artifact.mjs", "--published", page)
     assert hidden.returncode == 1 and "Sensitive credential" in hidden.stdout
     assert TOKEN not in hidden.stdout
+
+
+# --- #28: the bytes that were linted are the bytes that pass -----------------
+
+@needs_chrome
+def test_validate_rejects_a_candidate_changed_after_lint(tmp_path):
+    page = tmp_path / "document.html"
+    shutil.copy(REPO / "examples/document.html", page)
+    changed = page.read_text().replace("</main>", "<p>Added after the lint step.</p></main>", 1)
+    assert changed != page.read_text()
+    run = subprocess.Popen([NODE, "scripts/validate.mjs", str(page)], cwd=REPO, text=True,
+                           stdout=subprocess.PIPE, stderr=subprocess.PIPE)
+    seen = []
+    for line in run.stdout:
+        seen.append(line)
+        if "pass · 0 fail" in line:
+            page.write_text(changed)  # lint is done; the phone check has not reported yet
+            break
+    rest, err = run.communicate(timeout=60)
+    assert any("pass · 0 fail" in line for line in seen), "".join(seen) + err
+    assert run.returncode == 2, "".join(seen) + rest + err
+    assert "document.html changed during validation" in err
+
+    steady = node("scripts/validate.mjs", page)
+    assert steady.returncode == 0, steady.stdout + steady.stderr
+
+
+def test_against_compares_the_bytes_it_linted(tmp_path):
+    """The candidate is a pipe that can be read once. A second read would never return."""
+    import threading
+    source = (REPO / "examples/dashboard.html").read_text()
+    prior = tmp_path / "prior.html"
+    prior.write_text(source)
+    candidate = tmp_path / "dashboard.html"
+    os.mkfifo(candidate)
+
+    def feed():
+        with open(candidate, "w") as pipe:
+            pipe.write(source.replace('id="row-count"', 'id="row-total"'))
+
+    writer = threading.Thread(target=feed, daemon=True)
+    writer.start()
+    result = node("scripts/lint-artifact.mjs", "--against", prior, candidate, timeout=20)
+    writer.join(5)
+    assert result.returncode == 1, result.stdout + result.stderr
+    assert "dropped ids: row-count" in result.stdout

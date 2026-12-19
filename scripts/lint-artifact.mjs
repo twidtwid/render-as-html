@@ -76,7 +76,17 @@ function usage() {
   );
 }
 
+// One read per candidate: --against compares the same bytes that were linted.
+const sources = new WeakMap();
+
 function lintOne(file) {
+  const result = lintSource(file);
+  if (result.html !== undefined) sources.set(result, result.html);
+  delete result.html;
+  return result;
+}
+
+function lintSource(file) {
   const fails = [];
   const warns = [];
   let html;
@@ -212,7 +222,7 @@ function lintOne(file) {
   if (!opts.reference && docShape === 'document' && /<h2\b/i.test(html) && !/<iframe\b/i.test(html) && !hasCopyPrompt(html, scriptSrc))
     warns.push('document artifact with <h2> sections has no copy-as-prompt control');
 
-  return { file, ok: fails.length === 0, fails, warns, features, bytes };
+  return { file, ok: fails.length === 0, fails, warns, features, bytes, html };
 }
 
 // Only identity-bearing feedback controls, never graph labels or other data-id uses.
@@ -435,10 +445,11 @@ if (opts.against) {
     process.exit(2);
   }
   for (const r of results) {
-    let nextHtml, nextStat;
+    const nextHtml = sources.get(r);
+    let nextStat;
     try {
+      if (nextHtml === undefined) throw Error("the candidate could not be read");
       nextStat = fs.statSync(r.file, { bigint: true });
-      nextHtml = fs.readFileSync(r.file, "utf8");
     } catch (e) {
       r.ok = false;
       r.fails.push(`cannot compare candidate: ${e.message}`);
