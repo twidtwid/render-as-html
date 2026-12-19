@@ -346,3 +346,106 @@ def test_browser_tasks_reports_a_module_that_throws_on_load(tmp_path):
     result = subprocess.run([NODE, "scripts/browser-tasks.mjs", "--fixtures"], cwd=copy, capture_output=True,
                             text=True, timeout=60)
     assert result.returncode == 2 and "boom at load" in result.stderr, result.stderr
+
+
+# --- #33: argument guard, pair consistency, named errors, card freshness -----
+
+LINT = "scripts/lint-artifact.mjs"
+BRIEFING, TRANSCRIPT = "podcast-at-a-glance.html", "annotated-transcript.html"
+
+
+@pytest.mark.parametrize("value", ["", "--json", "-x"])
+def test_against_needs_a_real_prior(tmp_path, value):
+    candidate = tmp_path / "checklist.html"
+    shutil.copy(REPO / "examples/checklist.html", candidate)
+    result = node(LINT, "--against", value, candidate)
+    assert result.returncode == 2 and "usage" in result.stderr
+
+
+def render_pair(out, package="tests/fixtures/episode.package.json", *flags):
+    result = subprocess.run(["uv", "run", "python", "bin/render-podcast", str(package), *flags, "-o", str(out)],
+                            cwd=REPO, capture_output=True, text=True)
+    assert result.returncode == 0, result.stderr
+
+
+def test_mixed_private_pair_fails_plain_lint(tmp_path):
+    first, second, mixed = tmp_path / "one", tmp_path / "two", tmp_path / "mixed"
+    render_pair(first)
+    package = json.loads((REPO / "tests/fixtures/episode.package.json").read_text())
+    package["episode"]["title"] = "Second edition"
+    package["claims"].pop()
+    edited = tmp_path / "second.package.json"
+    edited.write_text(json.dumps(package))
+    render_pair(second, edited)
+    assert node(LINT, first / BRIEFING, first / TRANSCRIPT).returncode == 0
+    mixed.mkdir()
+    shutil.copy(second / BRIEFING, mixed)
+    shutil.copy(first / TRANSCRIPT, mixed)
+    for name in (BRIEFING, TRANSCRIPT):
+        result = node(LINT, mixed / name)
+        assert result.returncode == 1 and "different #episode-data" in result.stdout, result.stdout
+    alone = tmp_path / "alone"
+    alone.mkdir()
+    shutil.copy(second / BRIEFING, alone)
+    assert node(LINT, alone / BRIEFING).returncode == 0
+
+
+def edit(path, old, new):
+    text = path.read_text()
+    assert old in text
+    path.write_text(text.replace(old, new, 1))
+
+
+def card_source(path):
+    import hashlib
+    return "sha256:" + hashlib.sha256(path.read_bytes()).hexdigest()
+
+
+@needs_chrome
+def test_published_pair_accepts_top_and_names_each_fault(tmp_path):
+    briefing = published_pair(tmp_path, '<p><a href="#top">Back to top</a></p>')
+    transcript = briefing.with_name(TRANSCRIPT)
+
+    def lint():
+        return node(LINT, "--published", briefing).stdout
+
+    assert node(LINT, "--published", briefing, transcript).returncode == 0, lint()
+    original = briefing.read_text(), transcript.read_text()
+
+    edit(briefing, '<a href="#top">', '<a href="annotated-transcript.html#no-such-chapter">')
+    assert "annotated-transcript.html#no-such-chapter has no target" in lint()
+    briefing.write_text(original[0])
+
+    edit(transcript, "</main>", "<p>Backup host 192.168.1." + "10</p></main>")
+    assert "sibling annotated-transcript.html" in lint() and "private network" in lint()
+    transcript.write_text(original[1])
+
+    edit(transcript, '"schema"', '"schema_version":9,"schema"')
+    assert "different #episode-data" in lint() or "public contract" in lint()
+    transcript.write_text(original[1])
+
+    edit(briefing, ' data-scope="public-v1"', "")
+    assert 'data-scope="public-v1"' in lint()
+    briefing.write_text(original[0])
+
+    transcript.unlink()
+    assert "sibling annotated-transcript.html is missing" in lint()
+
+
+@needs_chrome
+def test_published_lint_checks_the_card_source_hash(tmp_path):
+    briefing = published_pair(tmp_path)
+    tag = '<meta name="og-card-source" content="{}">'
+    marker = "</head>"
+    digest = card_source(briefing)
+    edit(briefing, marker, tag.format(digest) + marker)
+    fresh = node(LINT, "--published", briefing)
+    assert fresh.returncode == 0, fresh.stdout
+
+    edit(briefing, "</main>", "<p>Edited after the card was made.</p></main>")
+    stale = node(LINT, "--published", briefing)
+    assert stale.returncode == 1 and "og-card-source" in stale.stdout
+
+    edit(briefing, tag.format(digest), tag.format("sha256:xyz"))
+    malformed = node(LINT, "--published", briefing)
+    assert malformed.returncode == 1 and "og-card-source" in malformed.stdout

@@ -18,7 +18,8 @@
 import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import { checkImage, checkPodcast, scanSensitive } from './lib/publication.mjs';
+import { createHash } from 'node:crypto';
+import { checkImage, checkPair, checkPodcast, PairError, scanSensitive } from './lib/publication.mjs';
 import vm from "node:vm";
 import { metadata } from "./lib/html-checks.mjs";
 import { REQUIRED_META, FEATURES, SHAPE_FEATURES, EXTERNAL_RESOURCE, hasMeta, attrValue, hasAccessibleName } from "./lib/html-checks.mjs";
@@ -46,7 +47,12 @@ for (let i = 0; i < argv.length; i++) {
   else if (a === "--reference") opts.reference = true;
   else if (a === "--json") opts.json = true;
   else if (a === "--published") opts.published = true;
-  else if (a === "--against") opts.against = argv[++i];
+  else if (a === "--against") {
+    // An empty or flag-like value (an unset shell variable) must not switch the guard off.
+    const prior = argv[++i];
+    if (!prior || prior.startsWith("-")) { usage(); process.exit(2); }
+    opts.against = prior;
+  }
   else if (a === "--allow-dropped-id") opts.allowDroppedIds.add(argv[++i]);
   else if (a === "--allow-dropped-key") {
     const key = argv[++i];
@@ -135,9 +141,28 @@ function lintSource(file) {
         catch { fails.push(key + ': missing or invalid sibling image or URL'); }
       }
     }
+    // Optional freshness stamp: SHA-256 of this file with the stamp tag removed.
+    const stamps = tags.filter(t => attrValue(t, 'name').toLowerCase() === 'og-card-source');
+    if (stamps.length) {
+      const stamp = attrValue(stamps[0], 'content').trim().toLowerCase();
+      const digest = createHash('sha256').update(html.replace(stamps[0], '')).digest('hex');
+      if (stamps.length !== 1 || !/^sha256:[0-9a-f]{64}$/.test(stamp))
+        fails.push('og-card-source: expected one <meta name="og-card-source" content="sha256:<64 hex>">');
+      else if (stamp !== 'sha256:' + digest)
+        fails.push('og-card-source does not match this page: the card image was made from different content. Make the card again.');
+    }
     try { checkPodcast(file, html, opts.allowSensitive); }
-    catch { fails.push('Private podcast data or invalid public pair: verify --public, matching payloads, links and chapter anchors.'); }
-  } else if (hasImageCard) {
+    catch (error) {
+      fails.push('Private podcast data or invalid public pair: ' + (error instanceof PairError
+        ? error.message : 'verify --public, matching payloads, links and chapter anchors.'));
+    }
+  } else {
+    try { checkPair(file, html); }
+    catch (error) {
+      fails.push('Podcast pair: ' + (error instanceof PairError ? error.message : 'the sibling page could not be read.'));
+    }
+  }
+  if (!opts.published && hasImageCard) {
     warns.push("image-card metadata present — valid only if the sibling card image (<stem>.og.png) is hosted beside the page (publish path); breaks file:// self-containment otherwise. Lint with --published once hosted.");
   }
 
