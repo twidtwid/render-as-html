@@ -567,3 +567,44 @@ def test_create_race_eexist_leaves_no_recovery_stage(tmp_path, monkeypatch, caps
     assert (out / "podcast-at-a-glance.html").read_text() == "winner"
     assert "Rollback incomplete" not in capsys.readouterr().err
     assert not list(out.glob(".podcast-*"))
+
+
+def test_hero_illo_renders_safe_data_uri_and_rejects_svg_or_remote(tmp_path):
+    rp = _load_renderer()
+    pkg = json.loads(FIXTURE.read_text(encoding="utf-8"))
+    safe_src = "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII="
+    pkg["illo"] = {"src": safe_src, "caption": "An instrument on the desk.", "credit": "illo · riso"}
+    src = tmp_path / "with-illo.package.json"
+    src.write_text(json.dumps(pkg), encoding="utf-8")
+
+    out = tmp_path / "pub"
+    assert rp.main([str(src), "--public", "-o", str(out)]) == 0
+    briefing = (out / "podcast-at-a-glance.html").read_text(encoding="utf-8")
+    assert 'class="card hero-illo"' in briefing
+    assert safe_src in briefing
+    assert "An instrument on the desk." in briefing
+    assert "illo · riso" in briefing
+
+    # Published lint must also accept a public podcast pair carrying a safe illo.
+    import shutil
+    import subprocess
+    node = shutil.which("node")
+    if node:
+        for page in (out / "podcast-at-a-glance.html", out / "annotated-transcript.html"):
+            assert subprocess.run([node, "bin/og-card.mjs", str(page), "--inject"],
+                                  cwd=REPO, capture_output=True, text=True).returncode == 0
+        lint = subprocess.run([node, "scripts/lint-artifact.mjs", "--published",
+                               str(out / "podcast-at-a-glance.html")],
+                              cwd=REPO, capture_output=True, text=True)
+        assert lint.returncode == 0, lint.stdout + lint.stderr
+
+    # Unsafe SVG or remote URLs must never render into HTML and must fail --public.
+    for bad in ("data:image/svg+xml;base64,PHN2Zz48L3N2Zz4=", "https://evil.example/art.png"):
+        pkg["illo"] = {"src": bad, "caption": "bad", "credit": "illo"}
+        bad_src = tmp_path / "bad-illo.package.json"
+        bad_src.write_text(json.dumps(pkg), encoding="utf-8")
+        bad_out = tmp_path / "bad_pub"
+        assert rp.main([str(bad_src), "--public", "-o", str(bad_out)]) == 1
+        priv_out = tmp_path / ("priv_" + ("svg" if "svg" in bad else "url"))
+        assert rp.main([str(bad_src), "-o", str(priv_out)]) == 0
+        assert "hero-illo" not in (priv_out / "podcast-at-a-glance.html").read_text(encoding="utf-8")

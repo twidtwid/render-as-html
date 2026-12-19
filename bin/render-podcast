@@ -89,6 +89,24 @@ def _scan_public_text(text: str, location: str, compiled_rules: list, allow_set:
         cur = nxt
 
 
+_ILLO_SRC_RE = re.compile(r"^data:image/(?:jpeg|png|webp);base64,[A-Za-z0-9+/=]+$")
+_ILLO_MAX_CHARS = 3_000_000
+
+
+def safe_illo(raw) -> dict[str, str] | None:
+    """Validate an optional inline hero illustration (JPEG/PNG/WebP data URI only)."""
+    if not isinstance(raw, dict):
+        return None
+    src = str(raw.get("src") or "").strip()
+    if not src or len(src) > _ILLO_MAX_CHARS or not _ILLO_SRC_RE.match(src):
+        return None
+    return {
+        "src": src,
+        "caption": str(raw.get("caption") or "").strip(),
+        "credit": str(raw.get("credit") or "").strip(),
+    }
+
+
 def public_package(pkg, allow_sensitive: list[str] | tuple[str, ...] = ()):
     """Project before rendering, not just before serializing the data island."""
     def fields(row, keys):
@@ -116,6 +134,11 @@ def public_package(pkg, allow_sensitive: list[str] | tuple[str, ...] = ()):
             raise ValueError("Invalid public collection")
         out[key] = [row if key == "takeaways" and isinstance(row, str) else fields(row, names)
                     for row in rows or []]
+    if "illo" in contract and pkg.get("illo") is not None:
+        illo = safe_illo(pkg.get("illo"))
+        if illo is None:
+            raise ValueError("Invalid public illo (expected inline jpeg/png/webp data URI)")
+        out["illo"] = fields(illo, contract["illo"])
     # Validate finite JSON before scanning field paths.
     json.dumps(out, ensure_ascii=False, allow_nan=False)
     spec = json.loads((_repo_root() / "contracts/public-sensitivity.json").read_text(encoding="utf-8"))
@@ -127,6 +150,8 @@ def public_package(pkg, allow_sensitive: list[str] | tuple[str, ...] = ()):
 
     def walk(value, loc: str) -> None:
         if isinstance(value, str):
+            if loc == "illo.src":
+                return
             _scan_public_text(value, loc, compiled, allow_set)
         elif isinstance(value, dict):
             for k, v in value.items():
@@ -887,6 +912,29 @@ def render_briefing(package_path: Path, pkg: dict | None = None, style_block: st
     takeaways_html = render_takeaways(pkg.get("takeaways") or [])
     claims_html = render_claims(pkg.get("claims") or [])
     terms_html = render_terms_section(pkg.get("terms") or [])
+    illo = safe_illo(pkg.get("illo"))
+    illo_html = ""
+    illo_css = ""
+    if illo:
+        alt = esc(illo["caption"] or f"Editorial illustration for {title}")
+        cap_parts = []
+        if illo["caption"]:
+            cap_parts.append(f"<span>{esc(illo['caption'])}</span>")
+        if illo["credit"]:
+            cap_parts.append(f'<span class="illo-credit">{esc(illo["credit"])}</span>')
+        figcap = f'\n      <figcaption>{"".join(cap_parts)}</figcaption>' if cap_parts else ""
+        illo_html = f'''
+    <figure class="card hero-illo">
+      <img src="{esc(illo["src"])}" alt="{alt}" loading="lazy">{figcap}
+    </figure>'''
+        illo_css = (
+            "\n<style>\n"
+            ".hero-illo { margin: 0; padding: 12px; }\n"
+            ".hero-illo img { display: block; width: 100%; height: auto; border-radius: 6px; border: 1px solid var(--rule-soft); }\n"
+            ".hero-illo figcaption { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; flex-wrap: wrap; padding: 10px 4px 2px; font-family: var(--font-serif); font-style: italic; font-size: 0.9rem; color: var(--ink-soft); }\n"
+            ".hero-illo .illo-credit { font-family: var(--font-mono); font-style: normal; font-size: 0.72rem; letter-spacing: 0.08em; text-transform: uppercase; color: var(--muted); }\n"
+            "</style>"
+        )
 
     # Read-next list — links from the package + sibling artifacts.
     # Episode URL is already on the topbar Listen tab; don't duplicate here.
@@ -929,7 +977,7 @@ def render_briefing(package_path: Path, pkg: dict | None = None, style_block: st
 <meta property="og:site_name" content="{esc(site_name or podcast_title or 'render-as-html')}">
 <meta name="twitter:card" content="summary">
 <script>{THEME_HEAD_JS}</script>
-{style_block}
+{style_block}{illo_css}
 </head>
 <body>
 <a class="skip-link" href="#main">Skip to content</a>
@@ -975,7 +1023,7 @@ def render_briefing(package_path: Path, pkg: dict | None = None, style_block: st
     <section class="card thesis-card">
       <p class="card-title">The thesis</p>
       <blockquote class="thesis-quote">{esc(bottom_line)}</blockquote>
-    </section>
+    </section>{illo_html}
 
     <section class="card">
       <p class="card-title">What to take away</p>
