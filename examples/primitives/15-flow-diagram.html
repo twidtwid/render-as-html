@@ -1,0 +1,254 @@
+<!doctype html>
+<html lang="en"><head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="icon" href="data:,">
+<title>Publish checks — directed flow diagram</title>
+<meta name="description" content="Trace the checks between a draft and a published artifact, including failed validation and rollback to a prior release.">
+<meta property="og:title" content="Publish checks — directed flow diagram">
+<meta property="og:description" content="Trace the checks between a draft and a published artifact, including failed validation and rollback to a prior release.">
+<meta property="og:type" content="article">
+<meta property="og:site_name" content="render-as-html">
+<meta name="twitter:card" content="summary">
+<style>
+  :root {
+    --paper:#faf6ef; --paper-tint:#f3ede1; --paper-card:#fbf7f0;
+    --ink:#1a1815; --ink-soft:#4a443c; --muted:#736d62;
+    --rule:#d9d1c2; --rule-soft:#ece5d6;
+    --accent:#8a3a1a; --accent-2:#c2901a;
+    --ok:#2f7d44; --warn:#9b641d; --note:#2f6fb3;
+    --font-sans: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+    --font-mono: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root:not([data-theme="light"]) {
+      --paper:#1a1815; --paper-tint:#221f1a; --paper-card:#211e19;
+      --ink:#f0eee8; --ink-soft:#c9c3b6; --muted:#9a948a;
+      --rule:#38332b; --rule-soft:#2c2820;
+      --accent:#e0794f; --accent-2:#d8a73a;
+      --ok:#5cae6f; --warn:#c79a4a; --note:#6f9fd0;
+    }
+  }
+  :root[data-theme="dark"] {
+      --paper:#1a1815; --paper-tint:#221f1a; --paper-card:#211e19;
+      --ink:#f0eee8; --ink-soft:#c9c3b6; --muted:#9a948a;
+      --rule:#38332b; --rule-soft:#2c2820;
+      --accent:#e0794f; --accent-2:#d8a73a;
+      --ok:#5cae6f; --warn:#c79a4a; --note:#6f9fd0;
+  }
+  html, body { background: var(--paper); color: var(--ink); font-family: var(--font-sans); margin:0; max-width:100%; }
+  body { padding: 32px; font-size: 14px; line-height: 1.5; }
+  .stage { max-width: 720px; margin: 0 auto; }
+  .tile { background: var(--paper-card); border: 1px solid var(--rule); border-radius: 6px; padding: 20px 22px; }
+  .tile-head { display: flex; justify-content: space-between; align-items: baseline; border-bottom: 1px solid var(--rule-soft); padding-bottom: 10px; margin-bottom: 14px; }
+  .tile-title { font-weight: 700; font-size: 13px; color: var(--ink); letter-spacing: 0.01em; }
+  .tile-meta { font-family: var(--font-mono); font-size: 11px; color: var(--muted); font-variant-numeric: tabular-nums; }
+  .toolbar { display: flex; gap: 12px; align-items: center; margin-bottom: 10px; font-size: 12px; flex-wrap: wrap; }
+  .toolbar label { color: var(--muted); display: inline-flex; align-items: center; gap: 5px; cursor: pointer; }
+  .toolbar .right { margin-left: auto; color: var(--muted); font-family: var(--font-mono); font-variant-numeric: tabular-nums; font-size: 11px; }
+  .tile-head { flex-wrap: wrap; gap: 4px 12px; }
+  .tile-title { font-size: 16px; margin: 0; }
+  .tile-meta { color: var(--ink-soft); }
+  .toolbar { gap: 6px; }
+  button { cursor:pointer; font:600 12px var(--font-sans); color:var(--ink-soft); background:transparent; border:1px solid var(--rule); padding:6px 10px; min-height:34px; border-radius:4px; }
+  button:hover { border-color: var(--accent); }
+  button[aria-pressed="true"] { color:var(--paper); background:var(--ink); border-color:var(--ink); }
+  .toolbar label { margin-left:auto; min-height:34px; color:var(--ink-soft); }
+  input { accent-color:var(--accent); width:16px; height:16px; }
+  input:focus-visible { outline:2px solid var(--accent); outline-offset:2px; }
+  .plot-wrap { overflow-x:auto; overscroll-behavior-x:contain; }
+  svg { display:block; width:100%; height:auto; font:12px var(--font-sans); fill:var(--ink); }
+  svg [role="button"] { cursor:pointer; }
+  .readout { margin:12px 0 0; border-top:1px solid var(--rule); padding-top:12px; color:var(--ink-soft); font-size:13px; min-height:3em; }
+  .readout strong { color:var(--ink); }
+  .tile-head { margin-bottom:8px; }
+  .toolbar { justify-content:space-between; }
+  .node .shape { fill:var(--paper); stroke:var(--ink-soft); stroke-width:1.6; }
+  .guard .shape { fill:var(--paper-tint); }
+  .terminal .shape { stroke-width:3; }
+  .hazard .shape { stroke:var(--accent); stroke-dasharray:5 3; }
+  .node:hover .shape, .node:focus-visible .shape, .node[aria-pressed="true"] .shape {
+    stroke-width:3; stroke:var(--accent); fill:var(--paper-tint);
+  }
+  .node[aria-pressed="true"] .shape { fill:var(--ink); }
+  .node[aria-pressed="true"] text { fill:var(--paper); }
+  .node text { text-anchor:middle; pointer-events:none; font-weight:650; }
+  .node .kind { font:10px var(--font-mono); fill:var(--ink-soft); letter-spacing:.07em; }
+  .edge { color:var(--ink-soft); }
+  .edge path { fill:none; stroke:currentColor; stroke-width:1.5; }
+  .edge text { font:11px var(--font-sans); fill:currentColor; text-anchor:middle; }
+  .edge.lit { color:var(--accent); }
+  .edge.lit path { stroke-width:2.6; }
+  .edge.lit text { font-weight:700; }
+  .edge.dim path { stroke:var(--rule); }
+  .key { font-size:12px; color:var(--ink-soft); }
+  #readout { min-height:4.5em; }
+  @media screen and (max-width: 690px) { #plot { max-width:390px; margin:auto; } }
+  @media print { .node[aria-pressed="true"] .shape {fill:var(--paper)} .node[aria-pressed="true"] text {fill:var(--ink)} }
+  @media (max-width: 560px) {
+    body { padding: 18px 12px; }
+    .tile { padding: 16px 14px; }
+    .toolbar label { font-size: 14px; }
+  }
+  .skip-link { position: fixed; top: .5rem; left: .5rem; z-index: 9999; padding: .45rem .8rem; background: var(--ink); color: var(--paper); font: 600 13px/1.2 var(--font-sans); text-decoration: none; border-radius: 4px; opacity: 0; pointer-events: none; transform: translateY(-120%); }
+  .skip-link:focus, .skip-link:focus-visible { opacity: 1; pointer-events: auto; transform: translateY(0); outline: 2px solid var(--accent); outline-offset: 2px; }
+  a:focus-visible, button:focus-visible, [tabindex]:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+  @media (prefers-reduced-motion: reduce) { *, *::before, *::after { transition: none !important; animation: none !important; } }
+  @media print { :root { --paper: #fff; --paper-tint: #f7f7f7; --paper-card: #fff; --ink: #000; --ink-soft: #222; --muted: #555; --rule: #ccc; --rule-soft: #e5e5e5; --accent: #8a3a1a; } body { background: #fff !important; color: #000 !important; } .skip-link { display: none !important; } .tile { break-inside: avoid; } }
+</style>
+</head>
+<body>
+<a class="skip-link" href="#main-content">Skip to content</a>
+<div class="stage" id="main-content">
+  <div class="tile">
+    <div class="tile-head">
+      <h1 class="tile-title">Artifact publication</h1>
+      <div class="tile-meta">Validation &amp; rollback</div>
+    </div>
+    <div class="toolbar">
+      <span class="key">Select a step to trace its transitions.</span>
+      <label><input type="checkbox" id="failures" checked> Show failure paths</label>
+    </div>
+    <div class="plot-wrap">
+      <svg id="plot" viewBox="0 0 672 256" role="group" aria-label="Publication states with a validation decision and a rollback branch">
+        <defs>
+          <marker id="arrow" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="6" markerHeight="6" orient="auto">
+            <path d="M0 0L8 4L0 8Z" fill="var(--ink-soft)"/>
+          </marker>
+          <marker id="highlight" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="5" markerHeight="5" orient="auto">
+            <path d="M0 0L8 4L0 8Z" fill="var(--accent)"/>
+          </marker>
+        </defs>
+        <g id="edges"></g>
+        <g id="nodes"></g>
+      </svg>
+    </div>
+    <div class="readout" id="readout" aria-live="polite"></div>
+  </div>
+</div>
+<script>
+  // Each layout reserves a separate lane for failure and recovery.
+  const nodes = [
+    {id:'draft', name:'Draft', type:'start', wide:[62,62], narrow:[82,38],
+      rule:'A source revision exists. The public version stays unchanged.'},
+    {id:'stage', name:'Staged', type:'active', wide:[235,62], narrow:[82,150],
+      rule:'The candidate is complete and isolated from the live release.'},
+    {id:'guard', name:'Valid?', type:'guard', wide:[419,62], narrow:[82,274],
+      rule:'Links, content checks and the mobile preview must all pass for this revision.'},
+    {id:'live', name:'Published', type:'terminal', wide:[609,62], narrow:[82,403],
+      rule:'The published files all refer to the same verified revision.'},
+    {id:'stop', name:'Blocked', type:'hazard', wide:[419,209], narrow:[262,274],
+      rule:'A failed check prevents promotion. Keep the rejected candidate for review.', failure:true},
+    {id:'undo', name:'Roll back', type:'active', wide:[235,209], narrow:[262,150],
+      rule:'Restore only files owned by this attempt. Keep the backup until verification succeeds.', failure:true},
+    {id:'prior', name:'Prior live', type:'terminal', wide:[62,209], narrow:[262,38],
+      rule:'The last verified release remains available. The failed revision stays unpublished.', failure:true}
+  ];
+  const transitions = [
+    ['draft','stage','build'], ['stage','guard','check'], ['guard','live','yes'],
+    ['guard','stop','no'], ['stop','undo','restore'], ['undo','prior','verify']
+  ];
+  const svg = document.getElementById('plot');
+  const failureToggle = document.getElementById('failures');
+  const byId = id => nodes.find(n => n.id === id);
+  const box = id => document.getElementById(id);
+  const narrow = matchMedia('screen and (max-width: 690px)');
+  let selected = null;
+  function add(parent, tag, attrs, text) {
+    const child = document.createElementNS(svg.namespaceURI,tag);
+    for (const [key,value] of Object.entries(attrs)) child.setAttribute(key,value);
+    if (text !== undefined) child.textContent = text;
+    parent.append(child);
+    return child;
+  }
+  function choose(id) {
+    selected = selected === id ? null : id;
+    highlight();
+  }
+  function highlight() {
+    const incoming = [], outgoing = [];
+    for (const node of box('nodes').children) {
+      node.setAttribute('aria-pressed',String(node.dataset.id === selected));
+    }
+    for (const edge of box('edges').children) {
+      const {from,to,label} = edge.dataset;
+      const connected = from === selected || to === selected;
+      if (to === selected) incoming.push(byId(from).name + ' (' + label + ')');
+      if (from === selected) outgoing.push(byId(to).name + ' (' + label + ')');
+      edge.classList.toggle('lit', connected);
+      edge.classList.toggle('dim', !!selected && !connected);
+      edge.querySelector('path').setAttribute('marker-end', connected ? 'url(#highlight)' : 'url(#arrow)');
+    }
+    const detail = box('readout');
+    const node = byId(selected);
+    detail.replaceChildren();
+    if (!node) {
+      detail.textContent = failureToggle.checked ?
+        'Only a validated revision can go live. Failed checks send the candidate to rollback. Press Escape to clear a selection.' :
+        'Showing the successful path only. Enable failure paths to inspect rollback.';
+      return;
+    }
+    const title = document.createElement('strong');
+    title.textContent = node.name + ' · ' + (node.type === 'guard' ? 'Guard' : 'Invariant');
+    detail.append(title, ' — ' + node.rule, document.createElement('br'),
+      'In · ' + (incoming.join(', ') || 'none') + '   /   Out · ' + (outgoing.join(', ') || 'none'));
+  }
+  function draw() {
+    const layout = narrow.matches ? 'narrow' : 'wide';
+    const visible = nodes.filter(n => !n.failure || failureToggle.checked);
+    if (!visible.includes(byId(selected))) selected = null;
+    const focused = document.activeElement?.dataset.id;
+    svg.setAttribute('viewBox',narrow.matches ? '0 0 344 446' :
+      (failureToggle.checked ? '0 0 672 256' : '0 0 672 126'));
+    box('nodes').replaceChildren();
+    box('edges').replaceChildren();
+    const point = n => narrow.matches && !failureToggle.checked ? [172,n.narrow[1]] : n[layout];
+    for (const [from,to,label] of transitions) {
+      const a = byId(from), b = byId(to);
+      if (!visible.includes(a) || !visible.includes(b)) continue;
+      const [x1,y1] = point(a), [x2,y2] = point(b);
+      const dx = Math.sign(x2-x1), dy = Math.sign(y2-y1);
+      const w = n => n.type === 'guard' ? 68 : 55;
+      const h = n => n.type === 'guard' ? 47 : 30;
+      const sx = x1 + dx*w(a), sy = y1 + dy*h(a);
+      const ex = x2 - dx*(w(b)+4), ey = y2 - dy*(h(b)+4);
+      const group = add(box('edges'),'g',{class:'edge','data-from':from,'data-to':to,'data-label':label});
+      add(group,'path',{d:'M'+sx+' '+sy+'L'+ex+' '+ey});
+      add(group,'text',{x:(sx+ex)/2+(dy ? 25 : 0),y:(sy+ey)/2+(dy ? 4 : -8)},label);
+    }
+    for (const n of visible) {
+      const [x,y] = point(n);
+      const group = add(box('nodes'),'g',{transform:'translate('+x+' '+y+')',class:'node '+n.type,
+        'data-id':n.id,tabindex:0,role:'button','aria-label':n.name+', '+n.type});
+      add(group,'title',{},n.name+' — '+n.rule);
+      if (n.type === 'guard') add(group,'path',{class:'shape',d:'M0 -47L68 0L0 47L-68 0Z'});
+      else if (n.type === 'hazard') add(group,'path',{class:'shape',d:'M-42 -30H42L55 -17V17L42 30H-42L-55 17V-17Z'});
+      else add(group,'rect',{class:'shape',x:-55,y:-30,width:110,height:60,rx:n.type==='start'?30:5});
+      add(group,'text',{y:-6,class:'kind'},n.type.toUpperCase());
+      add(group,'text',{y:12},n.name);
+      group.addEventListener('click',()=>choose(n.id));
+      group.addEventListener('keydown', e => {
+        if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); choose(n.id); }
+      });
+      if (focused === n.id) group.focus({preventScroll:true});
+    }
+    highlight();
+  }
+  narrow.addEventListener('change',draw);
+  failureToggle.addEventListener('change',draw);
+  document.addEventListener('keydown',e=>{ if (e.key === 'Escape') choose(null); });
+  draw();
+
+// Theme sync from parent gallery (works across file:// opaque origins via postMessage).
+window.addEventListener('message', (e) => {
+  if (e.source !== window.parent) return;
+  const d = e.data;
+  if (d && d.type === 'render-as-html:theme' && (d.theme === 'light' || d.theme === 'dark')) {
+    document.documentElement.setAttribute('data-theme', d.theme);
+  }
+});
+if (window.parent && window.parent !== window) {
+  try { window.parent.postMessage({ type: 'render-as-html:theme-ready' }, '*'); } catch (e) {}
+}
+</script>
+</body></html>
