@@ -19,6 +19,8 @@
 //   node scripts/config.mjs set <key> <value>
 
 import fs from 'node:fs';
+import { execFileSync } from 'node:child_process';
+import { randomUUID } from 'node:crypto';
 import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -134,19 +136,61 @@ export function loadConfigFile(filePath) {
   return parsed;
 }
 
+function commitSnapshot(filePath, data) {
+  // Validate both the stored preference and the effective environment before
+  // publishing. A destination override can hide invalid stored settings.
+  resolveSnapshot(data, filePath, true, {});
+  const effective = resolveSnapshot(data, filePath, true, process.env);
+  const tmp = filePath + '.tmp-' + randomUUID();
+  const fd = fs.openSync(tmp, 'wx', 0o600);
+  try {
+    try {
+      fs.writeFileSync(fd, JSON.stringify(data, null, 2) + '\n');
+    } finally {
+      fs.closeSync(fd);
+    }
+    fs.renameSync(tmp, filePath);
+    return effective;
+  } finally {
+    fs.rmSync(tmp, { force: true });
+  }
+}
+
+function withConfigLock(filePath, write) {
+  fs.mkdirSync(path.dirname(filePath), { recursive: true, mode: 0o700 });
+  const { O_CREAT, O_RDWR, O_NOFOLLOW, O_NONBLOCK } = fs.constants;
+  const fd = fs.openSync(filePath + '.lock', O_CREAT | O_RDWR | O_NOFOLLOW | O_NONBLOCK, 0o600);
+  try {
+    if (!fs.fstatSync(fd).isFile()) throw Error('Expected a regular config lock');
+    // Node has no flock API. Descriptor 3 shares our open file description,
+    // so the lock survives helper exit until this process closes its own fd.
+    execFileSync('uv', ['run', '--offline', '--no-project', '--no-config', 'python', '-I', '-c',
+      'import fcntl; fcntl.flock(3, fcntl.LOCK_EX)'], { stdio: ['ignore', 'ignore', 'pipe', fd] });
+    return write();
+  } finally {
+    fs.closeSync(fd);
+  }
+}
+
 export function saveConfigFile(filePath, data) {
-  const dir = path.dirname(filePath);
-  fs.mkdirSync(dir, { recursive: true, mode: 0o700 });
-  const tmp = `${filePath}.tmp-${process.pid}-${Date.now()}`;
-  fs.writeFileSync(tmp, JSON.stringify(data, null, 2) + '\n', { mode: 0o600 });
-  fs.renameSync(tmp, filePath);
+  return withConfigLock(filePath, () => commitSnapshot(filePath, data));
+}
+
+function editConfig(filePath, edit) {
+  return withConfigLock(filePath, () => {
+    const cfg = loadConfigFile(filePath);
+    edit(cfg);
+    return commitSnapshot(filePath, cfg);
+  });
 }
 
 export function resolveConfig({ env = process.env, configPath = null } = {}) {
   const filePath = configPath ? path.resolve(configPath) : defaultConfigPath(env);
   const exists = fs.existsSync(filePath);
-  const fileCfg = exists ? loadConfigFile(filePath) : {};
+  return resolveSnapshot(exists ? loadConfigFile(filePath) : {}, filePath, exists, env);
+}
 
+function resolveSnapshot(fileCfg, filePath, exists, env) {
   const sources = {};
 
   // 1. Publish destination
@@ -162,10 +206,9 @@ export function resolveConfig({ env = process.env, configPath = null } = {}) {
   }
 
   // 2. Output directory
-  const output_dir = typeof fileCfg.output_dir === 'string' && fileCfg.output_dir.trim()
-    ? fileCfg.output_dir.trim()
-    : '~/Reports';
-  sources.output_dir = fileCfg.output_dir ? 'config' : 'default';
+  const configuredDir = typeof fileCfg.output_dir === 'string' && fileCfg.output_dir.trim();
+  const output_dir = configuredDir || '~/Reports';
+  sources.output_dir = configuredDir ? 'config' : 'default';
 
   // 3. Theme
   const theme = fileCfg.theme !== undefined ? validateTheme(fileCfg.theme) : 'auto';
@@ -321,42 +364,40 @@ function runCli() {
     }
 
     if (cmd === 'set') {
-      if (args.length !== 2) usage();
+      if (args.length !== 2 || args[1].trimStart().startsWith('--')) usage();
       const [key, val] = args;
       const filePath = defaultConfigPath();
-      const cfg = fs.existsSync(filePath) ? loadConfigFile(filePath) : {};
-      setField(cfg, key, val);
-      saveConfigFile(filePath, cfg);
+      editConfig(filePath, cfg => setField(cfg, key, val));
       console.log(`Updated ${key} in ${filePath}`);
       return;
     }
 
     if (cmd === 'init') {
-      const filePath = defaultConfigPath();
-      const cfg = fs.existsSync(filePath) ? loadConfigFile(filePath) : {};
-      let dest = cfg.destination || 'local';
+      const fields = [];
       const pendingDestOpts = {};
       while (args.length) {
         const a = args.shift();
-        const next = () => { if (!args.length) usage(); return args.shift(); };
-        if (a === '--destination') { dest = validateDestination(next()); cfg.destination = dest; }
-        else if (a === '--output-dir') setField(cfg, 'output_dir', next());
-        else if (a === '--theme') setField(cfg, 'theme', next());
-        else if (a === '--illo') setField(cfg, 'illo.enabled', next());
-        else if (a === '--character') setField(cfg, 'illo.character', next());
-        else if (a === '--base-url') pendingDestOpts.base_url = next();
-        else if (a === '--serve-dir') pendingDestOpts.serve_dir = next();
-        else if (a === '--project') pendingDestOpts.project = next();
-        else if (a === '--visibility') pendingDestOpts.visibility = next();
+        if (!args.length || args[0].trimStart().startsWith('--')) usage();
+        const value = args.shift();
+        if (a === '--destination') fields.push(['destination', value]);
+        else if (a === '--output-dir') fields.push(['output_dir', value]);
+        else if (a === '--theme') fields.push(['theme', value]);
+        else if (a === '--illo') fields.push(['illo.enabled', value]);
+        else if (a === '--character') fields.push(['illo.character', value]);
+        else if (a === '--base-url') pendingDestOpts.base_url = value;
+        else if (a === '--serve-dir') pendingDestOpts.serve_dir = value;
+        else if (a === '--project') pendingDestOpts.project = value;
+        else if (a === '--visibility') pendingDestOpts.visibility = value;
         else usage();
       }
-      if (!cfg.destination) cfg.destination = dest;
-      if (!cfg.illo) cfg.illo = { enabled: true, character: 'cadence' };
-      for (const [k, v] of Object.entries(pendingDestOpts)) {
-        setField(cfg, `destinations.${cfg.destination}.${k}`, v);
-      }
-      saveConfigFile(filePath, cfg);
-      const res = resolveConfig({ configPath: filePath });
+      const res = editConfig(defaultConfigPath(), cfg => {
+        for (const [key, value] of fields) setField(cfg, key, value);
+        if (!cfg.destination) cfg.destination = 'local';
+        if (!cfg.illo) cfg.illo = { enabled: true, character: 'cadence' };
+        for (const [k, v] of Object.entries(pendingDestOpts)) {
+          setField(cfg, `destinations.${cfg.destination}.${k}`, v);
+        }
+      });
       printHuman(res);
       return;
     }
