@@ -120,7 +120,7 @@ Use CSS subgrid for parallel rows. Filtering hides rows, never changes totals.
 
 ## Design system
 
-Use the selected register and palette. Do not open `index.html` during normal renders. Max widths: instrument 1280px, reading 880px. Real controls, visible filter clears and copy fallbacks. Before custom multi-zone, sticky, in-text search or filter work **read `references/design.md`** for bounded, collapsing rails, density and text-only `<mark>` rules.
+Use the selected register and palette. Do not open `index.html` during normal renders. Real controls, visible filter clears and copy fallbacks. Four layout rules hold on every page: (1) no nested scroll traps: rails flow with the page behind a hairline, never `max-height` + `overflow-y`; (2) fluid widescreen: multi-column layouts use `max-width: clamp(1200px, 94vw, 2160px)`, prose keeps a `46rem` (~72ch) measure, tables, charts and grids use the full column (instrument tables may cap at 1280px); (3) open paper: hairline-divided sections, no card inside a card, frames only for thesis quotes, item cards, hero art, instruments and the composer; (4) clean media: no stretched hollow figure, no illo credit stamp, no duplicate info block. Before custom multi-zone, sticky, in-text search or filter work **read `references/design.md`** for rails, density and text-only `<mark>` rules.
 
 ### Typography
 

@@ -6,11 +6,11 @@ Load before building a `last30days` brief. Gold file: `examples/last30days.html`
 
 A finished `/last30days` run: the engine's compact output plus the host's synthesis (stories, pulled quotes, Polymarket odds, footer). Use `document` or `editorial` for other research.
 
-This is not `last30days --emit=html`. That engine flag writes a plain shareable brief straight from a run: badge, metadata, the synthesis verbatim, engine footer. `scripts/build-last30days.py` makes the designed, interactive artifact from a spec you write. Use the flag for a quick share, and this builder for a page someone will read closely, filter and send edits back from.
+This is not `last30days --emit=html`. That engine flag writes a plain shareable brief straight from a run: badge, metadata, the synthesis verbatim, engine footer. `scripts/build-last30days.py` makes the designed, interactive artifact from a spec you write. Use the flag for a quick share and this builder for a page someone will read closely and edit.
 
 ## How to build
 
-For a first render, write a spec JSON from the finished run and choose a **new** output path. The builder refuses to overwrite existing files.
+For a first render, write a spec JSON from the finished run and choose a **new** output path; the builder never overwrites a file.
 
 ```bash
 uv run --python 3.12 scripts/build-last30days.py <spec.json> ~/Reports/<YYYY-MM-DD>-<slug>.html
@@ -22,15 +22,18 @@ node scripts/phone-check.mjs ~/Reports/<file>.html --screenshot /tmp/<slug>-phon
 
 To publish, inject the image into the reviewed HTML with `node bin/og-card.mjs <file> --inject` and run published lint and the sensitivity scan in SKILL.md. Do not rebuild from the spec to add metadata.
 
-## Layout (mobile-first)
+## Layout
 
 | Width | Layout |
 |---|---|
-| < 980px | One column. A sticky top bar holds the brand line, a **Contents** dropdown and the theme toggle. The at-a-glance card sits under the header. |
-| 980–1279px | The left contents rail (sticky, scroll-spy) appears. The at-a-glance card stays inline. |
-| ≥ 1280px | Three columns: contents rail · 46rem prose · sticky at-a-glance rail. |
+| < 980px | One column. A sticky top bar holds the brand line, **Contents** dropdown and theme toggle. At-a-glance sits under it. |
+| 980–1279px | Left contents rail appears. |
+| ≥ 1280px | Contents rail · main · at-a-glance rail behind a hairline. |
+| ≥ 1800px | Quotes and odds sit beside story prose. |
 
-The theme toggle is the shared one (`scripts/shared/theme.js`): Auto → Light → Dark with inline SVG icons, saved in `localStorage` as `render-as-html.theme`. Auto follows `prefers-color-scheme`. An older `l30-theme` choice is read as a fallback and removed on first toggle.
+One scroller: no rail has `max-height` or `overflow-y`. Width: `clamp(1200px, 94vw, 2160px)`; prose at `--measure: 46rem`, tables full width. Hairlines divide stories; only quotes, odds and claim cards are framed.
+
+The shared theme toggle (`scripts/shared/theme.js`) cycles Auto → Light → Dark and saves `render-as-html.theme`. An old `l30-theme` choice is read once, then removed.
 
 ## Spec fields
 

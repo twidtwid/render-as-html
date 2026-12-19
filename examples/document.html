@@ -122,15 +122,24 @@
     box-sizing: border-box;
   }
 
+  /* Fluid to widescreen. The contents rail takes a column; from 1600px an
+     empty mirror column keeps the reading column centered on the page. */
   @media (min-width: 1200px) {
     .layout {
-      max-width: 1240px;
+      --toc-w: clamp(220px, 15vw, 300px);
+      max-width: clamp(1200px, 94vw, 2160px);
       margin: 0 auto;
       padding: 0 2rem;
-      grid-template-columns: 220px 1fr;
+      grid-template-columns: var(--toc-w) minmax(0, 1fr);
       grid-template-areas: "toc main";
       gap: 0 3rem;
       align-items: start;
+    }
+  }
+  @media (min-width: 1600px) {
+    .layout {
+      grid-template-columns: var(--toc-w) minmax(0, 1fr) var(--toc-w);
+      grid-template-areas: "toc main .";
     }
   }
 
@@ -140,16 +149,20 @@
     display: none;
   }
 
+  /* The rail flows with the page. Only the short link list sticks, and it has
+     no height or overflow of its own, so the page is the only scroller. */
   @media (min-width: 1200px) {
     .toc-sidebar {
       display: block;
-      position: sticky;
-      top: 2.5rem;
       padding-top: 5rem;
       font-family: var(--font-sans);
       font-size: 12px;
       line-height: 1.5;
     }
+    .toc-sidebar nav { position: sticky; top: 2.5rem; }
+  }
+  @media (min-width: 1200px) and (max-height: 640px) {
+    .toc-sidebar nav { position: static; }
   }
 
   .toc-sidebar nav {
@@ -188,12 +201,37 @@
   }
 
   /* ── Main content ────────────────────────────────────────────────── */
+  /* Prose keeps a reading measure (46rem, about 72ch), centered in the column.
+     Tables, instruments and charts use --wide so they are not squeezed. */
   .main-content {
+    --measure: 46rem;
+    --wide: 76rem;
     grid-area: main;
-    max-width: 880px;
+    max-width: var(--wide);
+    margin-inline: auto;
     min-width: 0;   /* prevent grid blowout */
     width: 100%;
     padding: 0;
+  }
+  /* `main.` keeps these above the single-class margin shorthands below. */
+  main.main-content > *,
+  main.main-content > .section > * {
+    max-width: var(--measure);
+    margin-left: auto;
+    margin-right: auto;
+  }
+  main.main-content > .section,
+  main.main-content > .section > .table-tools,
+  main.main-content > .section > .table-wrap,
+  main.main-content > .section > .calc {
+    max-width: none;
+  }
+  /* A long title may run into the free gutter instead of wrapping early. */
+  @media (min-width: 920px) {
+    .doc-title { margin-right: -4rem; }
+  }
+  @media (min-width: 1600px) {
+    .doc-title { margin-right: -12rem; }
   }
 
   /* ── Header ──────────────────────────────────────────────────────── */
