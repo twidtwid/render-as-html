@@ -11,7 +11,7 @@ import { execFileSync, spawn } from 'node:child_process';
 import { once } from 'node:events';
 import { setTimeout as delay } from 'node:timers/promises';
 import { fileURLToPath } from 'node:url';
-import { findChrome, measure, instrument } from './phone-check.mjs';
+import { findChrome, measure, instrument, onStop, killGroup, removeTree } from './phone-check.mjs';
 
 const root = fileURLToPath(new URL('../', import.meta.url));
 const sizes = [
@@ -37,6 +37,7 @@ async function suite(files, sizes, measure, fixtures, roundTripTasks) {
     if (!condition) report.failures.push({ file, size, action, actual, expected });
   }
   window.recordError = message => check(false, 'JavaScript error', message, 'none');
+  window.suiteStarted = true;
   const layout = () => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
   async function waitFor(test, action) {
     const deadline = performance.now() + 3000;
@@ -364,6 +365,33 @@ async function suite(files, sizes, measure, fixtures, roundTripTasks) {
 
 const scriptJSON = value => JSON.stringify(value).replaceAll('<', '\\u003c');
 
+// A module that does not parse never calls the suite, so the page would never
+// report. Refuse it before Chrome starts and name the file.
+function checkSyntax(file) {
+  try {
+    execFileSync(process.execPath, ['--check', path.join(root, file)], { stdio: ['ignore', 'ignore', 'pipe'] });
+  } catch (error) {
+    const lines = String(error.stderr || error.message).split('\n').map(line => line.trim()).filter(Boolean);
+    throw Error('Syntax error in ' + file + ': ' + (lines.find(line => /Error/.test(line)) || lines[0] || 'does not parse'));
+  }
+}
+
+// Runs before the suite module. If the module or one of its imports fails to
+// load or throws on load, report that at once and do not leave the runner
+// waiting for its timeout. After the suite starts, it does its own reporting.
+function reporter() {
+  let sent = false;
+  window.reportFatal = message => {
+    if (sent || window.suiteStarted) return;
+    sent = true;
+    fetch('/result', { method: 'POST', body: JSON.stringify({ fatal: String(message) }) });
+  };
+  addEventListener('error', event => window.reportFatal(event.message || 'a page script failed to load'));
+  addEventListener('unhandledrejection', event => window.reportFatal(event.reason?.message || event.reason));
+}
+
+const temps = new Set();
+
 async function pages() {
   let tasks = {};
   if (!process.argv.includes('--fixtures')) {
@@ -387,6 +415,7 @@ async function pages() {
   for (const file of files) add(file, root);
   if (process.argv.includes('--generated')) {
     const temp = fs.mkdtempSync(path.join(os.tmpdir(), 'render-tasks-'));
+    temps.add(temp);
     try {
       execFileSync('uv', ['run', 'python', 'bin/render-podcast', 'tests/fixtures/episode.package.json',
         '-o', temp], { cwd: root, env: { ...process.env, RENDER_AS_HTML_REPO: root } });
@@ -408,14 +437,21 @@ async function pages() {
       fs.rmSync(temp, { recursive: true, force: true });
     }
   }
-  if (Object.keys(tasks).length) pages.set('/scripts/answer-tasks.mjs', fs.readFileSync(path.join(root,'scripts/answer-tasks.mjs')));
+  if (Object.keys(tasks).length) {
+    checkSyntax('scripts/answer-tasks.mjs');
+    pages.set('/scripts/answer-tasks.mjs', fs.readFileSync(path.join(root,'scripts/answer-tasks.mjs')));
+  }
   const extra = 'scripts/round-trip-tasks.mjs';
   const present = fs.existsSync(path.join(root, extra));
   if (!present && process.argv.includes('--round-trip')) throw Error('Required module missing: ' + extra);
-  if (present) pages.set('/' + extra, fs.readFileSync(path.join(root, extra)));
+  if (present) {
+    checkSyntax(extra);
+    pages.set('/' + extra, fs.readFileSync(path.join(root, extra)));
+  }
   pages.set('/', `<!doctype html><meta name="viewport" content="width=device-width">
     <style>body{margin:0}iframe{border:none}pre{white-space:pre-wrap}</style>
-    <pre></pre><iframe></iframe><script type="module">
+    <pre></pre><iframe></iframe><script>(${reporter})();</script>
+    <script type="module" onerror="reportFatal('a suite module failed to load')">
     ${present ? "import { roundTripTasks } from '/" + extra + "';" : 'const roundTripTasks = null;'}
     const tasks = ${scriptJSON(tasks)};
     (${suite})(${scriptJSON(files)}, ${scriptJSON(sizes)}, ${measure},
@@ -443,6 +479,11 @@ async function main() {
   const serve = args[0] === '--serve';
   const chrome = findChrome();
   if (!serve && !chrome) throw Error('no Chrome/Chromium found; set PHONE_CHECK_CHROME');
+  const release = serve ? () => {} : onStop(() => {
+    killGroup(child);
+    for (const dir of temps) removeTree(dir);
+  });
+  let child;
   const routes = await pages();
   const server = http.createServer((req, res) => {
     if (req.method === 'POST' && req.url === '/result') {
@@ -471,8 +512,15 @@ async function main() {
     return;
   }
   const profile = fs.mkdtempSync(path.join(os.tmpdir(), 'browser-tasks-'));
-  const child = spawn(chrome, ['--headless=new', '--disable-gpu', '--hide-scrollbars',
-    '--no-first-run', '--user-data-dir=' + profile, '--window-size=1500,1300', url], { stdio: 'ignore' });
+  temps.add(profile);
+  // The debugging pipe carries no commands. Chrome exits when it closes, so
+  // Chrome cannot outlive this process. Its own process group lets one kill
+  // reach every helper.
+  child = spawn(chrome, ['--headless=new', '--disable-gpu', '--hide-scrollbars', '--no-first-run',
+    '--remote-debugging-pipe', '--user-data-dir=' + profile, '--window-size=1500,1300', url],
+    { stdio: ['ignore', 'ignore', 'ignore', 'pipe', 'pipe'], detached: true });
+  child.stdio[3].on('error', () => {});
+  child.stdio[4].resume();
   const closed = once(child, 'close');
   let timer;
   try {
@@ -482,6 +530,7 @@ async function main() {
       new Promise((_, reject) => { timer = setTimeout(() => reject(Error('Browser timed out')), 180000); }),
     ]);
     const report = JSON.parse(body);
+    if (report.fatal !== undefined) throw Error('the suite page failed before it ran: ' + report.fatal);
     if (args.includes('--json')) console.log(body);
     else {
       console.log(report.files.length + ' pages x ' + report.sizes.length + ' sizes; ' +
@@ -496,12 +545,14 @@ async function main() {
     server.closeAllConnections();
     try {
       if (child.pid && child.exitCode === null && !child.signalCode) {
-        child.kill('SIGTERM');
-        const force = setTimeout(() => child.kill('SIGKILL'), 5000);
+        killGroup(child, 'SIGTERM');
+        const force = setTimeout(() => killGroup(child), 5000);
         try { await closed; } finally { clearTimeout(force); }
       }
     } finally {
+      killGroup(child);
       await removeProfile(profile);
+      release();
     }
   }
 }

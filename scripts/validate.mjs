@@ -5,7 +5,7 @@ import fs from 'node:fs';
 import { createHash } from 'node:crypto';
 import { checkDirectory, outputStat, readRegular } from './lib/local-files.mjs';
 import { fileURLToPath } from 'node:url';
-import { spawnSync } from 'node:child_process';
+import { spawn } from 'node:child_process';
 import { pair } from './lib/publication.mjs';
 import { resolveConfig } from './config.mjs';
 import { attrValue } from './lib/html-checks.mjs';
@@ -96,17 +96,35 @@ function unchanged() {
   }
 }
 
+// A signal goes to the running step, which removes its own Chrome and profile.
+// validate exits only after that step has ended.
+let current, stopped = 0;
+for (const [signal, code] of [['SIGINT', 130], ['SIGTERM', 143]]) {
+  process.on(signal, () => {
+    stopped ||= code;
+    if (current) current.kill(signal);
+    else process.exit(stopped);
+  });
+}
 function run(script, args) {
   const src = fileURLToPath(new URL(script, import.meta.url));
-  const result = spawnSync(process.execPath, [src, ...args], { stdio: 'inherit' });
-  if (result.status !== 0) process.exit(result.status ?? 2);
+  return new Promise(resolve => {
+    current = spawn(process.execPath, [src, ...args], { stdio: 'inherit' });
+    current.on('error', () => process.exit(2));
+    current.on('close', status => {
+      current = undefined;
+      if (stopped) process.exit(stopped);
+      if (status !== 0) process.exit(status ?? 2);
+      resolve();
+    });
+  });
 }
 if (prior) {
   for (const file of files) {
-    run('lint-artifact.mjs', [...flags, '--against', baselineFor(file), file]);
+    await run('lint-artifact.mjs', [...flags, '--against', baselineFor(file), file]);
   }
-} else run('lint-artifact.mjs', [...flags, ...files]);
-run('phone-check.mjs', [...files, ...phone]);
+} else await run('lint-artifact.mjs', [...flags, ...files]);
+await run('phone-check.mjs', [...files, ...phone]);
 unchanged();
 
 // Non-blocking reminder when illo is enabled in user config/env and a reading/hybrid

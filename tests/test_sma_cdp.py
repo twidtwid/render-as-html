@@ -204,3 +204,145 @@ def test_against_compares_the_bytes_it_linted(tmp_path):
     writer.join(5)
     assert result.returncode == 1, result.stdout + result.stderr
     assert "dropped ids: row-count" in result.stdout
+
+
+# --- #32: cancel, per-case limits and case isolation in the browser runners ----
+
+HEAD = ('<!doctype html><html lang="en"><head><meta charset="utf-8">'
+        '<meta name="viewport" content="width=device-width, initial-scale=1"><title>t</title></head><body>')
+PHONE = "scripts/phone-check.mjs"
+
+
+def page(folder, name, body):
+    path = folder / name
+    path.write_text(HEAD + body + "</body></html>")
+    return path
+
+
+def commands_mentioning(text):
+    listing = subprocess.run(["ps", "-axo", "command"], capture_output=True, text=True).stdout
+    return [line for line in listing.splitlines() if text in line]
+
+
+def wait_for(test, seconds=20):
+    import time
+    deadline = time.monotonic() + seconds
+    while time.monotonic() < deadline:
+        if test():
+            return True
+        time.sleep(0.1)
+    return False
+
+
+def cancel_and_check(command, tmp_path, prefix, cwd=REPO):
+    """Start a runner, wait for its Chrome, send SIGTERM, and require a clean stop."""
+    import signal
+    temp = tmp_path / "t"
+    temp.mkdir()
+    marker = str(temp.resolve())
+    run = subprocess.Popen([NODE, *map(str, command)], cwd=cwd, env={**os.environ, "TMPDIR": marker},
+                           stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+    try:
+        assert wait_for(lambda: list(temp.glob(prefix + "*")) and commands_mentioning("user-data-dir=" + marker)), \
+            "Chrome did not start"
+        import time
+        time.sleep(1.5)
+        run.send_signal(signal.SIGTERM)
+        assert run.wait(15) == 143
+        clean = wait_for(lambda: not commands_mentioning(marker) and not list(temp.glob(prefix + "*")), 8)
+        assert clean, (commands_mentioning(marker)[:3], list(temp.iterdir()))
+    finally:
+        run.kill()
+        subprocess.run(["pkill", "-9", "-f", marker])
+
+
+@needs_chrome
+def test_sigterm_stops_phone_check_and_removes_its_profile(tmp_path):
+    ok = page(tmp_path, "ok.html", "<p>fine</p>")
+    hang = page(tmp_path, "hang.html", "<script>for(;;){}</script>")
+    cancel_and_check([PHONE, ok, hang], tmp_path, "phone-check-")
+
+
+@needs_chrome
+def test_sigterm_on_validate_stops_the_phone_check_child(tmp_path):
+    candidate = tmp_path / "document.html"
+    shutil.copy(REPO / "examples/document.html", candidate)
+    sizes = ",".join(f"{300 + n}x700" for n in range(300))
+    cancel_and_check(["scripts/validate.mjs", "--sizes", sizes, candidate], tmp_path, "phone-check-")
+
+
+@needs_chrome
+def test_sigterm_stops_browser_tasks_and_its_chrome(tmp_path):
+    cancel_and_check(["scripts/browser-tasks.mjs", "--fixtures"], tmp_path, "browser-tasks-")
+
+
+@needs_chrome
+def test_hanging_page_is_named_and_measured_rows_survive(tmp_path):
+    ok = page(tmp_path, "ok.html", "<p>fine</p>")
+    hang = page(tmp_path, "hang.html", "<script>for(;;){}</script>")
+    after = page(tmp_path, "after.html", "<p>never reached</p>")
+    result = node(PHONE, ok, hang, after, env={**os.environ, "PHONE_CHECK_CASE_TIMEOUT": "2500"}, timeout=45)
+    assert result.returncode == 2, result.stdout + result.stderr
+    assert "hang.html" in result.stderr and "375x812" in result.stderr
+    assert result.stdout.count("PASS") == 1 and "ok.html" in result.stdout
+
+
+@needs_chrome
+def test_late_error_fails_alone_and_in_a_batch(tmp_path):
+    late = page(tmp_path, "late.html", '<script>setTimeout(() => { throw new Error("late failure"); }, 100)</script>')
+    ok = page(tmp_path, "ok.html", "<p>fine</p>")
+    for args in ([late], [late, "--sizes", "375x812,594x368"], [ok, late]):
+        result = node(PHONE, *args)
+        assert result.returncode == 1 and "late failure" in result.stdout, result.stdout + result.stderr
+
+
+@needs_chrome
+def test_cookies_and_databases_do_not_cross_batch_cases(tmp_path):
+    setter = page(tmp_path, "setter.html", '<script>document.cookie = "seen=1; path=/"</script>')
+    reader = page(tmp_path, "reader.html",
+                  '<script>if (document.cookie.includes("seen=1")) throw new Error("cookie leaked")</script>')
+    result = node(PHONE, setter, reader, setter, reader)
+    assert result.returncode == 0, result.stdout + result.stderr
+
+
+@needs_chrome
+def test_rows_are_printed_when_the_screenshot_cannot_be_installed(tmp_path):
+    ok = page(tmp_path, "ok.html", "<p>fine</p>")
+    shot = tmp_path / "shot.png"
+    shot.write_bytes(b"old")
+    probe = tmp_path / "chrome"
+    probe.write_text('#!/bin/sh\nprintf changed > "$SHOT"\nexec "$REAL_CHROME" "$@"\n')
+    probe.chmod(0o755)
+    env = {**os.environ, "PHONE_CHECK_CHROME": str(probe), "REAL_CHROME": str(REAL_CHROME), "SHOT": str(shot)}
+    result = node(PHONE, ok, "--screenshot", shot, env=env)
+    assert result.returncode == 2 and "Output changed during render" in result.stderr
+    assert "PASS" in result.stdout and "screenshot:" not in result.stdout
+    assert shot.read_bytes() == b"changed"
+    as_json = node(PHONE, ok, "--screenshot", shot, "--json", env=env)
+    assert as_json.returncode == 2 and json.loads(as_json.stdout)["pass"] is True
+
+
+def repo_copy(tmp_path):
+    copy = tmp_path / "repo"
+    shutil.copytree(REPO, copy, ignore=shutil.ignore_patterns(".git", "node_modules", ".venv", "__pycache__"))
+    return copy
+
+
+@needs_chrome
+def test_browser_tasks_names_a_module_that_does_not_parse(tmp_path):
+    copy = repo_copy(tmp_path)
+    module = copy / "scripts/round-trip-tasks.mjs"
+    module.write_text(module.read_text() + "\nexport const broken = ;\n")
+    result = subprocess.run([NODE, "scripts/browser-tasks.mjs", "--fixtures"], cwd=copy, capture_output=True,
+                            text=True, timeout=60)
+    assert result.returncode == 2 and "round-trip-tasks.mjs" in result.stderr, result.stderr
+
+
+@needs_chrome
+def test_browser_tasks_reports_a_module_that_throws_on_load(tmp_path):
+    copy = repo_copy(tmp_path)
+    module = copy / "scripts/round-trip-tasks.mjs"
+    module.write_text(module.read_text() + "\nthrow new Error('boom at load');\n")
+    result = subprocess.run([NODE, "scripts/browser-tasks.mjs", "--fixtures"], cwd=copy, capture_output=True,
+                            text=True, timeout=60)
+    assert result.returncode == 2 and "boom at load" in result.stderr, result.stderr
