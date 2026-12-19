@@ -69,9 +69,9 @@ body {
 
 /* ── Layout ── */
 .page {
-  max-width: 860px;
+  max-width: clamp(960px, 88vw, 1520px);
   margin: 0 auto;
-  padding: 2.5rem 1.5rem 0;
+  padding: 2.5rem clamp(1.25rem, 2.5vw, 2.25rem) 0;
 }
 
 /* ── Header ── */
@@ -104,6 +104,7 @@ h1 {
   color: var(--ink-soft);
   font-style: italic;
   line-height: 1.5;
+  max-width: 70ch;
 }
 
 /* ── Summary bar (inline SVG progress + live count) ── */
@@ -217,6 +218,7 @@ h1 {
   color: var(--ink);
   line-height: 1.35;
   margin-bottom: 0.2rem;
+  max-width: 72ch;
 }
 
 .checklist-item[data-starred="true"] .item-title {
@@ -303,7 +305,7 @@ h1 {
 }
 
 .bar-inner {
-  max-width: 860px;
+  max-width: clamp(960px, 88vw, 1520px);
   margin: 0 auto;
   display: flex;
   align-items: center;
@@ -411,6 +413,10 @@ h1 {
 }
 
 /* ── Mobile ── */
+@media (max-height: 520px) {
+  .sticky-bar { position: static; }
+  body { padding-bottom: 24px; }
+}
 @media (max-width: 600px) {
   html { font-size: 15px; }
 

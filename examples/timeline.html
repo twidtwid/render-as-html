@@ -32,9 +32,9 @@
     --warn:        #9b641d;
     --note:        #2f6fb3;
 
-    --spine-w:     140px;
+    --spine-w:     clamp(140px, 14vw, 185px);
     --card-w:      680px;
-    --max-w:       1000px;
+    --max-w:       clamp(960px, 88vw, 1520px);
   }
 
   @media (prefers-color-scheme: dark) {
@@ -221,19 +221,19 @@
 
   .page-title {
     font-family: var(--font-serif);
-    font-size: 28px;
+    font-size: clamp(26px, 3vw, 34px);
     font-weight: 700;
     line-height: 1.2;
     color: var(--ink);
     letter-spacing: -.01em;
     margin-bottom: 12px;
-    max-width: 640px;
+    max-width: 34ch;
   }
 
   .page-subtitle {
     font-size: 16px;
     color: var(--ink-soft);
-    max-width: 580px;
+    max-width: 68ch;
     line-height: 1.5;
     margin-bottom: 20px;
   }
@@ -456,6 +456,7 @@
     color: var(--ink-soft);
     line-height: 1.55;
     margin-bottom: 10px;
+    max-width: 72ch;
   }
 
   .event-footer {
