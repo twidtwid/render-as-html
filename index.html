@@ -56,6 +56,7 @@ body { margin: 0; background: var(--bg); color: var(--text); font-size: 17px; li
 
 /* ─── TOC ─────────────────────────────────────────────────────── */
 .toc { position: sticky; top: 24px; font-size: 0.84rem; align-self: start; }
+@media (max-height: 720px) { .toc { position: static; } }
 .toc-label { font-size: 0.66rem; text-transform: uppercase; letter-spacing: 0.12em; font-weight: 700; color: var(--muted); margin-bottom: 10px; }
 .toc ol { list-style: none; padding: 0; margin: 0; counter-reset: toc; }
 .toc li { counter-increment: toc; }

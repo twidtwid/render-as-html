@@ -530,7 +530,7 @@ Required first viewport:
 - Progress primitive: donut or bar showing approved/done/failed/blocked units.
 - Log controls and first log rows visible without scrolling on desktop.
 
-Desktop layout is usually a single 1180-1280px shell. The phase strip can be a horizontal grid; collapse to a stacked strip below 720px. The log table gets horizontal overflow only for the table, never for the whole page.
+Desktop layout is a fluid single shell (`clamp(1200px, 94vw, 2160px)`). The phase strip can be a horizontal grid; collapse to a stacked strip below 720px. The log table gets horizontal overflow only for the table, never for the whole page.
 
 ## Required Data
 

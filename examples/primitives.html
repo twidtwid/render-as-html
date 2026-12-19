@@ -76,7 +76,7 @@
   *{box-sizing:border-box}
   html, body { margin:0; max-width:100%; overflow-x:hidden; }
   body { background: var(--paper); color: var(--ink); font-family: var(--serif); font-size: 18px; line-height: 1.6; -webkit-font-smoothing: antialiased; }
-  .wrap { max-width: 60rem; margin: 0 auto; padding: 4rem 1.5rem 6rem; }
+  .wrap { max-width: clamp(960px, 92vw, 1840px); margin: 0 auto; padding: 4rem clamp(1.5rem, 2.5vw, 3rem) 6rem; }
   .kicker { font-family: var(--mono); text-transform: uppercase; letter-spacing: .14em; font-size: .72rem; color: var(--accent); margin: 0 0 .8rem; }
   h1 { font-family: var(--serif); font-weight: 800; font-size: clamp(2rem, 7vw, 3rem); letter-spacing: -.022em; line-height: 1.05; margin: 0 0 .6rem; }
   .lede { font-style: italic; color: var(--ink-soft); font-size: 1.2rem; max-width: 42rem; margin: 0 0 .4rem; }
