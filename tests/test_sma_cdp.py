@@ -67,9 +67,9 @@ def python_kinds(strings):
 # --- #27: one sensitivity verdict from both readers -----------------------
 
 PARITY = {
-    "plain path": "/Users/" + "todd/x",
-    "sol entity path": "&sol;Users&sol;todd&sol;x",
-    "percent path": "%2FUsers%2Ftodd%2Fx",
+    "plain path": "/Users/" + "alice/x",
+    "sol entity path": "&sol;Users&sol;alice&sol;x",
+    "percent path": "%2FUsers%2Falice%2Fx",
     "lowbar credential": LIVE.replace("_", "&lowbar;"),
     "UnderBar credential": LIVE.replace("_", "&UnderBar;"),
     "UnderBar token": "ghp" + "&UnderBar;" + TOKEN + "abcdefghij",
@@ -81,7 +81,7 @@ PARITY = {
     "Tab bearer": "Authorization:&Tab;Bearer&Tab;" + TOKEN,
     "NewLine bearer": "Authorization:&NewLine;Bearer&NewLine;" + TOKEN,
     "colon bearer": "Authorization&colon; Bearer " + TOKEN,
-    "double encoded": "&amp;sol;Users&amp;sol;todd&amp;sol;x",
+    "double encoded": "&amp;sol;Users&amp;sol;alice&amp;sol;x",
     "commat url": "https://user:pw&commat;example.com/",
     "file url": "file&colon;///etc/passwd",
     "tilde entity is not a tilde": "see &tilde;/notes",
@@ -127,7 +127,7 @@ def test_js_reader_decodes_every_ascii_or_space_entity():
         elif SPACE.match(value):
             strings.append(f"Authorization:&{name}Bearer&{name}{TOKEN}")
         else:
-            strings.append(f"note &{name} then /Users/" + f"todd&{name}/x and &{name}192.168.1.10")
+            strings.append(f"note &{name} then /Users/" + f"alice&{name}/x and &{name}192.168.1.10")
     assert len(names) > 40
     js, py = js_kinds(strings), python_kinds(strings)
     assert [(n, k) for n, k in zip(names, js)] == [(n, k) for n, k in zip(names, py)]
@@ -434,11 +434,11 @@ def test_published_pair_accepts_top_and_names_each_fault(tmp_path):
 
 @needs_chrome
 def test_published_lint_checks_the_card_source_hash(tmp_path):
+    import re
+
     briefing = published_pair(tmp_path)
-    tag = '<meta name="og-card-source" content="{}">'
-    marker = "</head>"
-    digest = card_source(briefing)
-    edit(briefing, marker, tag.format(digest) + marker)
+    # published_pair() runs og-card --inject, which now stamps <meta name="og-card-source" content="sha256:...">
+    assert 'name="og-card-source"' in briefing.read_text()
     fresh = node(LINT, "--published", briefing)
     assert fresh.returncode == 0, fresh.stdout
 
@@ -446,6 +446,8 @@ def test_published_lint_checks_the_card_source_hash(tmp_path):
     stale = node(LINT, "--published", briefing)
     assert stale.returncode == 1 and "og-card-source" in stale.stdout
 
-    edit(briefing, tag.format(digest), tag.format("sha256:xyz"))
+    briefing.write_text(
+        re.sub(r'name="og-card-source" content="sha256:[0-9a-f]{64}"', 'name="og-card-source" content="sha256:xyz"', briefing.read_text())
+    )
     malformed = node(LINT, "--published", briefing)
     assert malformed.returncode == 1 and "og-card-source" in malformed.stdout

@@ -170,6 +170,9 @@ def test_partial_metadata_and_published_lint(tmp_path):
     assert f.read_text().count('content="https://example.org/a.png"') == 2
     assert f.read_text().count('name="twitter:card"') == 1
     f.write_text(f.read_text().replace("https://example.org/a.png", "missing.png"))
+    # Re-stamp og-card-source after manually pointing og:image at missing.png so checkImage is tested directly.
+    import re
+    f.write_text(re.sub(r'<meta name="og-card-source"[^>]*>', "", f.read_text()))
 
     def lint():
         return subprocess.run([NODE, "scripts/lint-artifact.mjs", "--reference", "--published", str(f)],

@@ -422,6 +422,8 @@ function promptWithData(action, state) {
 
 /* per-story copy-as-prompt */
 document.querySelectorAll('.story .copy-btn').forEach(btn => btn.addEventListener('click', () => {
+  if (!btn.dataset.origLabel) btn.dataset.origLabel = btn.textContent;
+  const gen = (btn._copyGen = (btn._copyGen || 0) + 1);
   const sec = btn.closest('.story');
   const head = sec.querySelector('h2').textContent.trim();
   const clone = sec.cloneNode(true);
@@ -431,8 +433,6 @@ document.querySelectorAll('.story .copy-btn').forEach(btn => btn.addEventListene
     id: sec.id, headline: head, excerpt: text.slice(0, 900) + (text.length > 900 ? '…' : '')
   }) + '\n\nRequested change: [describe your edit]';
   const fb = sec.querySelector('.prompt-fallback');
-  if (!btn.dataset.origLabel) btn.dataset.origLabel = btn.textContent;
-  const gen = (btn._copyGen = (btn._copyGen || 0) + 1);
   fb.value = prompt;
   writeClipboard(prompt).then(() => {
     if (btn._copyGen !== gen) return;
@@ -452,8 +452,8 @@ document.querySelectorAll('.story .copy-btn').forEach(btn => btn.addEventListene
 let askCopyGen = 0;
 document.querySelectorAll('.ask button').forEach((b) => {
   b.addEventListener('click', () => {
-    const gen = ++askCopyGen;
     if (!b.dataset.origLabel) b.dataset.origLabel = b.textContent;
+    const gen = ++askCopyGen;
     const q = b.closest('.ask').querySelector('span').textContent.trim();
     const prompt = promptWithData('Answer this research follow-up.', { topic: TOPIC, question: q });
     const out = document.getElementById('ask-out');
@@ -558,10 +558,7 @@ document.querySelectorAll('.ask button').forEach((b) => {
   const btn = document.getElementById('watch-copy');
   const out = document.getElementById('watch-out');
   let watchCopyGen = 0;
-  const invalidateWatchOut = () => {
-    watchCopyGen++;
-    out.classList.remove('visible');
-  };
+  const invalidateWatchOut = () => { watchCopyGen++; out.classList.remove('visible'); };
   const upd = () => {
     cnt.textContent = items.filter((li) => li.querySelector('input').checked).length + ' of ' + items.length + ' marked';
     invalidateWatchOut();
@@ -572,8 +569,8 @@ document.querySelectorAll('.ask button').forEach((b) => {
     if (ta) ta.addEventListener('input', invalidateWatchOut);
   });
   btn.addEventListener('click', () => {
-    const gen = ++watchCopyGen;
     if (!btn.dataset.origLabel) btn.dataset.origLabel = btn.textContent;
+    const gen = ++watchCopyGen;
     const rows = items.map(li => ({
       id: li.dataset.id, item: li.querySelector('label span').textContent,
       checked: li.querySelector('input').checked, note: li.querySelector('textarea').value
