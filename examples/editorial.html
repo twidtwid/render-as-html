@@ -820,6 +820,8 @@ body.flattened mark { background: transparent; color: inherit; padding: 0; }
 .poke-opt.sel-accept { border-color: var(--ok); color: var(--ok); background: var(--paper-tint); }
 .poke-opt.sel-reject { border-color: var(--accent); color: var(--accent); background: var(--paper-tint); }
 .poke-opt.sel-unsure { border-color: var(--warn); color: var(--warn); background: var(--paper-tint); }
+.poke-clear { font-family: var(--font-mono); font-size: 11px; color: var(--muted); background: transparent; border: 1px dashed var(--rule); border-radius: 3px; padding: 0.25rem 0.5rem; cursor: pointer; }
+.poke-clear:hover { border-color: var(--accent); color: var(--accent); }
 .poke-note {
   width: 100%;
   font-family: var(--font-serif);
@@ -1542,33 +1544,6 @@ const searchCount  = document.getElementById('search-count');
 const searchClear  = document.getElementById('search-clear');
 const proseRoot    = document.querySelector('.center');
 
-// Cache searchable containers once. Marks are applied to text nodes only, so
-// links and attributes are never rewritten as serialized HTML.
-let searchTargets = [];
-
-function buildSearchTargets() {
-  // Collect leaf-ish text containers inside prose (not in SVG)
-  const walker = document.createTreeWalker(
-    proseRoot,
-    NodeFilter.SHOW_ELEMENT,
-    { acceptNode: n =>
-        ['P','H2','H3','LI','SPAN','DIV'].includes(n.tagName) &&
-        !n.closest('svg') &&
-        !n.closest('#search-bar') &&
-        !n.closest('.poke-block') &&
-        !n.closest('#composer-panel') &&
-        n.childNodes.length &&
-        [...n.childNodes].some(c => c.nodeType === Node.TEXT_NODE && c.textContent.trim())
-          ? NodeFilter.FILTER_ACCEPT
-          : NodeFilter.FILTER_SKIP
-    }
-  );
-  let node;
-  while ((node = walker.nextNode())) {
-    searchTargets.push(node);
-  }
-}
-
 /* shared:escape-rx:begin */
 function escapeRx(s) {
   return s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
@@ -1722,8 +1697,6 @@ document.querySelectorAll('.entity-row').forEach(row => {
       currentEntityKey = '';
       clearEntityActive();
       clearMarks();
-      // re-apply text search if active
-      if (currentSearch) applySearch(currentSearch);
       return;
     }
     currentEntityKey = key;
@@ -1769,6 +1742,7 @@ onScroll();
 
 // ── PER-SECTION COPY-AS-PROMPT ───────────────────────────────────────────────
 const fallbackTA = document.getElementById('global-prompt-fallback');
+let sectionCopyGen = 0;
 
 function getSectionContent(sectionId) {
   const heading = document.getElementById(sectionId);
@@ -1799,15 +1773,21 @@ document.querySelectorAll('.copy-section-btn').forEach(btn => {
       'Apply these changes: [describe your edits here]'
     );
 
+    const gen = ++sectionCopyGen;
+    if (!btn.dataset.origLabel) btn.dataset.origLabel = btn.textContent;
     fallbackTA.value = prompt;
     writeClipboard(prompt).then(() => {
+      if (gen !== sectionCopyGen) return;
+      fallbackTA.style.display = 'none';
+      clearTimeout(btn._copyTimer);
       btn.classList.add('copied');
       btn.textContent = 'copied ✓';
-      setTimeout(() => {
+      btn._copyTimer = setTimeout(() => {
         btn.classList.remove('copied');
-        btn.textContent = 'copy as prompt';
+        btn.textContent = btn.dataset.origLabel;
       }, 2000);
     }).catch(() => {
+      if (gen !== sectionCopyGen) return;
       fallbackTA.style.display = 'block';
       fallbackTA.focus();
       fallbackTA.select();
@@ -1853,6 +1833,8 @@ claimCards.forEach((card, i) => {
         '" value="reject" aria-label="Reject this claim"> reject</label>' +
       '<label class="poke-opt" data-v="unsure"><input type="radio" name="' + grp +
         '" value="unsure" aria-label="Unsure about this claim"> unsure</label>' +
+      '<button type="button" class="poke-clear" hidden aria-label="Clear position on: ' +
+        title.replace(/"/g, '&quot;') + '">× clear</button>' +
     '</div>' +
     '<textarea class="poke-note" rows="1" aria-label="Optional note on: ' +
       title.replace(/"/g, '&quot;') +
@@ -1860,16 +1842,31 @@ claimCards.forEach((card, i) => {
   card.appendChild(block);
 
   const opts = [...block.querySelectorAll('.poke-opt')];
-  block.querySelectorAll('input[type="radio"]').forEach(radio => {
-    radio.addEventListener('change', () => {
-      claimState[id].stance = radio.value;
-      opts.forEach(o => {
-        o.classList.remove('sel-accept', 'sel-reject', 'sel-unsure');
-        if (o.dataset.v === radio.value) o.classList.add('sel-' + radio.value);
-      });
-      recompute();
+  const radios = [...block.querySelectorAll('input[type="radio"]')];
+  const clearBtn = block.querySelector('.poke-clear');
+  function applyStance(val) {
+    claimState[id].stance = val;
+    radios.forEach(r => { r.checked = (r.value === val); });
+    opts.forEach(o => {
+      o.classList.remove('sel-accept', 'sel-reject', 'sel-unsure');
+      if (val && o.dataset.v === val) o.classList.add('sel-' + val);
+    });
+    if (clearBtn) clearBtn.hidden = !val;
+    recompute();
+  }
+  radios.forEach(radio => {
+    radio.addEventListener('change', () => applyStance(radio.value));
+    radio.addEventListener('click', () => {
+      if (claimState[id].stance === radio.value) {
+        if (radio._wasChecked) applyStance('');
+      }
+      radio._wasChecked = radio.checked;
+    });
+    radio.addEventListener('pointerdown', () => {
+      radios.forEach(r => { r._wasChecked = r.checked; });
     });
   });
+  if (clearBtn) clearBtn.addEventListener('click', () => applyStance(''));
 
   const note = block.querySelector('.poke-note');
   note.addEventListener('input', () => {
@@ -1918,17 +1915,23 @@ function recomputeWidthState() {
   composerOut.style.height = Math.min(composerOut.scrollHeight, 520) + 'px';
 }
 
+let composerCopyGen = 0;
 composerCopy.addEventListener('click', () => {
+  const gen = ++composerCopyGen;
+  if (!composerCopy.dataset.origLabel) composerCopy.dataset.origLabel = composerCopy.textContent;
   const txt = composerOut.value;
   function ok() {
+    if (gen !== composerCopyGen) return;
+    clearTimeout(composerCopy._copyTimer);
     composerCopy.classList.add('copied');
     composerCopy.textContent = 'copied ✓';
-    setTimeout(() => {
+    composerCopy._copyTimer = setTimeout(() => {
       composerCopy.classList.remove('copied');
-      composerCopy.textContent = 'copy as prompt';
+      composerCopy.textContent = composerCopy.dataset.origLabel;
     }, 2000);
   }
   writeClipboard(txt).then(ok).catch(() => {
+    if (gen !== composerCopyGen) return;
     // visible fallback: the composer textarea is already on-screen — focus + select it
     composerOut.removeAttribute('readonly');
     composerOut.focus();
@@ -2010,7 +2013,6 @@ if (mobileToc) {
     if (mobileToc.open && e.key === 'Escape') { mobileToc.open = false; mobileToc.querySelector('summary').focus(); }
   });
 }
-buildSearchTargets();
 recompute();
 </script>
 </body>

@@ -145,7 +145,7 @@ h1 { font:700 clamp(1.9rem,4.5vw,2.6rem)/1.12 var(--font-serif); letter-spacing:
 .quote p { margin:0; font-style:italic; }
 .quote footer { margin-top:.45rem; font:12.5px/1.4 var(--font-sans); color:var(--muted); display:flex; flex-wrap:wrap; gap:.2rem .6rem; align-items:center; }
 .quote footer a { color:var(--ink-soft); }
-.quote.hidden, tr.hidden { display:none; }
+.quote.hidden, tr.hidden, tr.q-out { display:none; }
 
 /* odds */
 .odds { display:flex; gap:1rem; align-items:center; flex-wrap:wrap; border:1px solid var(--rule); background:var(--paper-card); padding:.8rem 1rem; margin:1rem 0; font-family:var(--font-sans); border-radius:4px; }
@@ -235,7 +235,7 @@ td.date { font-family:var(--font-mono); font-size:13px; white-space:nowrap; }
   .topbar, .rail-left, .rail-right, .filterbar, .filter-note, .copy-btn, .watch-bar, .table-tools, .chart-tools, .prompt-fallback, .ask button { display:none !important; }
   .layout { display:block; } .glance-inline { display:block; }
   .story, .block, .quote, .claim, tr { break-inside:avoid; }
-  .story.dim { opacity:1; } .quote.hidden { display:block; } tr.hidden { display:table-row; }
+  .story.dim { opacity:1; } .quote.hidden { display:block; } tr.hidden, tr.q-out { display:table-row; }
 }
 .skip-link { position: fixed; top: .5rem; left: .5rem; z-index: 9999; padding: .5rem .9rem; background: var(--ink); color: var(--paper); font: 600 13px/1.2 var(--font-sans); text-decoration: none; border-radius: 4px; opacity: 0; pointer-events: none; transform: translateY(-120%); }
 .skip-link:focus, .skip-link:focus-visible { opacity: 1; pointer-events: auto; transform: translateY(0); outline: 2px solid var(--accent); outline-offset: 2px; }
@@ -431,22 +431,43 @@ document.querySelectorAll('.story .copy-btn').forEach(btn => btn.addEventListene
     id: sec.id, headline: head, excerpt: text.slice(0, 900) + (text.length > 900 ? '…' : '')
   }) + '\n\nRequested change: [describe your edit]';
   const fb = sec.querySelector('.prompt-fallback');
+  if (!btn.dataset.origLabel) btn.dataset.origLabel = btn.textContent;
+  const gen = (btn._copyGen = (btn._copyGen || 0) + 1);
   fb.value = prompt;
   writeClipboard(prompt).then(() => {
+    if (btn._copyGen !== gen) return;
+    clearTimeout(btn._copyTimer);
     btn.textContent = 'copied ✓'; fb.classList.remove('visible');
-    setTimeout(() => { btn.textContent = 'copy as prompt'; }, 2000);
-  }).catch(() => { fb.classList.add('visible'); fb.focus(); fb.select(); btn.textContent = 'see below ↓'; });
+    btn._copyTimer = setTimeout(() => { btn.textContent = btn.dataset.origLabel; }, 2000);
+  }).catch(() => {
+    if (btn._copyGen !== gen) return;
+    clearTimeout(btn._copyTimer);
+    fb.classList.add('visible'); fb.focus(); fb.select();
+    btn.textContent = 'see below ↓';
+    btn._copyTimer = setTimeout(() => { btn.textContent = btn.dataset.origLabel; }, 2500);
+  });
 }));
 
 /* follow-up questions: copy a research prompt */
+let askCopyGen = 0;
 document.querySelectorAll('.ask button').forEach((b) => {
   b.addEventListener('click', () => {
+    const gen = ++askCopyGen;
+    if (!b.dataset.origLabel) b.dataset.origLabel = b.textContent;
     const q = b.closest('.ask').querySelector('span').textContent.trim();
     const prompt = promptWithData('Answer this research follow-up.', { topic: TOPIC, question: q });
     const out = document.getElementById('ask-out');
     out.value = prompt;
-    writeClipboard(prompt).then(() => { b.textContent = 'copied ✓'; setTimeout(() => { b.textContent = 'copy prompt'; }, 2000); })
-      .catch(() => { out.classList.add('visible'); out.focus(); out.select(); });
+    writeClipboard(prompt).then(() => {
+      if (gen !== askCopyGen) return;
+      out.classList.remove('visible');
+      clearTimeout(b._copyTimer);
+      b.textContent = 'copied ✓';
+      b._copyTimer = setTimeout(() => { b.textContent = b.dataset.origLabel; }, 2000);
+    }).catch(() => {
+      if (gen !== askCopyGen) return;
+      out.classList.add('visible'); out.focus(); out.select();
+    });
   });
 });
 
@@ -501,7 +522,6 @@ document.querySelectorAll('.ask button').forEach((b) => {
   q.addEventListener('input', () => {
     const v = q.value.trim().toLowerCase();
     original.forEach((r) => r.classList.toggle('q-out', !!v && !r.textContent.toLowerCase().includes(v)));
-    original.forEach((r) => { r.style.display = r.classList.contains('q-out') ? 'none' : ''; });
     clr.classList.toggle('show', !!v);
     count();
   });
@@ -537,17 +557,39 @@ document.querySelectorAll('.ask button').forEach((b) => {
   const cnt = document.getElementById('watch-count');
   const btn = document.getElementById('watch-copy');
   const out = document.getElementById('watch-out');
-  const upd = () => { cnt.textContent = items.filter((li) => li.querySelector('input').checked).length + ' of ' + items.length + ' marked'; };
-  items.forEach((li) => li.querySelector('input').addEventListener('change', upd));
+  let watchCopyGen = 0;
+  const invalidateWatchOut = () => {
+    watchCopyGen++;
+    out.classList.remove('visible');
+  };
+  const upd = () => {
+    cnt.textContent = items.filter((li) => li.querySelector('input').checked).length + ' of ' + items.length + ' marked';
+    invalidateWatchOut();
+  };
+  items.forEach((li) => {
+    li.querySelector('input').addEventListener('change', upd);
+    const ta = li.querySelector('textarea');
+    if (ta) ta.addEventListener('input', invalidateWatchOut);
+  });
   btn.addEventListener('click', () => {
+    const gen = ++watchCopyGen;
+    if (!btn.dataset.origLabel) btn.dataset.origLabel = btn.textContent;
     const rows = items.map(li => ({
       id: li.dataset.id, item: li.querySelector('label span').textContent,
       checked: li.querySelector('input').checked, note: li.querySelector('textarea').value
     }));
     const prompt = promptWithData('Update the watch list by ID and any affected stories. Empty notes clear prior text.', { items: rows });
     out.value = prompt;
-    writeClipboard(prompt).then(() => { btn.textContent = 'copied ✓'; setTimeout(() => { btn.textContent = 'copy as prompt'; }, 2000); })
-      .catch(() => { out.classList.add('visible'); out.focus(); out.select(); });
+    writeClipboard(prompt).then(() => {
+      if (gen !== watchCopyGen) return;
+      out.classList.remove('visible');
+      clearTimeout(btn._copyTimer);
+      btn.textContent = 'copied ✓';
+      btn._copyTimer = setTimeout(() => { btn.textContent = btn.dataset.origLabel; }, 2000);
+    }).catch(() => {
+      if (gen !== watchCopyGen) return;
+      out.classList.add('visible'); out.focus(); out.select();
+    });
   });
   upd();
 })();

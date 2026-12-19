@@ -1140,6 +1140,7 @@ const NORMAL_STEPS = [1,2,3,4,5,6,7,9,10,11]; // 8 is the branch (3R)
 
 let checked = {}; // step -> bool
 let redesignActive = false;
+let stuckCopyGen = 0;
 
 // ── Step toggle (collapse-on-click; starts expanded) ─────────
 function handleStepHeaderKey(event, n) {
@@ -1173,6 +1174,7 @@ function handleCheck(e, n) {
     card.classList.remove('done');
   }
   updateProgress();
+  refreshStuckIfOpen();
 }
 
 // ── Progress tracking ────────────────────────────────────────
@@ -1205,34 +1207,51 @@ function updateProgress() {
   }
 }
 
-// ── Branch: reveal the redesign loop when flatten fails ──────
+// ── Branch: toggle the redesign loop when flatten fails ──────
 function activateRedesign() {
-  redesignActive = true;
+  redesignActive = !redesignActive;
   const card = document.getElementById('step-8'); // the "3R" redesign card
-  card.classList.remove('branch-hidden');
-  card.classList.add('expanded');
-  card.querySelector('.step-header').setAttribute('aria-expanded', 'true');
-  setTimeout(() => card.scrollIntoView({ behavior: 'smooth', block: 'start' }), 50);
-  updateProgress();
-
   const marker = document.getElementById('branch-to-8');
-  if (marker) {
-    marker.style.opacity = '0.6';
-    marker.textContent = '✓ Jumped to step 3-R — redesign the HTML-native features';
-    marker.style.cursor = 'default';
-    marker.onclick = null;
+  if (redesignActive) {
+    card.classList.remove('branch-hidden');
+    card.classList.add('expanded');
+    card.querySelector('.step-header').setAttribute('aria-expanded', 'true');
+    setTimeout(() => card.scrollIntoView({ behavior: 'smooth', block: 'start' }), 50);
+    if (marker) {
+      if (!marker.dataset.origLabel) marker.dataset.origLabel = marker.textContent;
+      marker.style.opacity = '0.8';
+      marker.textContent = '✓ Step 3-R active — click to hide redesign branch';
+      marker.setAttribute('aria-pressed', 'true');
+    }
+  } else {
+    card.classList.add('branch-hidden');
+    card.classList.remove('expanded');
+    card.querySelector('.step-header').setAttribute('aria-expanded', 'false');
+    if (marker) {
+      marker.style.opacity = '';
+      if (marker.dataset.origLabel) marker.textContent = marker.dataset.origLabel;
+      marker.setAttribute('aria-pressed', 'false');
+    }
   }
+  updateProgress();
+  refreshStuckIfOpen();
 }
 
 // ── Per-block copy buttons (with fallback) ───────────────────
 function copyCode(btn) {
   const pre = btn.parentElement.querySelector('.code-block');
   const text = pre.textContent;
+  if (!btn.dataset.origLabel) btn.dataset.origLabel = btn.textContent;
+  const gen = (btn._copyGen = (btn._copyGen || 0) + 1);
   writeClipboard(text).then(() => {
+    if (btn._copyGen !== gen) return;
+    clearTimeout(btn._copyTimer);
     btn.textContent = 'copied!';
     btn.classList.add('copied');
-    setTimeout(() => { btn.textContent = 'copy'; btn.classList.remove('copied'); }, 1600);
+    btn._copyTimer = setTimeout(() => { btn.textContent = btn.dataset.origLabel; btn.classList.remove('copied'); }, 1600);
   }).catch(() => {
+    if (btn._copyGen !== gen) return;
+    clearTimeout(btn._copyTimer);
     let ta = btn.parentElement.querySelector('.copy-code-fallback');
     if (!ta) {
       ta = document.createElement('textarea');
@@ -1244,7 +1263,7 @@ function copyCode(btn) {
     ta.focus(); ta.select();
     btn.textContent = 'copy blocked — selected';
     btn.classList.add('copied');
-    setTimeout(() => { btn.textContent = 'copy'; btn.classList.remove('copied'); }, 1600);
+    btn._copyTimer = setTimeout(() => { btn.textContent = btn.dataset.origLabel; btn.classList.remove('copied'); }, 1600);
   });
 }
 
@@ -1271,14 +1290,23 @@ function getCurrentStep() {
 
 function openStuck() {
   document.getElementById('stuck-panel').classList.add('visible');
-  generateStuckPrompt();
+  generateStuckPrompt(true);
 }
 
 function closeStuck() {
+  stuckCopyGen++;
   document.getElementById('stuck-panel').classList.remove('visible');
 }
 
-function generateStuckPrompt() {
+function refreshStuckIfOpen() {
+  stuckCopyGen++;
+  const panel = document.getElementById('stuck-panel');
+  if (panel && panel.classList.contains('visible')) {
+    generateStuckPrompt(false);
+  }
+}
+
+function generateStuckPrompt(shouldFocus = true) {
   const stepLabel = getCurrentStep();
   const doneSteps = Object.keys(checked).filter(k => checked[k]).map(displayStep);
   const state = {
@@ -1296,26 +1324,35 @@ Help me get unstuck on this step. Refer to the runbook at the path above for wha
 
   const ta = document.getElementById('stuck-textarea');
   ta.value = prompt;
-  ta.focus();
-  ta.select();
+  if (shouldFocus) {
+    ta.focus();
+    ta.select();
+  }
 }
 
 function copyStuckPrompt() {
+  generateStuckPrompt(false);
   const ta = document.getElementById('stuck-textarea');
   const text = ta.value;
   const btn = document.getElementById('stuck-copy-btn');
   const hint = document.getElementById('stuck-hint');
+  if (!btn.dataset.origLabel) btn.dataset.origLabel = btn.textContent;
+  const gen = ++stuckCopyGen;
 
   writeClipboard(text).then(() => {
+    if (gen !== stuckCopyGen) return;
+    clearTimeout(btn._copyTimer);
     btn.textContent = 'Copied!';
     btn.classList.add('copied');
     hint.textContent = 'Prompt is on your clipboard — paste it into your coding agent.';
-    setTimeout(() => {
-      btn.textContent = 'Copy prompt';
+    btn._copyTimer = setTimeout(() => {
+      btn.textContent = btn.dataset.origLabel;
       btn.classList.remove('copied');
       hint.textContent = 'Select all in the box above if copy is blocked';
     }, 2500);
   }).catch(() => {
+    if (gen !== stuckCopyGen) return;
+    clearTimeout(btn._copyTimer);
     ta.focus();
     ta.select();
     hint.textContent = 'Clipboard blocked — select all and copy manually.';
@@ -1327,6 +1364,19 @@ document.addEventListener('keydown', function(e) {
 });
 
 // ── Init ────────────────────────────────────────────────────
+for (const n of [1,2,3,4,5,6,7,8,9,10,11]) {
+  const cb = document.getElementById('cb-' + n);
+  const card = document.getElementById('step-' + n);
+  if (cb && cb.checked) {
+    checked[n] = true;
+    if (card) {
+      card.classList.add('done');
+      card.classList.remove('expanded');
+      const header = card.querySelector('.step-header');
+      if (header) header.setAttribute('aria-expanded', 'false');
+    }
+  }
+}
 updateProgress();
 // All step cards start expanded by default (class in HTML) for scannability;
 // clicking a header collapses it.

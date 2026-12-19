@@ -518,7 +518,7 @@ a:focus-visible, button:focus-visible, input:focus-visible, textarea:focus-visib
       </svg>
       <span class="summary-text">
         <strong id="summary-count">0</strong>
-        <em> of 12 marked</em>
+        <em id="summary-total"> of 12 marked</em>
       </span>
     </div>
   </header>
@@ -769,7 +769,7 @@ a:focus-visible, button:focus-visible, input:focus-visible, textarea:focus-visib
   <div class="bar-inner">
     <span class="bar-count" aria-live="polite">
       <strong id="bar-count">0</strong>
-      <em> of 12 marked</em>
+      <em id="bar-total"> of 12 marked</em>
     </span>
     <button class="btn-copy" id="copy-btn" onclick="copyAsPrompt()" aria-label="Copy checklist state as a prompt">copy as prompt</button>
     <button class="btn-clear" id="clear-btn" onclick="clearPrompt()" style="display:none" aria-label="Clear prompt output">× clear</button>
@@ -791,13 +791,26 @@ const writeClipboard = async text => {
 /* shared:clipboard:end */
 /* ── Constants ── */
 const ARTIFACT = 'checklist.html';
-const TOTAL = 12;
 const DATA_BEGIN = 'BEGIN ARTIFACT STATE DATA';
 const DATA_END = 'END ARTIFACT STATE DATA';
+let copyGen = 0;
+
+function invalidatePromptFallback() {
+  copyGen++;
+  const fallback = document.getElementById('prompt-fallback');
+  if (fallback) fallback.classList.remove('visible');
+  const clearBtn = document.getElementById('clear-btn');
+  if (clearBtn) clearBtn.style.display = 'none';
+}
 
 /* ── Boot ── */
 document.addEventListener('DOMContentLoaded', () => {
   updateCounts();
+  document.addEventListener('input', (e) => {
+    if (e.target && e.target.classList && e.target.classList.contains('note-textarea')) {
+      invalidatePromptFallback();
+    }
+  });
   document.getElementById('footer-ts').textContent =
     'Generated ' + new Date().toLocaleString('en-US', {
       year: 'numeric', month: 'long', day: 'numeric',
@@ -811,6 +824,7 @@ function toggleStar(btn) {
   const pressed = btn.getAttribute('aria-pressed') === 'true';
   btn.setAttribute('aria-pressed', String(!pressed));
   item.dataset.starred = String(!pressed);
+  invalidatePromptFallback();
   updateCounts();
 }
 
@@ -833,6 +847,7 @@ function toggleNote(btn) {
 /* ── Live count + SVG donut arc ── */
 function updateCounts() {
   const items = document.querySelectorAll('.checklist-item');
+  const total = items.length;
   let starred = 0;
   items.forEach(item => {
     if (item.dataset.starred === 'true') starred++;
@@ -841,10 +856,14 @@ function updateCounts() {
   // Update text counts
   document.getElementById('summary-count').textContent = starred;
   document.getElementById('bar-count').textContent = starred;
+  const sumTotal = document.getElementById('summary-total');
+  const barTotal = document.getElementById('bar-total');
+  if (sumTotal) sumTotal.textContent = ' of ' + total + ' marked';
+  if (barTotal) barTotal.textContent = ' of ' + total + ' marked';
 
   // Update SVG donut arc (circumference of r=13 circle ≈ 81.68)
   const circ = 2 * Math.PI * 13;
-  const fill = (starred / TOTAL) * circ;
+  const fill = total > 0 ? (starred / total) * circ : 0;
   const arc = document.getElementById('progress-arc');
   arc.setAttribute('stroke-dasharray', `${fill.toFixed(2)} ${circ.toFixed(2)}`);
 }
@@ -859,6 +878,7 @@ function stateJSON(state) {
 /* shared:state:end */
 
 function copyAsPrompt() {
+  const gen = ++copyGen;
   const items = Array.from(document.querySelectorAll('.checklist-item'), item => ({
     id: item.dataset.id,
     title: item.querySelector('.item-title').textContent.trim(),
@@ -880,18 +900,21 @@ function copyAsPrompt() {
   out.value = prompt;
 
   writeClipboard(prompt).then(() => {
+    if (gen !== copyGen) return;
     const btn = document.getElementById('copy-btn');
-    const prev = btn.textContent;
+    if (!btn.dataset.origLabel) btn.dataset.origLabel = btn.textContent;
+    clearTimeout(btn._copyTimer);
     btn.textContent = 'copied!';
     btn.disabled = true;
-    setTimeout(() => {
-      btn.textContent = prev;
+    btn._copyTimer = setTimeout(() => {
+      btn.textContent = btn.dataset.origLabel;
       btn.disabled = false;
     }, 1800);
     // Keep fallback hidden on success
     document.getElementById('prompt-fallback').classList.remove('visible');
     document.getElementById('clear-btn').style.display = 'none';
   }).catch(() => {
+    if (gen !== copyGen) return;
     // Clipboard blocked — show visible fallback
     const fallback = document.getElementById('prompt-fallback');
     fallback.classList.add('visible');
@@ -903,9 +926,7 @@ function copyAsPrompt() {
 
 /* ── Clear fallback ── */
 function clearPrompt() {
-  const fallback = document.getElementById('prompt-fallback');
-  fallback.classList.remove('visible');
-  document.getElementById('clear-btn').style.display = 'none';
+  invalidatePromptFallback();
   document.getElementById('prompt-output').value = '';
 }
 </script>

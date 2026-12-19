@@ -1855,7 +1855,7 @@ function stateJSON(state) {
     const obs = new IntersectionObserver(
       (entries) => {
         entries.forEach(entry => {
-          if (entry.isIntersecting) {
+          if (entry.isIntersecting && entry.target && entry.target.id) {
             const id = entry.target.id;
             tocLinks.forEach(a => {
               a.classList.toggle('active', a.getAttribute('href') === '#' + id);
@@ -1866,7 +1866,7 @@ function stateJSON(state) {
       { rootMargin: '-10% 0px -75% 0px', threshold: 0 }
     );
 
-    sections.forEach(s => obs.observe(s));
+    sections.filter(Boolean).forEach(s => obs.observe(s));
   })();
 
   /* ── Per-section copy-as-prompt ──────────────────────────────────── */
@@ -1890,16 +1890,24 @@ function stateJSON(state) {
     const fallbackId = 'fallback-' + sectionId;
     const fallbackEl = document.getElementById(fallbackId);
     if (fallbackEl) fallbackEl.value = prompt;
+    const origLabel = (btn.dataset && btn.dataset.origLabel) || btn._origLabel || (btn.textContent || 'copy as prompt');
+    if (btn.dataset && !btn.dataset.origLabel) btn.dataset.origLabel = origLabel;
+    btn._origLabel = origLabel;
+    const gen = (btn._copyGen = (btn._copyGen || 0) + 1);
 
     writeClipboard(prompt).then(() => {
+      if (btn._copyGen !== gen) return;
+      clearTimeout(btn._copyTimer);
       btn.textContent = 'copied ✓';
       btn.classList.add('copied');
-      setTimeout(() => {
-        btn.textContent = 'copy as prompt';
+      btn._copyTimer = setTimeout(() => {
+        btn.textContent = origLabel;
         btn.classList.remove('copied');
       }, 2000);
       if (fallbackEl) fallbackEl.classList.remove('visible');
     }).catch(() => {
+      if (btn._copyGen !== gen) return;
+      clearTimeout(btn._copyTimer);
       // Visible fallback when clipboard blocked
       if (fallbackEl) {
         fallbackEl.classList.add('visible');
@@ -1908,8 +1916,8 @@ function stateJSON(state) {
       }
       btn.textContent = 'see below ↓';
       btn.classList.add('copied');
-      setTimeout(() => {
-        btn.textContent = 'copy as prompt';
+      btn._copyTimer = setTimeout(() => {
+        btn.textContent = origLabel;
         btn.classList.remove('copied');
       }, 4000);
     });
@@ -2170,7 +2178,14 @@ function stateJSON(state) {
     const status = document.getElementById('doc-copy-status');
     const fb = document.getElementById('doc-prompt-fallback');
     if (!btn || !noteIn || !fb) return;
+    let copyGen = 0;
+    noteIn.addEventListener('input', () => {
+      copyGen++;
+      fb.hidden = true;
+      if (status) status.textContent = '';
+    });
     btn.addEventListener('click', async () => {
+      const gen = ++copyGen;
       const note = noteIn.value.trim();
       const sections = [...document.querySelectorAll('.section[id]')].map(s => ({
         id: s.id,
@@ -2183,9 +2198,11 @@ function stateJSON(state) {
       fb.value = text;
       try {
         await writeClipboard(text);
+        if (gen !== copyGen) return;
         fb.hidden = true;
         if (status) status.textContent = 'Copied follow-up prompt.';
       } catch {
+        if (gen !== copyGen) return;
         fb.hidden = false;
         fb.focus();
         fb.select();
