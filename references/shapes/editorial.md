@@ -1,31 +1,28 @@
 # Editorial Shape Reference
 
-Load this reference before authoring or changing an `editorial`-shape artifact or the canonical `examples/editorial.html`. The compact `editorial` summary in `SKILL.md` §Page shapes is enough to pick the shape and scaffold. This file holds the build details and the checks for scroll behavior, search navigation and evidence linking that prevent the known failures.
+Load before authoring or changing an `editorial` artifact or `examples/editorial.html`. `SKILL.md` §Page shapes covers selection; this file holds the load-bearing scroll, search, and evidence invariants.
 
-- **Register:** Reading (serif display and serif body, cream paper, terracotta accent; see §Design system / Density).
-- **Layout:** studio max-width ~1320px, in three zones, narrow–wide–narrow, so the reading column dominates:
-  - Left rail ~18rem, sticky: kicker, title hero and a "context/about" card.
-  - Center: prose with the measure capped at `50rem` (~75ch), anchored left of center on wide screens.
-  - Right inspector ~18rem: entity list grouped by category with canonical links, then a "read next" link list.
-  - Collapse: the inspector drops below the center under ~1180px; the layout becomes a single column under ~820px.
-  - Both rails follow the sticky-rail, footer and scrollbox rules in §Layout principles. Without them the rails overlap the prose at narrow widths and cover the footer at the bottom of the page.
-- **First viewport:** kicker, title, italic thesis/bottom-line and the start of the body. No stat tiles.
+- **Register:** Reading (serif display + body, cream paper, terracotta accent; see `references/design.md`).
+- **Layout:** studio max-width ~`1320px`, narrow–wide–narrow so prose dominates:
+  - Left rail ~`18rem` (sticky): kicker, title hero, and context/about card.
+  - Center: prose capped at `50rem` (~75ch), anchored left of center on wide screens.
+  - Right inspector ~`18rem`: entities grouped by category with canonical links, plus "read next" links.
+  - Collapse: inspector drops below center under ~`1180px`; single column under ~`820px`. Follow all sticky-rail, footer-outside-grid, and bounded-scrollbox rules in `references/design.md` (prevents rails overlapping prose or painting over the footer).
+- **First viewport:** kicker, title, italic thesis/bottom-line, and start of body. No stat tiles.
 - **Required primitives:**
-  - Italic serif thesis/bottom-line pull-quote, left-aligned and never centered. No left-handle bar.
-  - Stacked numbered takeaways in a single column with mono numerals, never a tile grid.
-  - Claim/section cards with an arguing headline, a 1–3 sentence mechanism body and a small `Evidence:` line.
-  - **Evidence lines link to their sources.** Every source token in a claim's `Evidence:` line, and every inline entity mention with a primary source, must be an `<a href>`. When the upstream data is structured (for example, a research engine's JSON with a `url` per item), the link target must come from that data; never synthesize or infer it, and never leave a bare publication name. If an item has no URL, render plain text and say why ("primary source not in feed"). Self-check before saving: every Evidence `href` is a substring of the source data you were given, and every claim section has at least one evidence link.
-  - Right-rail entity inspector grouped by category (people, companies, orgs, concepts, …). Each row has a colored category dot, a name (canonical link if present, `↗` for external) and a one-line note. It follows the scrollbox rule in §Layout principles.
-  - Hide-sidebar toggle for reading-focus mode: a button in a dedicated `<header class="topbar">` element above the page wrapper, right-aligned via flex and separate from the search toolbar. Two `<span>` elements carry the labels "hide sidebar" / "show sidebar" (`.il-hide` shown by default, `.il-show` swapped in when hidden), and the click updates `aria-pressed`. The toggle adds `body.inspector-hidden` to the document as a global reading-mode class, not a container class, and the wide-screen grid reflows from three columns to two so the prose keeps its 50rem measure. `body.inspector-hidden .rail-right { display: none }` must live outside any wide-screen media query; otherwise the toggle does nothing at narrow viewports where the rail is in flow. This state lasts for the session only: never persist it in `localStorage`, so the sidebar is back by default on each visit.
-  - A "read next" list of source links.
-  - A per-section copy-as-prompt button, revealed on hover at each section heading, targeting the current `.html` artifact path.
-- **HTML-native ≥3:** in-text `<mark>` search with previous/next navigation; click-entity-to-open and cross-highlight; per-section copy-as-prompt; hide-sidebar reading-focus mode; section scroll-spy when a section rail is present.
-- **Search navigation:** a search that reports a match count must let the reader step through matches. Required: `↑`/`↓` buttons beside the input; a counter that shows "N of M" (current position, not only the total); a distinct style for the current match (for example `mark.current` filled with `--accent`) so it stands out from the others; Enter advances and Shift+Enter goes back; buttons disable themselves at 0–1 matches. "3 matches" with no way to reach matches 2 and 3 is broken.
-- Give each `.claim-card` a permanent unique `data-claim-id`, independent of its title or position. Export every ID, stance and verbatim note as delimited JSON, including notes without votes and explicit clears.
-- **Narrative-data sections use cards, not wide tables.** When an editorial section has 3–8 items that each carry several prose fields (for example, artifact, recipient, outcome), render them as stacked cards: a mono header (number, key and tag pill), then the prose body, then an outcome line. The editorial stage caps prose at 50rem; a 6-column table of prose data clips on wide screens with the inspector rail open, and `overflow-x: auto` inside an editorial column hides content behind horizontal scroll. The dense ops table primitive belongs in `dashboard`/`comparison`/`developer` shapes where the stage is not capped.
-- **Cross-link scroll behavior:** get the direction wrong and clicking a link throws the reader away from what they clicked.
-  - *Prose mention → entity card:* highlight both, then reveal the card by scrolling **only the inspector's own scrollbox**: `card.scrollIntoView({ block: 'nearest' })` (with the inspector as the nearest scroll container) or set `inspector.scrollTop` directly. Never scroll the document or prose, and skip the scroll when the card is already inside the inspector's visible box. Clicking a prose link must not move the prose.
-  - *Entity card → prose mention:* scroll the **document** to the first `<mark>` with `block: 'center'`, and do nothing if that mention is already in the viewport.
-  - The rule of thumb: a click scrolls *the other panel*, never the panel you clicked in.
-- **External links** open with `target="_blank" rel="noopener noreferrer"`; internal anchors stay in the same window.
-- **Avoid:** artifact-counting stat tiles; left-handle accent bars; category-label section titles; identical-tile card grids; prose measure wider than ~75ch; dashboard-style multi-column tile grids; and plain-text `Evidence:` lines when the URLs were available in the source data. A plain "per Bloomberg" line when the link was in front of you makes the artifact worse than a raw source dump that links everything.
+  - Left-aligned italic serif thesis pull-quote (never centered, no left-handle bar).
+  - Single-column stacked numbered takeaways with mono numerals (never a tile grid).
+  - Claim/section cards: arguing headline + 1–3 sentence mechanism body + small `Evidence:` line.
+  - **Hyperlinked `Evidence:` sources:** every source token in `Evidence:` and every inline entity mention with a primary source must be an `<a href>` taken verbatim from structured upstream data (never synthesized or left as bare text like "per Bloomberg"). If no URL exists, render plain text and state why ("primary source not in feed"). Pre-save check: every Evidence `href` comes from source data, and every claim has ≥1 evidence link.
+  - **Right-rail entity inspector:** grouped by category (people, companies, orgs, concepts), each row carrying a colored dot, name (canonical link + `↗` if external), and one-line note, inside a bounded scrollbox.
+  - **Hide-sidebar toggle (reading-focus mode):** button in a dedicated `<header class="topbar">` above the page wrapper (right-aligned via flex, separate from `#search-bar`), with `.il-hide` ("hide sidebar") and `.il-show` ("show sidebar") spans and updated `aria-pressed`. Adds `body.inspector-hidden` so the 3-column grid reflows to 2 columns while prose keeps `50rem`. Place `body.inspector-hidden .rail-right { display: none }` *outside* wide media queries so it works at narrow viewports too. Session-only (never persist to `localStorage`).
+  - "Read next" source link list, plus hover/focus-revealed per-section copy-as-prompt targeting the delivered `.html` basename.
+- **HTML-native ≥3:** in-text `<mark>` search with prev/next stepping; entity cross-highlight; per-section copy-as-prompt; hide-sidebar focus mode; scroll-spy/mobile contents.
+- **Search navigation:** any search showing a match count must provide `↑`/`↓` buttons (`#search-prev`/`#search-next`), `"N of M"` counter, distinct `mark.current` highlight (`--accent` fill), `Enter` (next) / `Shift+Enter` (prev), and auto-disable at 0–1 matches.
+- **Claim feedback state:** give every `.claim-card` a permanent unique `data-claim-id` independent of title or order; export all IDs, stances, and verbatim notes (including unvoted notes and explicit clears) as single-line delimited JSON.
+- **Narrative-data sections use cards, not wide tables:** for 3–8 multi-field prose items, render stacked cards (mono header + prose body + outcome), never a wide table that clips or forces horizontal scroll inside the `50rem` column (save dense ops tables for uncapped instrument shapes).
+- **Cross-link scroll direction (scroll *the other* panel, never the clicked one):**
+  - *Prose → entity card:* highlight both; scroll **only the inspector scrollbox** (`card.scrollIntoView({ block: 'nearest' })` or `inspector.scrollTop`) and no-op if already visible.
+  - *Entity card → prose:* scroll the **document** to the first `<mark>` with `block: 'center'`; no-op if already in view.
+- **Links:** external links use `target="_blank" rel="noopener noreferrer"`; internal anchors stay same-window.
+- **Avoid:** artifact-counting stat tiles, left-handle accent bars, category-label titles, identical-tile grids, prose wider than ~75ch, dashboard tile grids, and unlinked `Evidence:` citations when URLs exist in source data.

@@ -487,7 +487,7 @@
   .tag[data-tag="scaffold"]  { color: var(--note);   border-color: color-mix(in srgb, var(--note) 30%, transparent); background: color-mix(in srgb, var(--note) 8%, var(--paper-tint)); }
   .tag[data-tag="docs"]      { color: var(--muted);  }
   .tag[data-tag="philosophy"] { color: var(--accent); border-color: color-mix(in srgb, var(--accent) 30%, transparent); background: color-mix(in srgb, var(--accent) 8%, var(--paper-tint)); }
-  .tag[data-tag="insight"]   { color: var(--accent-2); border-color: color-mix(in srgb, var(--accent-2) 30%, transparent); background: color-mix(in srgb, var(--accent-2) 8%, var(--paper-tint)); }
+  .tag[data-tag="insight"]   { color: var(--warn); border-color: color-mix(in srgb, var(--warn) 30%, transparent); background: color-mix(in srgb, var(--warn) 8%, var(--paper-tint)); }
   .tag[data-tag="decision"]  { color: var(--accent); border-color: color-mix(in srgb, var(--accent) 30%, transparent); background: color-mix(in srgb, var(--accent) 8%, var(--paper-tint)); }
   .tag[data-tag="design"]    { color: var(--note);   border-color: color-mix(in srgb, var(--note) 30%, transparent); background: color-mix(in srgb, var(--note) 8%, var(--paper-tint)); }
   .tag[data-tag="spec"]      { color: var(--warn);   border-color: color-mix(in srgb, var(--warn) 30%, transparent); background: color-mix(in srgb, var(--warn) 8%, var(--paper-tint)); }
@@ -657,9 +657,47 @@
       min-height: 40px;
     }
   }
+  .skip-link {
+    position: fixed;
+    top: 0.5rem;
+    left: 0.5rem;
+    z-index: 9999;
+    padding: 0.5rem 0.9rem;
+    background: var(--ink);
+    color: var(--paper);
+    font: 600 13px/1.2 var(--font-sans);
+    text-decoration: none;
+    border-radius: 4px;
+    opacity: 0;
+    pointer-events: none;
+    transform: translateY(-120%);
+  }
+  .skip-link:focus, .skip-link:focus-visible {
+    opacity: 1;
+    pointer-events: auto;
+    transform: translateY(0);
+    outline: 2px solid var(--accent);
+    outline-offset: 2px;
+  }
+  a:focus-visible, button:focus-visible, input:focus-visible, textarea:focus-visible, .week-header:focus-visible {
+    outline: 2px solid var(--accent);
+    outline-offset: 2px;
+  }
+  @media (prefers-reduced-motion: reduce) {
+    html { scroll-behavior: auto !important; }
+    *, *::before, *::after { transition-duration: 0.01ms !important; animation-duration: 0.01ms !important; }
+  }
+  @media print {
+    :root { --paper: #fff; --paper-tint: #f7f7f7; --paper-card: #fff; --ink: #000; --ink-soft: #222; --muted: #555; --rule: #ccc; --rule-soft: #e5e5e5; --accent: #8a3a1a; }
+    body { background: #fff !important; color: #000 !important; }
+    .skip-link, .controls-bar, .copy-quote-btn, .copy-fallback-wrap { display: none !important; }
+    .page { max-width: none !important; padding: 0 !important; }
+    .event-card { break-inside: avoid; }
+  }
 </style>
 </head>
 <body>
+<a class="skip-link" href="#main-content">Skip to main content</a>
 
 <!-- ══════════════════════════════════════════
      CONTROLS BAR (sticky)
@@ -686,7 +724,7 @@
 <!-- ══════════════════════════════════════════
      PAGE HEADER
 ══════════════════════════════════════════ -->
-<div class="page">
+<div class="page" id="main-content">
   <header class="page-header">
     <p class="eyebrow">Build Log · May 2026 · render-as-html</p>
     <h1 class="page-title">From idea to one truth — a build log</h1>
@@ -1087,17 +1125,33 @@ function copyQuote(id) {
 // ══════════════════════════════════════════
 // SEARCH
 // ══════════════════════════════════════════
-document.getElementById('search-input').addEventListener('input', function() {
+const searchInputEl = document.getElementById('search-input');
+searchInputEl.addEventListener('input', function() {
   searchQuery = this.value;
   renderTimeline();
 });
+searchInputEl.addEventListener('keydown', function(e) {
+  if (e.key === 'Escape' && this.value) {
+    e.preventDefault();
+    this.value = '';
+    searchQuery = '';
+    renderTimeline();
+  }
+});
+document.addEventListener('keydown', function(e) {
+  if (e.key !== '/' || e.ctrlKey || e.metaKey || e.altKey) return;
+  const t = e.target;
+  if (t && (t.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName))) return;
+  e.preventDefault();
+  searchInputEl.focus();
+  searchInputEl.select();
+});
 
 document.getElementById('search-clear-btn').addEventListener('click', function() {
-  const input = document.getElementById('search-input');
-  input.value = '';
+  searchInputEl.value = '';
   searchQuery = '';
   renderTimeline();
-  input.focus();
+  searchInputEl.focus();
 });
 
 // ══════════════════════════════════════════

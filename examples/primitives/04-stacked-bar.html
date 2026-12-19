@@ -66,10 +66,16 @@
   .tip .tip-row { display: grid; grid-template-columns: 10px 1fr auto; gap: 6px; align-items: center; }
   .tip .tip-sw { width: 8px; height: 8px; border-radius: 1px; }
   .tip .tip-total { margin-top: 4px; padding-top: 4px; border-top: 1px solid #ffffff22; display: flex; justify-content: space-between; color: var(--paper-tint); }
+  .skip-link { position: fixed; top: .5rem; left: .5rem; z-index: 9999; padding: .45rem .8rem; background: var(--ink); color: var(--paper); font: 600 13px/1.2 var(--font-sans); text-decoration: none; border-radius: 4px; opacity: 0; pointer-events: none; transform: translateY(-120%); }
+  .skip-link:focus, .skip-link:focus-visible { opacity: 1; pointer-events: auto; transform: translateY(0); outline: 2px solid var(--accent); outline-offset: 2px; }
+  a:focus-visible, button:focus-visible, [tabindex]:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+  @media (prefers-reduced-motion: reduce) { *, *::before, *::after { transition-duration: .01ms !important; animation-duration: .01ms !important; } }
+  @media print { :root { --paper: #fff; --paper-tint: #f7f7f7; --paper-card: #fff; --ink: #000; --ink-soft: #222; --muted: #555; --rule: #ccc; --rule-soft: #e5e5e5; --accent: #8a3a1a; } body { background: #fff !important; color: #000 !important; } .skip-link, #chips { display: none !important; } .tile { break-inside: avoid; } }
 </style>
 </head>
 <body>
-<div class="stage">
+<a class="skip-link" href="#main-content">Skip to content</a>
+<div class="stage" id="main-content">
   <div class="tile">
     <div class="tile-head">
       <div class="tile-title">Auth events by outcome</div>

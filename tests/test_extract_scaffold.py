@@ -151,3 +151,15 @@ def test_unknown_shape_fails():
     assert r.stdout == ""
     assert 'unknown shape "no-such-shape"' in r.stderr
     assert "document" in r.stderr  # lists the shapes that do exist
+
+
+def test_dashboard_example_carries_scaffold_parts():
+    r = _run("dashboard", "--json")
+    assert r.returncode == 0, r.stderr
+    parts = json.loads(r.stdout)["parts"]
+    assert set(parts) == {"css", "js-clipboard"}
+    assert ":root {" in parts["css"]
+    assert "const writeClipboard" in parts["js-clipboard"]
+    for text in parts.values():
+        assert "scaffold:" not in text
+

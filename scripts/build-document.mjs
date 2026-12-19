@@ -24,6 +24,29 @@ function filterSections() {
     query.dispatchEvent(new Event('input'));
     query.focus();
   });
+  query.addEventListener('keydown', e => {
+    if (e.key === 'Escape' && query.value) {
+      e.preventDefault();
+      query.value = '';
+      query.dispatchEvent(new Event('input'));
+    }
+  });
+  document.addEventListener('keydown', e => {
+    if (e.key !== '/' || e.ctrlKey || e.metaKey || e.altKey) return;
+    const t = e.target;
+    if (t && (t.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName))) return;
+    e.preventDefault();
+    query.focus();
+    query.select();
+  });
+  const mt = document.getElementById('mobile-toc');
+  if (mt) {
+    mt.querySelectorAll('a').forEach(a => a.addEventListener('click', () => { mt.open = false; }));
+    document.addEventListener('click', e => { if (!mt.contains(e.target)) mt.open = false; });
+    document.addEventListener('keydown', e => {
+      if (mt.open && e.key === 'Escape') { mt.open = false; mt.querySelector('summary').focus(); }
+    });
+  }
   query.addEventListener('input', () => {
     const term = query.value.trim();
     reset.hidden = !query.value;
@@ -64,7 +87,7 @@ function render(spec, name) {
   if (typeof date !== 'string' || !/^\d{4}-\d\d-\d\d$/.test(date) || new Date(date).toISOString().slice(0, 10) !== date)
     throw Error('Expected date YYYY-MM-DD');
   if (!Array.isArray(sections) || !sections.length) throw Error('Missing sections');
-  const ids = new Set(['toc-nav', 'gen-timestamp', 'query', 'matches', 'clear']);
+  const ids = new Set(['toc-nav', 'gen-timestamp', 'query', 'matches', 'clear', 'mobile-toc', 'main-content']);
   const links = [];
   const content = sections.map(section => {
     const { id, paragraphs, evidence } = section;
@@ -118,13 +141,18 @@ summary { cursor:pointer; color:var(--accent); }
 </style>
 </head>
 <body>
+<a class="skip-link" href="#main-content">Skip to main content</a>
+<div class="mobile-toc-bar">
+  <span class="mt-brand">${name}</span>
+  <details class="mobile-toc" id="mobile-toc"><summary>Contents</summary><nav class="toc-pop" aria-label="Contents">${links.join('\n')}</nav></details>
+</div>
 <div class="layout">
 <aside class="toc-sidebar"><nav id="toc-nav" aria-label="Sections">${links.join('\n')}</nav></aside>
-<main class="main-content">
+<main class="main-content" id="main-content">
 <header class="doc-header"><h1 class="doc-title">${title}</h1><p>${description}</p>
 <div class="filter"><input id="query" type="search" placeholder="Filter sections" aria-label="Filter sections">
 <button type="button" id="clear" hidden>Clear</button></div>
-<output id="matches" for="query"></output></header>
+<output id="matches" for="query" aria-live="polite"></output></header>
 <nav class="toc-inline" aria-label="Sections"><ol>${links.map(link => '<li>' + link + '</li>').join('\n')}</ol></nav>
 ${content.join('\n')}
 <footer class="doc-footer"><span>${name}</span><span id="gen-timestamp"></span></footer>

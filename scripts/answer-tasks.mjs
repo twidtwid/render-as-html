@@ -2,11 +2,26 @@
 // credited only when they actually make an assertion on the named page.
 export const integrations = ['document', 'checklist', 'deck-review', 'triage-board', 'last30days', 'network-map'];
 
+function parsePromptState(text, filename) {
+  if (!text || !text.startsWith('In ' + filename + ',')) return null;
+  const lines = text.split('\n');
+  const start = lines.indexOf('BEGIN ARTIFACT STATE DATA');
+  const end = lines.indexOf('END ARTIFACT STATE DATA');
+  if (start < 1 || end !== start + 2) return null;
+  try { return JSON.parse(lines[start + 1]); } catch { return null; }
+}
+
 export const actions = {
-  dashboard({q, all, input, check}) {
-    input(q('#search'), 'network-map');
+  dashboard({q, all, input, key, win, check}) {
+    const search = q('#search');
+    win.document.body.focus();
+    key(win.document.body, '/');
+    check(win.document.activeElement === search, 'slash focuses search');
+    input(search, 'network-map');
     const rows = all('#shape-tbody tr').filter(row => row.offsetHeight);
     check(rows.length === 1 && /network-map/i.test(rows[0].textContent) && q('#row-count').textContent === '1 block', 'filtered table and count');
+    key(search, 'Escape');
+    check(search.value === '' && all('#shape-tbody tr').filter(row => row.offsetHeight).length > 1, 'escape clears search');
   },
   editorial({q, check}) {
     const tally = q('#poke-tally-text').textContent;
@@ -41,8 +56,9 @@ export const actions = {
     check(win.document.activeElement === fields[0] && fields[0].value === '2.5', 'edit without focus loss');
     function verify(label, count) {
       q('[onclick="copyRecommendation()"]').click();
+      const state = parsePromptState(q('#prompt-output').value, 'comparison.html');
       check(q('#winner-name').textContent.startsWith(label) && all('.agg-winner').length === count &&
-        q('#prompt-output').value.includes('format: ' + label), 'comparison: ' + label);
+        state && state.recommended.startsWith(label), 'comparison: ' + label);
     }
     fields.forEach(el => input(el, '0'));
     verify('No active weights', 0);
@@ -59,14 +75,16 @@ export const actions = {
   runbook({win, q, check}) {
     for (const n of [1, 2, 1]) {
       win.openStuck();
-      check(q('#stuck-textarea').value.includes('Current step: Step ' + n + ':'), 'current step ' + n);
+      const state = parsePromptState(q('#stuck-textarea').value, 'runbook.html');
+      check(state && state.currentStep.startsWith('Step ' + n + ':'), 'current step ' + n);
       win.closeStuck();
       q('#cb-1').click();
     }
     for (const id of [2,3,4,5,6,7,9,10]) q('#cb-' + id).click();
     win.openStuck();
-    check(q('#stuck-textarea').value.includes('Current step: Step 10:') &&
-      q('#stuck-textarea').value.includes('Step 7, Step 8, Step 9'), 'displayed numbers after optional step');
+    const state = parsePromptState(q('#stuck-textarea').value, 'runbook.html');
+    check(state && state.currentStep.startsWith('Step 10:') &&
+      ['Step 7', 'Step 8', 'Step 9'].every(s => state.completedSteps.includes(s)), 'displayed numbers after optional step');
   },
   'execution-log'({win, q, check}) {
     const label = q('#progress-label').textContent;
@@ -138,7 +156,8 @@ export const actions = {
     check(line.textContent === n && q('#line-ref').value.endsWith(':' + n.trim()) && q('#line-ref').offsetWidth, 'blocked line copy');
     q('.anno button').click();
     await layout();
-    check(!q('.anno .copied') && q('.anno textarea.show')?.value.includes('line:'), 'blocked finding copy');
+    const state = parsePromptState(q('.anno textarea.show')?.value, '08-diff.html');
+    check(!q('.anno .copied') && state && typeof state.line === 'string' && state.line.length > 0, 'blocked finding copy');
   },
   'log-stream'({q, win, input, check}) {
     win.eval('events[0].payload = {message:"<b>literal</b>", count:2}; render()');
