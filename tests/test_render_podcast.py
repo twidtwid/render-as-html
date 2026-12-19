@@ -49,12 +49,15 @@ def test_briefing_has_required_contract_elements(tmp_path):
     # Contract: folder-tabs with the briefing tab marked active
     assert 'class="folder-tab active"' in html
     assert 'aria-current="page"' in html
-    # Contract: theme toggle present, light-default (no body class on initial render)
+    # Contract: the shared three-way theme, set in <head> before first paint
     assert 'id="theme-toggle"' in html
-    # Contract: SVG glyphs (Unicode ☾/☀ rendered as { on iOS Safari)
-    assert "glyph-light" in html and "glyph-dark" in html
+    assert html.index("shared:theme-head:begin") < html.index("<style>") < html.index("shared:theme:begin")
+    assert ':root[data-theme="dark"]' in html and "body.dark" not in html
+    # Contract: inline SVG icons (the Unicode sun and moon render wrongly on iOS Safari)
+    assert "theme-icon" in html and "☾" not in html and "☀" not in html
     # Contract: WCAG fix — inactive folder-tab uses --ink-soft, not --muted
-    assert ".folder-tab:not(.active) { color: var(--ink-soft)" in html
+    tab = html[html.index(".folder-tab {"):]
+    assert "color: var(--ink-soft);" in tab[:tab.index("}")]
     # Contract: focus-visible outlines exist
     assert ":focus-visible" in html
 
@@ -212,7 +215,7 @@ def test_rendered_briefing_structurally_matches_canonical_example(tmp_path):
     # Allowlist: state classes toggled by JS at runtime + transcript-only chrome.
     allowed_dead = {
         # JS-toggled state classes — never present on initial render.
-        "dark", "inspector-hidden",
+        "inspector-hidden",
         # Applied by the renderer only to the current view's folder tab;
         # matched via the combined "folder-tab active" token check, but kept
         # here defensively per the plan's original allowlist.
@@ -265,7 +268,7 @@ def test_rendered_transcript_structurally_matches_canonical_example(tmp_path):
     dead = {c for c in styled_classes if c not in rendered_class_tokens}
     allowed_dead = {
         # JS-toggled state classes — never present on initial render.
-        "dark", "inspector-hidden",
+        "inspector-hidden", "speaker-filtered", "current",
         # Data-dependent: .turn .speaker.continued is emitted only when the
         # same speaker has consecutive turns; the fixture alternates speakers
         # and chapter breaks reset the speaker label.
@@ -281,28 +284,66 @@ def test_rendered_transcript_structurally_matches_canonical_example(tmp_path):
     assert not dead, f"classes styled by the transcript stylesheet but absent from rendered pair: {sorted(dead)}"
 
 
-def test_common_overrides_target_only_live_selectors(tmp_path):
-    """Every class/id selector token in COMMON_OVERRIDES must be used as an
-    actual class=/id= token somewhere in the rendered pair. An override
-    targeting nothing is graft rot. (Deliberately does NOT count a token
-    appearing inside the inline <style> as live — COMMON_OVERRIDES is itself
-    embedded there, which would make the check vacuous.)"""
+def test_page_css_is_split_and_not_duplicated(tmp_path):
+    """Both pages take the example's shared CSS once. Only the briefing takes
+    the briefing CSS, and renderer-side CSS targets live selectors only."""
     import re
     rp = _load_renderer()
     rp.main([str(FIXTURE), "-o", str(tmp_path)])
-    override_tokens = set(re.findall(r"[.#]([a-zA-Z][\w-]*)", rp.COMMON_OVERRIDES))
-    assert override_tokens, "COMMON_OVERRIDES should contain selector tokens"
+    briefing = (tmp_path / "podcast-at-a-glance.html").read_text(encoding="utf-8")
+    transcript = (tmp_path / "annotated-transcript.html").read_text(encoding="utf-8")
+    for page in (briefing, transcript):
+        assert page.count(rp.SHARED_CSS[0]) == 1 and page.count(rp.DARK_CLASS_BLOCK) == 1
+        assert page.count("#theme-toggle:focus-visible") == 1
+        assert page.count("@media (max-width: 820px) { #inspector-toggle { display: none; } }") == 1
+    assert rp.BRIEFING_CSS[0] in briefing and rp.BRIEFING_CSS[0] not in transcript
+    assert ".takeaway-tile" in briefing and ".takeaway-tile" not in transcript
+    assert not hasattr(rp, "COMMON_OVERRIDES")
 
-    live_tokens = set()
-    for name in ("podcast-at-a-glance.html", "annotated-transcript.html"):
-        page = (tmp_path / name).read_text(encoding="utf-8")
-        live_tokens |= set(
-            t for cs in re.findall(r'class="([^"]+)"', page) for t in cs.split()
-        )
-        live_tokens |= set(re.findall(r'\bid="([^"]+)"', page))
+    live = set()
+    for page in (briefing, transcript):
+        live |= set(t for cs in re.findall(r'class="([^"]+)"', page) for t in cs.split())
+        live |= set(re.findall(r'\bid="([^"]+)"', page))
+    tokens = set(re.findall(r"[.#]([a-zA-Z][\w-]*)", rp.TRANSCRIPT_CSS + rp.BRIEFING_OVERRIDES))
+    dead = tokens - live - {"continued", "inspector-hidden", "speaker-filtered", "current"}
+    assert not dead, f"renderer CSS targeting nothing in rendered output: {sorted(dead)}"
 
-    dead = override_tokens - live_tokens
-    assert not dead, f"COMMON_OVERRIDES selectors targeting nothing in rendered output: {sorted(dead)}"
+
+def test_transcript_tools_and_copy_prompts(tmp_path):
+    import re
+    rp = _load_renderer()
+    rp.main([str(FIXTURE), "-o", str(tmp_path)])
+    briefing = (tmp_path / "podcast-at-a-glance.html").read_text(encoding="utf-8")
+    transcript = (tmp_path / "annotated-transcript.html").read_text(encoding="utf-8")
+    # Tools live in the reading column, so the topbar is the same on both pages.
+    topbar = transcript[transcript.index('<header class="topbar">'):transcript.index("</header>")]
+    assert "t-search" not in topbar and 'type="search" id="t-search"' in transcript
+    assert transcript.count('class="turn"') == 6 and 'id="turn-6" data-speaker="Vikram Shah" data-ts="21:40"' in transcript
+    assert re.findall(r'<button type="button" data-speaker="([^"]+)"', transcript) == ["Mara Ito", "Vikram Shah"]
+    assert transcript.count('class="copy-quote"') == 6 and briefing.count('class="copy-quote"') == 2
+    for page, name in ((briefing, "podcast-at-a-glance.html"), (transcript, "annotated-transcript.html")):
+        assert f"const ARTIFACT = '{name}';" in page and 'id="quote-out"' in page
+        assert "writeClipboard(prompt)" in page and "stateJSON(state)" in page
+    # The examples carry the same scripts as the renderer.
+    example = (REPO / "examples" / "podcast.html").read_text(encoding="utf-8")
+    assert rp.COPY_PROMPT_JS.strip() in example and rp.BRIEFING_JS.strip() in example
+    assert rp.TRANSCRIPT_JS.strip() in (REPO / "examples" / "podcast-transcript.html").read_text(encoding="utf-8")
+
+
+def test_one_speaker_and_reserved_anchors(tmp_path):
+    pkg = json.loads(FIXTURE.read_text())
+    for turn in pkg["turns"]:
+        turn["speaker"] = "Solo <Host>"
+    pkg["chapters"][1]["anchor_id"] = "turn-2"
+    pkg["chapters"][2]["anchor_id"] = "t-search"
+    source = tmp_path / "episode.package.json"
+    source.write_text(json.dumps(pkg))
+    rp = _load_renderer()
+    assert rp.main([str(source), "-o", str(tmp_path)]) == 0
+    page = (tmp_path / "annotated-transcript.html").read_text(encoding="utf-8")
+    assert "t-speaker-clear" not in page.split("<script>")[0] and 'data-speaker="Solo &lt;Host&gt;"' in page
+    assert page.count('id="turn-2"') == 1 and page.count('id="t-search"') == 1
+    assert 'id="chapter-2"' in page and 'id="chapter-3"' in page
 
 
 def test_pages_carry_no_local_path(tmp_path):

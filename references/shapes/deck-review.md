@@ -1,120 +1,59 @@
 # Deck Review Shape Reference
 
-Load before authoring a `deck-review` artifact or changing `examples/deck-review.html`. The compact stub in `SKILL.md` is enough to pick the shape; this file holds the build detail. The review workflow carries the shape: status context, slide preview, per-slide notes and send-back export.
+Load before authoring a `deck-review` artifact or changing `examples/deck-review.html`.
 
 ## Pick this shape
 
-Use `deck-review` when the user needs a browser page for reviewing a slide deck or presentation package:
-
-- A Keynote/PPT/PDF deck plus speaker notes, presenter script, or revision memo.
-- A reviewer needs to leave comments slide by slide.
-- A deck owner needs structured feedback sent back without a collaboration platform.
-- The payload may be sensitive enough to encrypt inside the HTML file.
-
-If the source is only a prose memo about a deck, use `document` or `editorial`. If the task is to create the actual slide deck, use the presentation tooling instead of this shape.
+A reviewer comments slide by slide on a deck (Keynote, PPT or PDF plus notes, script or revision memo) and the owner gets structured feedback with no collaboration platform. The payload may need encryption in the file. A prose memo about a deck is `document` or `editorial`; making the deck itself is presentation tooling.
 
 ## Layout
 
-Use a Hybrid register:
+Hybrid register. Status: Reading register, serif headline, bounded measure. Slides: Instrument frame around a large preview, nav, talk track and notes textarea. Send-back: Instrument controls around a readable export textarea.
 
-- Status view: Reading register, serif headline and paragraphs, bounded measure.
-- Slides view: Instrument frame around a large slide preview, nav, talk track, and notes textarea.
-- Send-back view: Instrument controls around a readable export textarea.
+Topbar: deck or project title; three view controls (Status, Slides, Send it back); notes-count badge (`no notes yet`, `1 slide noted`, `n slides noted`); view counter (`Status`, `Slide 3 / 15`, `Send it back`); the shared theme toggle (Auto → Light → Dark). The slide preview keeps the deck's own colors in dark mode.
 
-Required topbar:
-
-- Deck/project title.
-- Three view controls: Status, Slides, Send it back.
-- Notes-count badge (`no notes yet`, `1 slide noted`, `n slides noted`).
-- View counter on the right (`Status`, `Slide 3 / 15`, `Send it back`).
-
-Tabs are real buttons when they switch views inside one file. Carry state with `aria-pressed` or `aria-current`; do not use ARIA tab roles unless the whole tab keyboard contract is implemented.
+View tabs are real buttons with `aria-pressed` or `aria-current`. ARIA tab roles need the whole tab keyboard contract.
 
 ## Required data
 
-Normalize the deck into this shape before rendering:
-
 ```js
 const DATA = {
-  deck: {
-    id: "review-7f43",
-    version: "Draft v4",
-    title: "Client deck review",
-    subtitle: "Draft v4 · 15 slides",
-    recipient: "Lee",
-    ownerEmail: "todd@example.com"
-  },
-  statusHtml: "<p>What changed and what needs review.</p>",
-  slides: [
-    {
-      id: "cover-28c1",
-      title: "Cover — A national services agreement",
-      time: "19s",
-      kicker: "Proposal",
-      headline: "A national services agreement",
-      body: "Decision requested this week.",
-      accent: "#8a3a1a",
-      lines: ["What the presenter says here."]
-    }
-  ]
+  deck: { id: "review-7f43", version: "Draft v4", title: "Client deck review",
+    subtitle: "Draft v4 · 15 slides", recipient: "Lee", ownerEmail: "owner@example.com" },
+  statusHtml: "<p>What changed.</p>",
+  slides: [{ id: "cover-28c1", title: "Cover", time: "19s", kicker: "Proposal",
+    headline: "A services agreement", body: "Decision this week.",
+    accent: "#8a3a1a", lines: ["What the presenter says."] }]
 };
 ```
 
-Mint an opaque deck ID once per independent review and unique slide IDs once per slide. Keep them across edits, moves and renames. Never derive them from title, filename or position. Missing or duplicate IDs block review. Set the example's session key (SKEY) per deck too.
-
-The synthetic example builds SVG from kicker, headline, body (escaped plain text) and accent (`#rrggbb` 6-hex; any other value falls back to `#8a3a1a`). For a real deck, replace that preview renderer with an image using a local embedded PNG data URL and descriptive alt text. Keep lines as an array of strings (normalize script objects to their say text before building). `statusHtml` passes through an allow-list sanitizer (`p`, `strong`, `em`, `ul`, `ol`, `li`, `br`, `b`, `i`, `h3`, `code`, `div.callout`, and `a[href^="http(s)://"]`); `script`/`style`/`template` subtrees are dropped and other tags flatten to text. Only insert trusted, escaped content into HTML and SVG. For private artifacts, make an explicit sensitivity call before deciding whether slide data can sit unencrypted in the file.
+- Mint an opaque deck ID once per independent review and a unique ID once per slide. Keep them across edits, moves and renames; never derive them from title, filename or position. Missing or duplicate IDs block review. Set the session key (SKEY) per deck too.
+- The example draws SVG from kicker, headline, body (escaped plain text) and accent (`#rrggbb`, else `#8a3a1a`). A real deck uses an embedded PNG data URL image with descriptive alt text.
+- `lines` is an array of strings. Normalize script objects to their say text first.
+- `statusHtml` passes an allow-list sanitizer: `p`, `strong`, `em`, `ul`, `ol`, `li`, `br`, `b`, `i`, `h3`, `code`, `div.callout`, `a[href^="http(s)://"]`. `script`, `style` and `template` subtrees drop; other tags flatten to text. Insert only trusted, escaped content into HTML and SVG.
+- For a private artifact, make an explicit sensitivity call before leaving slide data unencrypted.
 
 ## Optional encrypted payload
 
-Use WebCrypto for private/sensitive deck payloads:
-
-- Encrypt the payload JSON with AES-GCM 256.
-- Derive the key with PBKDF2 + SHA-256. Use a high iteration count (current examples use 200,000).
-- Embed only `{ salt, iv, ct, iters }` in the HTML.
-- Keep the passphrase in `sessionStorage` at most; never `localStorage`.
-- Only the embedded payload is encrypted. The passphrase in tab session storage, notes in local storage, the preview, clipboard and email are not protected by that encryption. Other scripts on the same origin can read browser storage.
-- Decrypt in the browser. The passphrase must not be sent to a server.
-- Show a clear locked state, an explicit passphrase form, and an error that does not reveal which part failed.
-
-Encryption does not make the payload safe to publish. If the deck cannot be shared safely with everyone who has the passphrase, do not ship it as a standalone HTML file. Keep real encrypted client payloads out of public repositories; examples must be synthetic.
+- AES-GCM 256 over the payload JSON; key from PBKDF2 + SHA-256 at a high iteration count (examples use 200,000). Embed only `{ salt, iv, ct, iters }`.
+- Decrypt in the browser. The passphrase never goes to a server and lives in `sessionStorage` at most, never `localStorage`.
+- Only the embedded payload is encrypted. The session passphrase, stored notes, preview, clipboard and email are not. Other scripts on the same origin can read browser storage.
+- Show a clear locked state, a passphrase form, and an error that does not reveal which part failed.
+- Encryption does not make a payload safe to publish. If the deck is unsafe with anyone who holds the passphrase, do not ship standalone HTML. Keep real encrypted payloads out of public repositories; examples are synthetic.
 
 ## Note recovery
 
-On unlock read `render-as-html.deck-review.notes.v2.<deck-id>` once, keyed by slide ID. Edits and clear operate on the active session first. A successful write saves the snapshot in this browser profile and origin only; local file storage may vary. Clearing affects current slides only. With blocked storage or a failed write, copy before closing or reloading: changes may disappear and earlier notes may return. A later successful edit writes the whole snapshot.
+On unlock, read `render-as-html.deck-review.notes.v2.<deck-id>` once, keyed by slide ID. Edits and clear act on the active session first. A successful write saves the whole snapshot, in this browser profile and origin only; local file storage may vary. Clearing affects current slides only. If storage is blocked or a write fails, warn the reviewer to copy before closing: changes may vanish and earlier notes may return.
 
-Never overwrite a malformed record. The Status view exposes raw recovery text, including the old title-keyed record when present. Legacy n1, n2, etc. describe the original order, not the current identity. Never attach, send or erase those notes automatically. Verify the deck and original order with the reviewer before manual transfer; stop and ask for a mapping when uncertain.
+Never overwrite a malformed record. The Status view exposes raw recovery text, including the old title-keyed record. Legacy `n1`, `n2` keys give the original order, not current identity. Never attach, send or erase those notes automatically. Verify deck and order with the reviewer before manual transfer; ask for a mapping when unsure.
 
 ## Required views
 
-### Status
+**Status** says what changed, where to focus and known constraints, as prose. No dashboard, no artifact-counting hero stats.
 
-The Status view explains what changed, what the reviewer should focus on, and any known constraints. Write it as prose, not as a dashboard, and avoid artifact-counting hero stats. A small callout works for "what this took", "since last review" or "known issue".
+**Slides** needs: a large image or SVG preview with useful `alt`; previous/next controls of stable size; dots or list navigation with a non-color-only marker on noted slides; slide title, number and optional duration; the talk track under the slide; a per-slide textarea with save status and a session-only warning when needed; left/right arrow keys except while typing. One state transition updates title, preview, script, note, markers and counter together.
 
-### Slides
-
-Required components:
-
-- Large slide image/SVG preview with useful `alt`.
-- Previous/next controls with stable dimensions.
-- Dots or list navigation; note-bearing slides get a non-color-only marker.
-- Slide title, number, and optional spoken duration.
-- Presenter script/talk track under the slide.
-- Per-slide reviewer textarea with save status and a session-only warning when necessary.
-- Keyboard navigation with left/right arrows except while typing.
-
-The slide, talk track, and textarea must stay synchronized. When a reviewer navigates, update the title, preview, script, notes value, note markers, and counter in one state transition.
-
-### Send it back
-
-Required components:
-
-- Export textarea containing a structured, human-readable notes package.
-- Email/mailto action when an owner email exists.
-- Copy action with clipboard guard and visible fallback.
-- Clear-notes action with confirmation.
-- Warning when a generated mailto URL is likely too long for common mail clients.
-
-Export format:
+**Send it back** needs: an export textarea holding a structured, readable notes package; a mailto action when an owner email exists, with a warning when the URL is likely too long for mail clients; a copy action with clipboard guard and visible fallback; clear-notes with confirmation.
 
 ```text
 <Deck title>
@@ -125,21 +64,12 @@ Slide 03 — <title>
 <reviewer note>
 ```
 
-The export is not copy-as-markdown. It is the browser-collected review state. If the artifact is also meant to round-trip back into the HTML source, add a separate copy-as-prompt control that wraps state with `BEGIN ARTIFACT STATE DATA` / `END ARTIFACT STATE DATA`.
+The export is browser-collected review state, not copy-as-markdown. To round-trip into the HTML, add a separate copy-as-prompt control that wraps state in `BEGIN ARTIFACT STATE DATA` / `END ARTIFACT STATE DATA`.
 
 ## Visual rules
 
-- The deck/project name is visible in the first viewport.
-- The slide preview should be inspectable; do not blur, crop, or shrink it into a decorative card.
-- Use restrained buttons and stable controls. Icon-only arrows are fine when the label is provided with `aria-label`.
-- Notes textareas need enough height for real comments and must not resize the page unpredictably.
-- On mobile, stack preview, script, and notes; keep nav controls reachable and avoid horizontal page overflow.
+The deck name shows in the first viewport. The preview is inspectable: never blurred, cropped or shrunk to a decorative card. Controls are stable; icon-only arrows need `aria-label`. Note textareas fit real comments and never resize the page. On mobile, stack preview, script and notes, keep nav reachable, and allow no horizontal overflow.
 
 ## Avoid
 
-- Unencrypted confidential slide data in shared/public HTML.
-- Sending notes automatically or using a remote endpoint unless the user explicitly asked for that workflow.
-- Screenshot-only review with no per-slide note binding.
-- A status page that only says "please review"; it must name what changed and what kind of feedback is needed.
-- Mailto export without copy fallback.
-- Storing passphrases or decrypted payloads in `localStorage`.
+Unencrypted confidential slides in shared HTML. Sending notes automatically or to a remote endpoint unless asked. Screenshot-only review with no per-slide notes. A status page that only says "please review". Mailto without copy fallback. Passphrases or decrypted payloads in `localStorage`.
