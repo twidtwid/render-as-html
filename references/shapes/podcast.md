@@ -1,6 +1,6 @@
 # Podcast Shape Reference
 
-Load this reference before changing `bin/render-podcast`, changing the canonical podcast examples, or generating a podcast artifact by hand. Normal artifact renders should use the compact `podcast` contract in `SKILL.md`.
+Load this reference before changing `bin/render-podcast` or the canonical podcast examples, or before generating a podcast artifact by hand. Normal artifact renders should use the compact `podcast` contract in `SKILL.md`.
 
 ## Input Contract
 
@@ -37,9 +37,9 @@ Both files must be standalone source documents:
 - They link each other through topbar folder tabs.
 - They include `<link rel="icon" href="data:,">`.
 - They emit the required summary-card metadata from the global Output contract.
-- They do not emit `og:image`, `twitter:image`, or `summary_large_image` unless a real hosted sibling thumbnail exists.
+- Omit `og:image`, `twitter:image` and `summary_large_image` unless a real hosted sibling thumbnail exists.
 - They embed the same local package JSON (episode_dir reduced to its basename) or the same public projection as `<script type="application/json" id="episode-data">...</script>`, escaping `<`, `>`, and `&` so `</script>` cannot terminate the data island.
-- The colophon footer is outside the main grid container.
+- Put the colophon footer outside the main grid container.
 
 ## Briefing Layout
 
@@ -72,10 +72,10 @@ Density is intentionally compact: card gap around `0.6rem`, card padding around 
 
 The transcript view is an instrument-style browser:
 
-- Chapter rail left, speaker-turn list right at `min-width: 821px`.
-- Single column below `821px`, with the in-flow chapter rail capped to an internal scroll area.
-- Search should bind to the turn corpus only when implemented.
-- Speaker labels are hidden on consecutive turns by the same speaker so monologues read continuously.
+- Chapter rail on the left and the speaker-turn list on the right at `min-width: 821px`.
+- Below `821px`, use a single column with the in-flow chapter rail capped to an internal scroll area.
+- Bind search to the turn corpus only when it is implemented.
+- Hide speaker labels on consecutive turns by the same speaker so monologues read continuously.
 
 Chapter rail rows must use flex layout:
 
@@ -103,7 +103,7 @@ Rules:
 - Use inline SVG moon/sun glyphs; small Unicode moon/sun glyphs rendered poorly on iOS Safari in the 2026-05-24 audit.
 - All tab links, buttons, and body links need visible `:focus-visible`.
 - Transcript must include `<h1 class="sr-only">` inside `<main>`.
-- Inactive folder-tab text uses `--ink-soft`, not `--muted`, to preserve contrast.
+- Use `--ink-soft` for inactive folder-tab text instead of `--muted` to preserve contrast.
 
 ## Scroll And Footer Invariants
 

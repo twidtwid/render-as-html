@@ -6,7 +6,7 @@ description: Create or update a designed, self-contained HTML artifact as the so
 
 # render-as-html
 
-Create designed HTML artifacts that are the files of record. The HTML is not an export layer over another canonical document; it is the thing the user reads, edits, shares, and revisits.
+Create designed HTML artifacts that are the files of record: the thing the user reads, edits, shares, and revisits.
 
 ## Artifact forms
 
@@ -29,7 +29,7 @@ Never render off a WebFetch summary. Fetch the **full source** with `curl -fsSL 
 
 ### Sharing and publish scan
 
-Publish: scan text and JSON for secrets, LAN IPs, paths and PII. Block and report types/locations only. Review `--public` podcast copies.
+Publishing: scan text and JSON for secrets, LAN IPs, paths and PII before anything goes out. Block and report types and locations only. Review `--public` podcast copies.
 
 ## The bar (read this every time)
 
@@ -114,7 +114,7 @@ Use the selected register and palette. Do not open `index.html` during normal re
 
 ### Typography
 
-Three faces, defined once:
+Three font stacks, defined once:
 
 ```
 --font-serif:   "Charter", "Iowan Old Style", "Palatino Linotype", Palatino, Georgia, "Source Serif Pro", serif;
@@ -165,25 +165,25 @@ Dark (via prefers-color-scheme):
 
 ### Anti-patterns
 
-- Three faces only. No JS framework. No CDN fonts. No copy-as-markdown.
+- Three font stacks only. No JS framework. No CDN fonts. No copy-as-markdown.
 - No left-handle accent bars. No artifact-counting hero stats. No category-label titles.
 
 ## Rendering process
 
-1. For updates preserve an independent read-only prior (`prior/review.html`). Read the existing HTML. For rendered choices and dependent settings see [edit recipes](references/edit-recipes.md).
+1. For updates, preserve an independent read-only prior (`prior/review.html`) and read the existing HTML. For rendered choices and dependent settings, see [edit recipes](references/edit-recipes.md).
 2. State reader task, registered shape ID, evidence, necessary primitives (possibly none) and how the design clears the bar. Set `data-shape` on `<html>`.
 3. Build the candidate separately with the intended basename. Inline CSS and vanilla JS. Reuse, don't retype or minify. Never slice examples by line number. For document scaffolds use `node scripts/extract-scaffold.mjs document --json` and replace `const ARTIFACT_PATH = 'document.html';` exactly once with a safely quoted basename.
 4. Apply only the delta. Preserve unrelated edits, controls and permanent IDs. HTML-escape reader text. Review headlines, dimensions, flattening and the copy loop. At 375px require no body overflow, local scroll for wide content and fields ≥16px. For ≥5,000 source words require ≥30KB.
 5. **Validate trusted candidates before replacement:** `node <this-skill-dir>/scripts/validate.mjs --against prior/review.html candidate/review.html` (omit `--against prior/review.html` for new files; add `--longform` for ≥5,000-word sources). This runs static checks then Chrome at a true 375px, including startup errors. For a podcast, pass the briefing; the transcript and its matching prior are included. Same-file baselines including symlinks and hard links fail; independent identical copies pass. Fix failures and review warnings. Reopen the candidate, verify controls, state and actual prompt targets. Replace only after validation and only if the original still matches the prior.
-6. **Publish (when asked) — og:image is part of the contract.** Generate the social card, then validate in published mode (which now *requires* og:image):
+6. **Publish (when asked) — og:image is part of the contract.** Generate the social card, then validate in published mode (which *requires* og:image):
    ```bash
    node <this-skill-dir>/bin/og-card.mjs <output.html> --inject      # writes <stem>.og.png, injects og:image/twitter:image=<stem>.og.png, twitter:card=summary_large_image
    node <this-skill-dir>/scripts/validate.mjs --published <output.html>
    # Publish only via a host preserving all required siblings and links.
    ```
    Then verify the public URLs, sibling links and served images. The source keeps `<stem>.og.png`, which is what resolves on the tailnet portal.
-7. **`open` the file** so it pops in browser when the environment allows it
-8. **Report back:** path, size, HTML-native features, and (if published) the public URL
+7. **`open` the file** in the browser when the environment allows it.
+8. **Report back:** path, size, HTML-native features, and (if published) the public URL.
 
 ## Credits
 
