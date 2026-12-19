@@ -77,7 +77,7 @@
   h1 { font-family: var(--serif); font-weight: 800; font-size: clamp(2rem, 7vw, 3rem); letter-spacing: -.022em; line-height: 1.05; margin: 0 0 .6rem; }
   .lede { font-style: italic; color: var(--ink-soft); font-size: 1.2rem; max-width: 42rem; margin: 0 0 .4rem; }
   .meta { font-family: var(--mono); font-size: .78rem; color: var(--muted); margin: 1rem 0 0; }
-  .meta b { color: var(--accent-2); }
+  .meta b { color: var(--accent); }
   hr { border: 0; border-top: 1px solid var(--rule); margin: 2.5rem 0; }
 
   .toc {
@@ -90,7 +90,7 @@
   .toc a { display: block; color: var(--ink-soft); text-decoration: none; padding: .25rem 0; border-bottom: 1px solid var(--rule-soft); }
   .toc a:hover { color: var(--accent); }
   .toc a .num { font-family: var(--mono); color: var(--muted); margin-right: .6rem; font-size: .8rem; }
-  .toc a .group { font-family: var(--mono); font-size: .7rem; color: var(--accent-2); text-transform: uppercase; letter-spacing: .08em; margin-left: .5rem; }
+  .toc a .group { font-family: var(--mono); font-size: .7rem; color: var(--accent); text-transform: uppercase; letter-spacing: .08em; margin-left: .5rem; }
   /* scroll-spy: the primitive you're reading is marked in the contents */
   .toc a.current { color: var(--accent); font-weight: 700; border-bottom-color: var(--accent); }
   .toc a[hidden] { display: none; }
@@ -125,14 +125,14 @@
   #clear-filters { display: none; font-family: var(--mono); font-size: .7rem; color: var(--accent); background: none; border: 0; cursor: pointer; padding: .42rem .3rem; min-height: 32px; }
   body.filtered #clear-filters { display: inline-block; }
   .count { font-family: var(--mono); font-size: .74rem; color: var(--muted); margin: 0 0 1rem; }
-  .count b { color: var(--accent-2); }
+  .count b { color: var(--accent); }
   section.prim[hidden] { display: none; }
   section.prim[hidden] + hr { display: none; }
   .empty { display: none; font-family: var(--sans); font-size: .95rem; color: var(--ink-soft); border: 1px dashed var(--rule); border-radius: 10px; padding: 1.6rem; text-align: center; }
   body.no-results .empty { display: block; }
 
   section.prim { margin-top: 4rem; scroll-margin-top: 1rem; }
-  section.prim .ptag { font-family: var(--mono); text-transform: uppercase; letter-spacing: .12em; font-size: .7rem; color: var(--accent-2); margin: 0 0 .35rem; }
+  section.prim .ptag { font-family: var(--mono); text-transform: uppercase; letter-spacing: .12em; font-size: .7rem; color: var(--accent); margin: 0 0 .35rem; }
   section.prim h2 { font-family: var(--serif); font-weight: 800; font-size: 1.7rem; letter-spacing: -.015em; line-height: 1.15; margin: 0 0 .4rem; }
   section.prim .blurb { color: var(--ink-soft); margin: 0 0 1.2rem; max-width: 42rem; }
 
@@ -166,7 +166,7 @@
   }
   .contract dt {
     font-family: var(--mono); font-size: .7rem;
-    color: var(--accent-2); text-transform: uppercase;
+    color: var(--accent); text-transform: uppercase;
     letter-spacing: .08em; padding-top: .15rem;
   }
   .contract dd {
