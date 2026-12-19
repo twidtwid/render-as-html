@@ -1,5 +1,6 @@
 {
   "root": ["schema", "schema_version", "bottom_line"],
+  "illo": ["src", "caption", "credit"],
   "episode": ["title", "short_title", "podcast_title", "episode_number", "duration_seconds", "published_at", "description", "bottom_line", "episode_url", "hosts", "guests"],
   "rows": {
     "takeaways": ["takeaway", "text"],

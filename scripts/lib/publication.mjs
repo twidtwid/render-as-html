@@ -158,9 +158,20 @@ function island(html, allow, label) {
       fault(label + ': #episode-data.' + key + ' holds a field outside the public contract');
     delete root[key];
   }
+  if (fields.illo && root.illo !== undefined) {
+    if (!projected(root.illo, fields.illo)
+        || !/^data:image\/(?:jpeg|png|webp);base64,[A-Za-z0-9+/=]+$/.test(String(root.illo.src || '')))
+      fault(label + ': #episode-data.illo holds a field outside the public contract');
+    delete root.illo;
+  }
   if (!projected(episode, fields.episode)) fault(label + ': #episode-data.episode holds a field outside the public contract');
   if (!projected(root, fields.root)) fault(label + ': #episode-data holds a top-level field outside the public contract');
-  const hit = sensitive(JSON.stringify(data), allow);
+  const scanObj = { ...data };
+  if (scanObj.illo && typeof scanObj.illo === 'object') {
+    const { src: _src, ...rest } = scanObj.illo;
+    scanObj.illo = rest;
+  }
+  const hit = sensitive(JSON.stringify(scanObj), allow);
   if (hit) fault(label + ': #episode-data: ' + hit.replace(/ near line \d+$/, ''));
   return data;
 }
