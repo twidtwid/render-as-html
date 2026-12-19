@@ -188,6 +188,7 @@ Treat generated HTML as sensitive. It can embed private report text, file paths,
 
 ## Credits
 
+- Editorial mascot illustrations & character system: [illo](https://github.com/tmchow/illo-skill) ([illo-skill.com](https://illo-skill.com)) by Trevin Chow
 - HTML-artifact framing and copy-as-prompt pattern: [@trq212](https://x.com/trq212), ["The Unreasonable Effectiveness of HTML"](https://x.com/trq212/status/2052809885763747935)
 - Content-matched-shapes idea: [clockless-org/html-anything](https://github.com/clockless-org/html-anything)
 

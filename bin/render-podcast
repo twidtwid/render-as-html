@@ -1254,12 +1254,7 @@ def render_briefing(package_path: Path, pkg: dict | None = None, style_block: st
     illo_css = ""
     if illo:
         alt = esc(illo["caption"] or f"Editorial illustration for {title}")
-        cap_parts = []
-        if illo["caption"]:
-            cap_parts.append(f"<span>{esc(illo['caption'])}</span>")
-        if illo["credit"]:
-            cap_parts.append(f'<span class="illo-credit">{esc(illo["credit"])}</span>')
-        figcap = f'\n      <figcaption>{"".join(cap_parts)}</figcaption>' if cap_parts else ""
+        figcap = f'\n      <figcaption><span>{esc(illo["caption"])}</span></figcaption>' if illo["caption"] else ""
         illo_html = f'''
       <figure class="card hero-illo">
         <img src="{esc(illo["src"])}" alt="{alt}" loading="lazy">{figcap}
@@ -1270,7 +1265,6 @@ def render_briefing(package_path: Path, pkg: dict | None = None, style_block: st
             ".hero-illo { margin: 0; padding: 12px; align-self: start; background: var(--paper-card); border: 1px solid var(--rule); border-radius: 8px; }\n"
             ".hero-illo img { display: block; width: auto; max-width: 100%; height: auto; max-height: 400px; margin: 0 auto; border-radius: 6px; border: 1px solid var(--rule-soft); }\n"
             ".hero-illo figcaption { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; flex-wrap: wrap; padding: 10px 4px 2px; font-family: var(--font-serif); font-style: italic; font-size: 0.9rem; color: var(--ink-soft); }\n"
-            ".hero-illo .illo-credit { font-family: var(--font-mono); font-style: normal; font-size: 0.72rem; letter-spacing: 0.08em; text-transform: uppercase; color: var(--muted); }\n"
             "</style>"
         )
 

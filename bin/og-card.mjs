@@ -526,10 +526,9 @@ export function buildCardHtml(html, { theme = 'light' } = {}) {
         <div class="art-img-wrap">
           <img src="${artwork.src}" alt="" />
         </div>
-        ${(artwork.caption || artwork.credit) ? `
+        ${artwork.caption ? `
           <div class="art-cap">
-            ${artwork.caption ? `<div class="art-cap-text">${esc(artwork.caption)}</div>` : ''}
-            ${artwork.credit ? `<div class="art-credit">${esc(artwork.credit)}</div>` : ''}
+            <div class="art-cap-text">${esc(artwork.caption)}</div>
           </div>` : ''}
       </div>`;
   } else if (l30 && l30.sources.length >= 2) {
@@ -781,13 +780,6 @@ h1{
   -webkit-line-clamp:2;
   -webkit-box-orient:vertical;
   overflow:hidden;
-}
-.art-credit{
-  font-family:ui-monospace,"SF Mono",Menlo,monospace;
-  font-size:11.5px;
-  letter-spacing:.08em;
-  text-transform:uppercase;
-  color:${muted};
 }
 .panel-card{
   background:${paperCard};

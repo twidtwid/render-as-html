@@ -601,7 +601,7 @@ def test_hero_illo_renders_safe_data_uri_and_rejects_svg_or_remote(tmp_path):
     assert 'class="card hero-illo"' in briefing
     assert safe_src in briefing
     assert "An instrument on the desk." in briefing
-    assert "illo · riso" in briefing
+    assert "illo-credit" not in briefing
 
     # Published lint must also accept a public podcast pair carrying a safe illo.
     import shutil
