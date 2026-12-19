@@ -421,7 +421,7 @@ TRANSCRIPT_JS = r"""
   const next = document.getElementById('t-next');
   const clear = document.getElementById('t-clear');
   const chips = Array.from(document.querySelectorAll('.t-tools [data-speaker]'));
-  const allSpeakers = document.getElementById('t-speaker-clear');
+  const allSpeakers = document.querySelector('[data-speaker-clear]');
   let marks = [], at = -1, speaker = null;
 
   function show(index) {
@@ -742,7 +742,7 @@ def render_transcript(package_path: Path, pkg: dict | None = None, style_block: 
         )
         speaker_row = (
             '<div class="t-row" role="group" aria-label="Filter by speaker"><span class="t-lbl">Speaker</span>'
-            f'{chips}<button type="button" id="t-speaker-clear" hidden>× all speakers</button></div>'
+            f'{chips}<button type="button" id="t-speaker-clear" data-speaker-clear hidden>× all speakers</button></div>'
         )
     tools = (
         '<div class="t-tools"><div class="t-row" role="search">'

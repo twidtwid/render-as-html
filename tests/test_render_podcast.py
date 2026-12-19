@@ -331,6 +331,8 @@ def test_transcript_tools_and_copy_prompts(tmp_path):
 
 
 def test_one_speaker_and_reserved_anchors(tmp_path):
+    import shutil
+    import subprocess
     pkg = json.loads(FIXTURE.read_text())
     for turn in pkg["turns"]:
         turn["speaker"] = "Solo <Host>"
@@ -344,6 +346,16 @@ def test_one_speaker_and_reserved_anchors(tmp_path):
     assert "t-speaker-clear" not in page.split("<script>")[0] and 'data-speaker="Solo &lt;Host&gt;"' in page
     assert page.count('id="turn-2"') == 1 and page.count('id="t-search"') == 1
     assert 'id="chapter-2"' in page and 'id="chapter-3"' in page
+    node = shutil.which("node")
+    if node:
+        for name in ("podcast-at-a-glance.html", "annotated-transcript.html"):
+            lint = subprocess.run(
+                [node, "scripts/lint-artifact.mjs", str(tmp_path / name)],
+                cwd=REPO,
+                capture_output=True,
+                text=True,
+            )
+            assert lint.returncode == 0, f"{name}: {lint.stdout}{lint.stderr}"
 
 
 def test_pages_carry_no_local_path(tmp_path):
