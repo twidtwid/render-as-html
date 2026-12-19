@@ -2,8 +2,8 @@
 
 Load before implementing or changing the line-chart primitive. The reference implementation is `examples/primitives/11-line-chart.html`.
 
-- **Pick when:** 2–4 series share one unit and one ordered axis (time, version, load step) across ≥8 points, and the *shape* is the signal: trend, gap between series, or the point where a line crosses a limit. Classic cases: p50/p95/p99 latency, cost per day by tier, error rate before and after a release.
-- **Do not pick when:** there are ≤6 points (use `bar`), the series have different units (two charts, never two y-axes), parts sum to a whole (`stacked-bar`), or one number with a trend is the subject (`sparkline`). More than 4 lines is a tangle: split or filter first.
+- **Pick when:** 2–5 series share one unit and one ordered axis (time, version, load step) across ≥8 points, and the *shape* is the signal: trend, gap between series, or the point where a line crosses a limit. Classic cases: p50/p95/p99 latency, cost per day by tier, error rate before and after a release.
+- **Do not pick when:** there are ≤6 points (use `bar`), the series have different units (two charts, never two y-axes), parts sum to a whole (`stacked-bar`), or one number with a trend is the subject (`sparkline`). More than 5 lines is a tangle: split or filter first.
 - **Required:**
   - Label both axes with units, draw horizontal gridlines, and start a magnitude axis at zero. State direction-of-good in the header.
   - Carry series identity by **stroke style and marker shape** as well as color (solid + circle, dashed + square, dotted + triangle). The legend shows the same stroke and marker.

@@ -414,10 +414,12 @@ h1 {
 .stop-card[data-decision="keep"] { border-left-color: var(--ok); }
 .stop-card[data-decision="swap"] { border-left-color: var(--warn); }
 .stop-card[data-decision="cut"] {
+  border-style: dashed;
   border-left-color: var(--muted);
-  opacity: 0.62;
   background: var(--paper-tint);
 }
+.chip[hidden] { display: none; }
+.filter-label, .filter-summary, .copy-feedback { color: var(--ink-soft); }
 
 .stop-top {
   display: flex;
@@ -830,8 +832,8 @@ h1 {
     </div>
     <div class="metric-card">
       <div class="metric-label">Scheduled Time</div>
-      <div class="metric-val" id="m-hours">21.3 hrs</div>
-      <div class="metric-sub" id="m-avg">avg 5.3 hrs / day</div>
+      <div class="metric-val" id="m-hours">22.4 hrs</div>
+      <div class="metric-sub" id="m-avg">avg 5.6 hrs / day</div>
     </div>
     <div class="metric-card">
       <div class="metric-label">Booking Coverage</div>
@@ -855,11 +857,11 @@ h1 {
   <section class="controls" aria-label="Filter itinerary stops">
     <div class="filter-row" role="tablist" aria-label="Filter by day">
       <span class="filter-label">Day</span>
-      <button class="chip day-chip" type="button" role="tab" data-day="all" aria-selected="true">All Days</button>
-      <button class="chip day-chip" type="button" role="tab" data-day="1" aria-selected="false">Day 1 · Higashiyama</button>
-      <button class="chip day-chip" type="button" role="tab" data-day="2" aria-selected="false">Day 2 · Kitayama</button>
-      <button class="chip day-chip" type="button" role="tab" data-day="3" aria-selected="false">Day 3 · Naoshima</button>
-      <button class="chip day-chip" type="button" role="tab" data-day="4" aria-selected="false">Day 4 · Benesse</button>
+      <button class="chip day-chip" type="button" role="tab" data-day="all" aria-selected="true" tabindex="0">All Days</button>
+      <button class="chip day-chip" type="button" role="tab" data-day="1" aria-selected="false" tabindex="-1">Day 1 · Higashiyama</button>
+      <button class="chip day-chip" type="button" role="tab" data-day="2" aria-selected="false" tabindex="-1">Day 2 · Kitayama</button>
+      <button class="chip day-chip" type="button" role="tab" data-day="3" aria-selected="false" tabindex="-1">Day 3 · Naoshima</button>
+      <button class="chip day-chip" type="button" role="tab" data-day="4" aria-selected="false" tabindex="-1">Day 4 · Benesse</button>
     </div>
     <div class="filter-row" role="group" aria-label="Filter by booking status">
       <span class="filter-label">Status</span>
@@ -1055,6 +1057,11 @@ function formatYen(n) {
 
 function invalidateCopyFallback() {
   copyGen++;
+  const btn = document.getElementById('copy-btn');
+  if (btn) {
+    clearTimeout(btn._copyTimer);
+    if (btn.dataset.origLabel) btn.textContent = btn.dataset.origLabel;
+  }
   const wrap = document.getElementById('fallback-wrap');
   if (wrap) wrap.classList.remove('visible');
   const fb = document.getElementById('copy-feedback');
@@ -1245,12 +1252,31 @@ function buildExportPrompt() {
 }
 
 function bindEvents() {
-  document.querySelectorAll('.day-chip').forEach(btn => {
-    btn.addEventListener('click', () => {
-      activeDay = btn.dataset.day;
-      document.querySelectorAll('.day-chip').forEach(b => b.setAttribute('aria-selected', String(b === btn)));
-      invalidateCopyFallback();
-      updateMetricsAndFilters();
+  const dayTabs = [...document.querySelectorAll('.day-chip')];
+  const activateDayTab = (btn, moveFocus = false) => {
+    activeDay = btn.dataset.day;
+    dayTabs.forEach(b => {
+      const on = b === btn;
+      b.setAttribute('aria-selected', String(on));
+      b.tabIndex = on ? 0 : -1;
+    });
+    if (moveFocus) btn.focus();
+    invalidateCopyFallback();
+    updateMetricsAndFilters();
+  };
+  dayTabs.forEach((btn, idx) => {
+    btn.addEventListener('click', () => activateDayTab(btn));
+    btn.addEventListener('keydown', e => {
+      const next = {
+        ArrowRight: (idx + 1) % dayTabs.length,
+        ArrowLeft: (idx - 1 + dayTabs.length) % dayTabs.length,
+        Home: 0,
+        End: dayTabs.length - 1,
+      }[e.key];
+      if (next !== undefined) {
+        e.preventDefault();
+        activateDayTab(dayTabs[next], true);
+      }
     });
   });
 

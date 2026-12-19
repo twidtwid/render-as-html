@@ -185,11 +185,20 @@
   }
 
   function pin(i) {
+    const prev = state.pinned;
     state.pinned = i === state.pinned ? null : i;
     draw();
-    if (i !== null) svg.querySelectorAll('.bar')[i].focus();
+    const restore = i !== null ? i : prev;
+    if (restore !== null) svg.querySelectorAll('.bar')[restore]?.focus();
   }
-  document.addEventListener('keydown', e => { if (e.key === 'Escape' && state.pinned !== null) { state.pinned = null; draw(); } });
+  document.addEventListener('keydown', e => {
+    if (e.key === 'Escape' && state.pinned !== null) {
+      const prev = state.pinned;
+      state.pinned = null;
+      draw();
+      svg.querySelectorAll('.bar')[prev]?.focus();
+    }
+  });
   const views = { bridge: document.getElementById('view-bridge'), delta: document.getElementById('view-delta') };
   for (const [view, button] of Object.entries(views)) button.addEventListener('click', () => {
     state.view = view;

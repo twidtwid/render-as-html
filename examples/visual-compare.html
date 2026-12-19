@@ -472,7 +472,12 @@ h1 {
 }
 .cand-card[hidden] { display: none; }
 .cand-card[data-decision="keep"] { border-color: var(--ok); }
-.cand-card[data-decision="reject"] { opacity: 0.68; }
+.cand-card[data-decision="reject"] {
+  border-style: dashed;
+  background: var(--paper-tint);
+}
+.cand-card[data-decision="reject"] .cand-art-btn { opacity: 0.72; }
+.chip[hidden] { display: none; }
 .cand-card[data-favorite="true"] { box-shadow: inset 0 0 0 2px var(--accent-2); }
 
 .cand-art-btn {
@@ -589,7 +594,7 @@ h1 {
 .act-btn[data-action="keep"][aria-pressed="true"] {
   background: var(--ok);
   border-color: var(--ok);
-  color: #faf6ef;
+  color: var(--paper);
 }
 .act-btn[data-action="reject"][aria-pressed="true"] {
   background: var(--ink);
@@ -1039,7 +1044,7 @@ const CANDIDATES = [
   <text x="52" y="226" font-family="ui-sans-serif, system-ui, sans-serif" font-size="15" fill="#c9c3b6">Interactive self-contained HTML as the file of record.</text>
   <line x1="52" y1="266" x2="588" y2="266" stroke="#38332b" stroke-width="1.5"></line>
   <text x="52" y="298" font-family="ui-monospace, SF Mono, Menlo, monospace" font-size="12" font-weight="700" fill="#f0eee8">SPECIMEN 02 · DARK GROUND</text>
-  <text x="588" y="298" text-anchor="end" font-family="ui-monospace, SF Mono, Menlo, monospace" font-size="12" fill="#9a948a">15 SHAPES · 10 PRIMITIVES</text>
+  <text x="588" y="298" text-anchor="end" font-family="ui-monospace, SF Mono, Menlo, monospace" font-size="12" fill="#9a948a">16 SHAPES · 15 PRIMITIVES</text>
 </svg>`,
   },
   {
@@ -1127,6 +1132,11 @@ function escapeHtml(s) {
 
 function invalidateCopyFallback() {
   copyGen++;
+  const btn = document.getElementById('copy-btn');
+  if (btn) {
+    clearTimeout(btn._copyTimer);
+    if (btn.dataset.origLabel) btn.textContent = btn.dataset.origLabel;
+  }
   const wrap = document.getElementById('fallback-wrap');
   if (wrap) wrap.classList.remove('visible');
   const fb = document.getElementById('copy-feedback');
@@ -1287,8 +1297,11 @@ function closeLightbox() {
   const dlg = document.getElementById('lightbox');
   if (typeof dlg.close === 'function' && dlg.open) dlg.close();
   else dlg.removeAttribute('open');
-  if (lightboxTrigger && typeof lightboxTrigger.focus === 'function') {
+  if (lightboxTrigger && lightboxTrigger.isConnected && !lightboxTrigger.closest('[hidden]') && typeof lightboxTrigger.focus === 'function') {
     lightboxTrigger.focus();
+  } else {
+    const fallback = document.querySelector('#gallery-grid .cand-card:not([hidden]) .cand-art-btn') || document.querySelector('.filter-chip');
+    if (fallback) fallback.focus();
   }
 }
 

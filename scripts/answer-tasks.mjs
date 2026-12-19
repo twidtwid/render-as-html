@@ -242,6 +242,9 @@ export const actions = {
     check(q('#monthly').textContent !== base, 'scenario preset updates monthly total');
     input(q('#agents'), '24');
     check(q('#agents-value').value === '24', 'slider syncs numeric input');
+    input(q('#agents-value'), '999');
+    check(q('#agents-value').value === '80' && q('#agents').value === '80', 'out-of-range numeric input clamps both controls');
+    input(q('#agents'), '24');
     q('#copy-prompt').click();
     await layout();
     const state = parsePromptState(q('#prompt-output').value, 'calculator.html');
@@ -249,10 +252,13 @@ export const actions = {
     q('#reset').click();
     check(q('#monthly').textContent === base, 'reset restores baseline');
   },
-  async itinerary({q, check, layout}) {
+  async itinerary({q, key, check, layout}) {
     const beforeSpend = q('#m-spend').textContent;
-    q('button[data-day="2"]').click();
-    check(q('button[data-day="2"]').getAttribute('aria-selected') === 'true', 'filter itinerary to Day 2');
+    check(q('#clear-filters').offsetWidth === 0, 'clear-filters hidden when unfiltered');
+    const allTab = q('button[data-day="all"]');
+    allTab.focus();
+    key(allTab, 'ArrowRight');
+    check(q('button[data-day="1"]').getAttribute('aria-selected') === 'true' && q('#clear-filters').offsetWidth > 0, 'ArrowRight selects Day 1 tab and shows clear-filters');
     q('button[data-day="all"]').click();
     const cutBtn = q('button.dec-btn[data-choice="cut"]');
     cutBtn.click();

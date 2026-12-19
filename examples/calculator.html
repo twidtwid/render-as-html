@@ -397,12 +397,17 @@ for (const slider of controls) {
   });
   number.addEventListener('input', () => {
     invalidateCopy();
-    // Allow a temporary empty field while replacing a number. The range
-    // normalizes fractional and out-of-bounds edits to the nearest valid step.
+    // Allow a temporary empty field while replacing a number. Clamp out-of-range
+    // or non-step values immediately so the displayed field matches the model.
     if (!Number.isFinite(number.valueAsNumber)) return;
     slider.value = number.value;
+    if (number.valueAsNumber < Number(slider.min) || number.valueAsNumber > Number(slider.max)
+        || String(number.valueAsNumber) !== slider.value) {
+      number.value = slider.value;
+    }
     render();
   });
+  number.addEventListener('change', () => { number.value = slider.value; });
   number.addEventListener('blur', () => { number.value = slider.value; });
 }
 presetButtons.forEach(btn => btn.addEventListener('click', () => applyPreset(btn.dataset.scenario)));
