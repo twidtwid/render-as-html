@@ -184,3 +184,90 @@ def test_partial_metadata_and_published_lint(tmp_path):
     assert lint().returncode == 0
     f.write_text(f.read_text().replace("</head>", '<script id="episode-data" type="application/json">{}</script></head>'))
     assert lint().returncode == 1
+
+
+def _build_card_html(html: str, theme: str = "light") -> str:
+    script = (
+        "import { buildCardHtml } from './bin/og-card.mjs';\n"
+        "const chunks = [];\n"
+        "for await (const c of process.stdin) chunks.push(c);\n"
+        "const html = Buffer.concat(chunks).toString('utf8');\n"
+        "process.stdout.write(buildCardHtml(html, { theme: process.argv[1] }));\n"
+    )
+    r = subprocess.run(
+        [NODE, "--input-type=module", "-e", script, theme],
+        input=html,
+        cwd=REPO,
+        capture_output=True,
+        text=True,
+        check=True,
+    )
+    return r.stdout
+
+
+def test_build_card_html_podcast_illo_and_rejects_unsafe_art():
+    fake_jpg = "data:image/jpeg;base64," + ("A" * 5000)
+    payload = (
+        '{"episode":{"short_title":"Brain Health Deep Dive","podcast_title":"Science Pod",'
+        '"guests":["Dr. Jane Doe"],"hosts":["Host Name"],"duration_seconds":4920,'
+        '"published_at":"2026-12-17"},'
+        f'"illo":{{"src":"{fake_jpg}","caption":"Clean the air and sleep well.","credit":"illo · riso"}}}}'
+    )
+    doc = (
+        '<!doctype html><html lang="en"><head>'
+        '<title>Fallback Title</title>'
+        '<meta property="og:title" content="Brain Health Deep Dive">'
+        '<meta property="og:description" content="Tactical interventions for longevity.">'
+        '<meta property="og:site_name" content="Science Pod">'
+        '</head><body>'
+        f'<script id="episode-data" type="application/json">{payload}</script>'
+        '</body></html>'
+    )
+    card = _build_card_html(doc)
+    assert "Podcast Briefing" in card
+    assert "1h 22m" in card
+    assert "2026-12-17" in card
+    assert "with Dr. Jane Doe" in card
+    assert f'src="{fake_jpg}"' in card
+    assert "Clean the air and sleep well." in card
+    assert "illo · riso" in card
+    assert "https://" not in card and "http://" not in card
+
+    # SVG and remote URLs must NEVER be embedded in card artwork.
+    svg_doc = doc.replace(fake_jpg, "data:image/svg+xml;base64," + ("B" * 5000))
+    assert "data:image/svg+xml" not in _build_card_html(svg_doc)
+    remote_doc = doc.replace(fake_jpg, "https://evil.example/art.png")
+    assert "https://evil.example" not in _build_card_html(remote_doc)
+
+
+def test_build_card_html_shapes_extract_real_signals():
+    pod_card = _build_card_html((REPO / "examples/podcast.html").read_text())
+    assert "Key Takeaways" in pod_card
+    assert "Files of Record" in pod_card
+    assert "47 min" in pod_card
+
+    l30_card = _build_card_html((REPO / "examples/last30days.html").read_text())
+    assert "Source Signal" in l30_card
+    assert "31 items" in l30_card
+    assert "Nov 14 to Dec 14, 2026" in l30_card
+    assert "Polymarket" in l30_card
+
+    doc_card = _build_card_html((REPO / "examples/document.html").read_text())
+    assert "Inside" in doc_card
+    assert "6 sections" in doc_card
+
+    dash_card = _build_card_html((REPO / "examples/dashboard.html").read_text())
+    assert "Dashboard" in dash_card
+    assert "ui-sans-serif" in dash_card
+
+    dark_card = _build_card_html((REPO / "examples/document.html").read_text(), theme="dark")
+    assert "#1a1815" in dark_card
+
+
+def test_theme_flag_validation_never_runs_chrome(tmp_path):
+    fixture = _fixture_with_twitter_card(tmp_path)
+    bad = _run(str(fixture), "--theme", "sepia", env={"OG_CARD_CHROME": "/nonexistent/browser"})
+    assert bad.returncode == 2
+    assert "usage" in bad.stderr.lower()
+    good = _run(str(fixture), "--theme", "dark", "--no-screenshot", "--inject")
+    assert good.returncode == 0, good.stderr
