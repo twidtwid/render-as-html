@@ -70,7 +70,7 @@ await assert.rejects(writeClipboard('text'), /denied/);
 def test_drift_and_invalid_markers(tmp_path):
     for folder in ["contracts", "examples", "bin", "scripts", "references"]:
         shutil.copytree(ROOT / folder, tmp_path / folder)
-    for file in ["SKILL.md", "index.html"]:
+    for file in ["SKILL.md", "DESIGN.md", "AGENTS.md", "index.html", "llms.txt", "llms-full.txt"]:
         shutil.copyfile(ROOT / file, tmp_path / file)
 
     def sync(*args):

@@ -1,0 +1,72 @@
+# render-as-html
+
+> Self-contained HTML artifact design system and agent skill (v3.0.0). 16 page shapes, 15 canonical chart/table primitives, zero external network requests, and single-line JSON copy-as-prompt round-trips.
+
+Agents rendering an HTML artifact should read `SKILL.md` first, route structured inputs with `node scripts/route.mjs`, load only the matching `references/` contract on demand, and validate candidates with `node scripts/validate.mjs`. Agents contributing to this repository should read `AGENTS.md`.
+
+## Core Entry Points
+
+- [SKILL.md](https://twidtwid.github.io/render-as-html/SKILL.md): Primary skill instructions — reader-task shape picker, primitive picker, design tokens, copy-as-prompt protocol, and validation workflow.
+- [DESIGN.md](https://twidtwid.github.io/render-as-html/DESIGN.md): Canonical light/dark palette tokens, typography registers, and spacing specifications.
+- [AGENTS.md](https://twidtwid.github.io/render-as-html/AGENTS.md): Repository contributor instructions for coding agents — single sources of truth, verification commands, and test invariants.
+- [README.md](https://twidtwid.github.io/render-as-html/README.md): Human overview, installation commands, architecture diagram, and CLI usage.
+- [llms-full.txt](https://twidtwid.github.io/render-as-html/llms-full.txt): Full concatenated Markdown specification (SKILL.md, DESIGN.md, AGENTS.md, and all reference contracts) for single-fetch ingestion.
+
+## Machine-Readable Contracts
+
+- [contracts/shapes.json](https://twidtwid.github.io/render-as-html/contracts/shapes.json): Canonical registry of all 16 page shapes (id, reader task, pickWhen, register, requiredFeatures, gold example, reference).
+- [contracts/primitives.json](https://twidtwid.github.io/render-as-html/contracts/primitives.json): Canonical registry of all 15 chart and table primitives (id, pickWhen, requiredFeatures, gold example, reference).
+- [contracts/public-sensitivity.json](https://twidtwid.github.io/render-as-html/contracts/public-sensitivity.json): Publish-time sensitivity rules (local paths, private/tailnet networks, URL credentials, secret formats, PII warnings).
+- [contracts/podcast-public.json](https://twidtwid.github.io/render-as-html/contracts/podcast-public.json): Reviewed public field allow-list for `bin/render-podcast --public`.
+
+## Page Shapes (16)
+
+- [dashboard](https://twidtwid.github.io/render-as-html/examples/dashboard.html): Task `filter records` (instrument register) — Network scans, system reports, device lists, ops data — anything tabular with categories that benefit from filtering.
+- [document](https://twidtwid.github.io/render-as-html/examples/document.html): Task `consult prose` (reading register) — Plans, specs, technical briefings, brainstorms, meeting notes — prose-heavy reference docs read paragraph-to-paragraph.
+- [timeline](https://twidtwid.github.io/render-as-html/examples/timeline.html): Task `trace dates` (reading register) — Dated logs, diaries, retrospectives, project histories, trip journals.
+- [runbook](https://twidtwid.github.io/render-as-html/examples/runbook.html): Task `execute steps` (instrument register) — Disaster recovery, deploy guides, machine rebuilds — sequential procedure being executed not read.
+- [comparison](https://twidtwid.github.io/render-as-html/examples/comparison.html): Task `compare options` (instrument register) — X vs Y vs Z decision matrices, model comparisons, vendor pickers.
+- [network-map](https://twidtwid.github.io/render-as-html/examples/network-map.html): Task `trace connections` (instrument register) — People/relationships, brain backlinks, dependencies — connections matter.
+- [triage-board](https://twidtwid.github.io/render-as-html/examples/triage-board.html): Task `assign buckets` (instrument register) — Bucketing items into 3–5 columns (Now/Next/Later/Cut), inbox triage, GTD reorg.
+- [developer](https://twidtwid.github.io/render-as-html/examples/developer.html): Task `review code` (instrument register) — PR writeups, code review, explain this code — annotated diff with severity findings.
+- [editorial](https://twidtwid.github.io/render-as-html/examples/editorial.html) ([contract](https://twidtwid.github.io/render-as-html/references/shapes/editorial.md)): Task `weigh an argument` (reading register) — Article summaries, essays, roundups, and argument-driven long-form where the reader absorbs claims, entities, and sources.
+- [execution-log](https://twidtwid.github.io/render-as-html/examples/execution-log.html) ([contract](https://twidtwid.github.io/render-as-html/references/shapes/execution-log.md)): Task `monitor progress` (instrument register) — Live or snapshot execution telemetry — branch status, plan progress, event stream, observed state.
+- [deck-review](https://twidtwid.github.io/render-as-html/examples/deck-review.html) ([contract](https://twidtwid.github.io/render-as-html/references/shapes/deck-review.md)): Task `approve slides` (hybrid register) — Slide deck review/approval surfaces — status memo, slide preview, per-slide notes, send-back workflow.
+- [podcast](https://twidtwid.github.io/render-as-html/examples/podcast.html) ([contract](https://twidtwid.github.io/render-as-html/references/shapes/podcast.md)): Task `explore an episode` (hybrid register) — A podcast episode rendered as a briefing alongside a transcript browser.
+- [last30days](https://twidtwid.github.io/render-as-html/examples/last30days.html) ([contract](https://twidtwid.github.io/render-as-html/references/shapes/last30days.md)): Task `review research` (reading register) — A finished /last30days research run rendered as a brief — stories with pulled quotes, source filter, odds, evidence table.
+- [calculator](https://twidtwid.github.io/render-as-html/examples/calculator.html): Task `model scenarios` (instrument register) — Budgets, pricing models, cost estimators, capacity sizing — tuning sliders/assumptions to see totals move live.
+- [itinerary](https://twidtwid.github.io/render-as-html/examples/itinerary.html): Task `plan days` (hybrid register) — Trips, conference schedules, multi-day plans — time blocks, booking status, transit legs, budget rollups, keep/swap decisions.
+- [visual-compare](https://twidtwid.github.io/render-as-html/examples/visual-compare.html): Task `pick visuals` (hybrid register) — Design critiques, mockups, illustration rolls, before/after visual options — side-by-side comparison, wipe slider, lightbox zoom, keep/reject.
+
+## Canonical Primitives (15)
+
+- [donut](https://twidtwid.github.io/render-as-html/references/primitives/donut.md) ([example](https://twidtwid.github.io/render-as-html/examples/primitives/01-donut.html)): Pick when 2–5 mutually-exclusive categories where proportion-at-a-glance beats absolute counts.
+- [bar](https://twidtwid.github.io/render-as-html/references/primitives/bar.md) ([example](https://twidtwid.github.io/render-as-html/examples/primitives/02-bar.html)): Pick when ≤12 items where order matters and a single magnitude per item is the signal.
+- [sparkline](https://twidtwid.github.io/render-as-html/references/primitives/sparkline.md) ([example](https://twidtwid.github.io/render-as-html/examples/primitives/03-sparkline.html)): Pick when 2–4 hero metrics where each metric is the subject; current value + recent-trend shape is the one-glance read.
+- [stacked-bar](https://twidtwid.github.io/render-as-html/references/primitives/stacked-bar.md) ([example](https://twidtwid.github.io/render-as-html/examples/primitives/04-stacked-bar.html)): Pick when categories sum to a meaningful whole each period; 7–30 periods.
+- [topology](https://twidtwid.github.io/render-as-html/references/primitives/topology.md) ([example](https://twidtwid.github.io/render-as-html/examples/primitives/05-topology.html)): Pick when connections are the point and node count is ≤30.
+- [dense-ops-table](https://twidtwid.github.io/render-as-html/references/primitives/dense-ops-table.md) ([example](https://twidtwid.github.io/render-as-html/examples/primitives/06-table-ops.html)): Pick when flat list of records keyed by an identifier; ≥6 rows; filter/sort is the central interaction.
+- [comparison-matrix](https://twidtwid.github.io/render-as-html/references/primitives/comparison-matrix.md) ([example](https://twidtwid.github.io/render-as-html/examples/primitives/07-table-comparison.html)): Pick when X vs Y vs Z decision matrix with shared criteria and live weight tuning.
+- [annotated-diff](https://twidtwid.github.io/render-as-html/references/primitives/annotated-diff.md) ([example](https://twidtwid.github.io/render-as-html/examples/primitives/08-diff.html)): Pick when code changes or line-anchored critique where adjacency to the source beats a side panel.
+- [log-stream](https://twidtwid.github.io/render-as-html/references/primitives/log-stream.md) ([example](https://twidtwid.github.io/render-as-html/examples/primitives/09-logs.html)): Pick when a tail of timestamped events with a categorical level; newest-first reading.
+- [scatter](https://twidtwid.github.io/render-as-html/references/primitives/scatter.md) ([example](https://twidtwid.github.io/render-as-html/examples/primitives/10-scatter.html)): Pick when two genuinely independent, well-spread dimensions across ≥10 points where the relationship is the signal.
+- [line-chart](https://twidtwid.github.io/render-as-html/references/primitives/line-chart.md) ([example](https://twidtwid.github.io/render-as-html/examples/primitives/11-line-chart.html)): Pick when 2–5 continuous series across an ordered time axis where trends, slopes, and threshold crossings are the signal.
+- [waterfall](https://twidtwid.github.io/render-as-html/references/primitives/waterfall.md) ([example](https://twidtwid.github.io/render-as-html/examples/primitives/12-waterfall.html)): Pick when a starting total moves through positive and negative steps to a net total (budgets, latency bridges, P&L deltas).
+- [heatmap](https://twidtwid.github.io/render-as-html/references/primitives/heatmap.md) ([example](https://twidtwid.github.io/render-as-html/examples/primitives/13-heatmap.html)): Pick when a 2D row-by-column matrix where intensity patterns and threshold hotspots across two categories are the signal.
+- [gantt](https://twidtwid.github.io/render-as-html/references/primitives/gantt.md) ([example](https://twidtwid.github.io/render-as-html/examples/primitives/14-gantt.html)): Pick when parallel tracks with start/end windows, dependencies, milestones, and a schedule cutoff.
+- [flow-diagram](https://twidtwid.github.io/render-as-html/references/primitives/flow-diagram.md) ([example](https://twidtwid.github.io/render-as-html/examples/primitives/15-flow-diagram.html)): Pick when a directed lifecycle, pipeline, or state machine where ordered transitions, guards, and failure branches are the signal.
+
+## Design & Editing References
+
+- [references/design.md](https://twidtwid.github.io/render-as-html/references/design.md): Multi-zone rails, sticky headers, density, and text-only search highlight rules.
+- [references/edit-recipes.md](https://twidtwid.github.io/render-as-html/references/edit-recipes.md): Tested recipes for editing existing HTML artifacts without breaking layout or state.
+- [references/alternatives.html](https://twidtwid.github.io/render-as-html/references/alternatives.html): Working example of rendered choice cards with copy-as-prompt delta export.
+- [references/config.html](https://twidtwid.github.io/render-as-html/references/config.html): Working example of dependent configuration controls with validation warnings and copy-as-prompt diff.
+
+## Optional
+
+- [docs/state-machines.md](https://twidtwid.github.io/render-as-html/docs/state-machines.md): Audit map of the 7 implicit state machines (M1–M7), invariants, and regression tests.
+- [CHANGELOG.md](https://twidtwid.github.io/render-as-html/CHANGELOG.md): Release history and breaking changes.
+- [index.html](https://twidtwid.github.io/render-as-html/index.html): Interactive web design-system showcase.
+- [examples/index.html](https://twidtwid.github.io/render-as-html/examples/index.html): Filterable gallery of all 16 gold shape examples.
+- [examples/primitives.html](https://twidtwid.github.io/render-as-html/examples/primitives.html): Interactive iframe gallery of all 15 canonical primitives.

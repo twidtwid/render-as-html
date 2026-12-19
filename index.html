@@ -4,10 +4,13 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <link rel="icon" href="data:,">
+<link rel="alternate" type="text/markdown" href="llms.txt" title="LLM documentation index">
+<link rel="alternate" type="text/markdown" href="SKILL.md" title="Agent skill instructions">
+<link rel="describedby" href="llms.txt">
 <title>render-as-html · design system</title>
-<meta name="description" content="The render-as-html design system — thirteen page shapes, three registers, one truth, shown in itself.">
+<meta name="description" content="The render-as-html design system — sixteen page shapes, fifteen primitives, three registers, one truth, shown in itself.">
 <meta property="og:title" content="render-as-html · design system">
-<meta property="og:description" content="The render-as-html design system — thirteen page shapes, three registers, one truth, shown in itself.">
+<meta property="og:description" content="The render-as-html design system — sixteen page shapes, fifteen primitives, three registers, one truth, shown in itself.">
 <meta property="og:type" content="website">
 <meta property="og:site_name" content="render-as-html">
 <meta name="twitter:card" content="summary">
@@ -349,6 +352,7 @@ a:focus-visible, button:focus-visible, summary:focus-visible, input:focus-visibl
       <a href="#checklist">13 Checklist sub-pattern</a>
       <a href="#antipatterns">14 Anti-patterns</a>
       <a href="#usage">15 Using this file</a>
+      <a href="#for-agents">16 For agents &amp; LLMs</a>
     </nav>
   </details>
 </div>
@@ -373,6 +377,7 @@ a:focus-visible, button:focus-visible, summary:focus-visible, input:focus-visibl
       <li><a href="#checklist">Checklist sub-pattern</a></li>
       <li><a href="#antipatterns">Anti-patterns</a></li>
       <li><a href="#usage">Using this file</a></li>
+      <li><a href="#for-agents">For agents &amp; LLMs</a></li>
     </ol>
     <div class="toc-meta">
       shape: <code>document</code><br>
@@ -384,7 +389,7 @@ a:focus-visible, button:focus-visible, summary:focus-visible, input:focus-visibl
 
     <h1>render-as-html · design system</h1>
     <p class="subtitle">Canonical reference for the <code>render-as-html</code> skill. Components, patterns, and the principles behind them. Copy patterns from here rather than re-deriving CSS — generated artifacts should feel like one system.</p>
-    <p class="byline">v3.0.0 · 2026-12-19 · informed by Thariq's <a href="https://x.com/trq212/status/2052809885763747935" target="_blank" rel="noopener noreferrer">"unreasonable effectiveness of HTML"</a></p>
+    <p class="byline">v3.0.0 · 2026-12-19 · informed by Thariq's <a href="https://x.com/trq212/status/2052809885763747935" target="_blank" rel="noopener noreferrer">"unreasonable effectiveness of HTML"</a> · <strong>For agents / LLMs:</strong> <a href="llms.txt">llms.txt</a> · <a href="llms-full.txt">llms-full.txt</a> · <a href="SKILL.md">SKILL.md</a> · <a href="AGENTS.md">AGENTS.md</a></p>
 
     <h2 id="philosophy">Philosophy</h2>
     <p class="h2-sub">Apple-quality typography and color, Linear/Stripe density.</p>
@@ -862,7 +867,7 @@ a:focus-visible, button:focus-visible, summary:focus-visible, input:focus-visibl
     </div>
 
     <h2 id="copy-prompt">Copy-as-prompt <span style="font-size:0.85rem;font-weight:400;color:var(--accent)">— the killer pattern</span></h2>
-    <p class="h2-sub">Thariq's two-way loop: tune values in the browser → click a button → paste-able prompt for Claude Code that applies the changes back to the HTML artifact. Try the live demo below.</p>
+    <p class="h2-sub">Thariq's two-way loop: tune values in the browser → click a button → paste-able prompt for your coding agent that applies the changes back to the HTML artifact. Try the live demo below.</p>
     <div class="sample">
       <div class="cap-demo">
         <div>
@@ -1217,6 +1222,30 @@ $$('.copy-section').forEach(btn =&gt; btn.onclick = () =&gt; {
       </ol>
     </div>
 
+    <h2 id="for-agents">For agents &amp; LLMs</h2>
+    <p class="h2-sub">Machine-readable entry points so coding agents and LLMs don't have to scrape HTML.</p>
+    <div class="sample">
+      <p style="margin-top:0">Every documentation surface is published as plain UTF-8 Markdown or JSON at the site root and kept drift-free by <code>make sync</code>:</p>
+      <table>
+        <thead>
+          <tr><th>Endpoint</th><th>Best for</th><th>Notes</th></tr>
+        </thead>
+        <tbody>
+          <tr><td><a href="llms.txt"><code>llms.txt</code></a></td><td>Curated LLM map</td><td>Compact <code>llmstxt.org</code> index (~3k tok) covering all 16 shapes, 15 primitives, contracts, and references.</td></tr>
+          <tr><td><a href="llms-full.txt"><code>llms-full.txt</code></a></td><td>One-shot context load</td><td>Concatenated Markdown bundle of <code>SKILL.md</code>, <code>DESIGN.md</code>, <code>AGENTS.md</code>, and all <code>references/*.md</code>.</td></tr>
+          <tr><td><a href="SKILL.md"><code>SKILL.md</code></a></td><td>Using the skill</td><td>Primary runtime prompt for Claude Code, Codex, Cursor, OpenCode, and Antigravity.</td></tr>
+          <tr><td><a href="AGENTS.md"><code>AGENTS.md</code></a></td><td>Contributing to the repo</td><td>Single sources of truth, verification commands, and test invariants for coding agents.</td></tr>
+          <tr><td><a href="contracts/shapes.json"><code>contracts/shapes.json</code></a> &amp; <a href="contracts/primitives.json"><code>contracts/primitives.json</code></a></td><td>Programmatic discovery</td><td>Structured registries consumed by <code>scripts/route.mjs</code>, <code>scripts/sync-generated.mjs</code>, and linters.</td></tr>
+        </tbody>
+      </table>
+      <p style="margin-bottom:8px">This page also advertises <code>&lt;link rel="alternate" type="text/markdown" href="llms.txt"&gt;</code>, <code>&lt;link rel="alternate" type="text/markdown" href="SKILL.md"&gt;</code>, and <code>&lt;link rel="describedby" href="llms.txt"&gt;</code> in <code>&lt;head&gt;</code>.</p>
+      <div class="cap-actions">
+        <button class="copy-btn" id="agent-setup-copy" type="button">copy agent bootstrap prompt</button>
+      </div>
+      <textarea class="cap-output" id="agent-setup-text" readonly rows="3" aria-label="Agent bootstrap prompt">Fetch https://twidtwid.github.io/render-as-html/llms.txt (or SKILL.md locally), route the task against contracts/shapes.json and contracts/primitives.json, and render a self-contained HTML artifact that passes scripts/validate.mjs.</textarea>
+      <div class="copy-status" id="agent-setup-status" aria-live="polite"></div>
+    </div>
+
     <footer>
       <span>design system v3.0.0 · 2026-12-19 · inspiration from <a href="https://github.com/clockless-org/html-anything" target="_blank" rel="noopener noreferrer">clockless-org/html-anything</a></span>
     </footer>
@@ -1310,7 +1339,7 @@ function stateJSON(state) {
   $('#cap-copy').addEventListener('click', async e => {
     try {
       await writeClipboard(output.value);
-      e.target.textContent = '✓ copied — paste into Claude Code';
+      e.target.textContent = '✓ copied — paste into your agent';
       e.target.classList.add('copied');
       copyStatus.textContent = '';
       setTimeout(() => { e.target.textContent = 'copy as prompt'; e.target.classList.remove('copied'); }, 2000);
@@ -1479,7 +1508,7 @@ function escapeRx(s) {
       refreshChecklist();
       try {
         await writeClipboard(clExport.value);
-        clStatus.textContent = 'Copied — paste into Claude Code.';
+        clStatus.textContent = 'Copied — paste into your agent.';
       } catch {
         clExport.focus(); clExport.select();
         clStatus.textContent = 'Clipboard blocked — prompt selected above for manual copy.';
@@ -1494,6 +1523,37 @@ function escapeRx(s) {
       refreshChecklist();
     });
     refreshChecklist();
+  }
+  const agentCopyBtn = $('#agent-setup-copy');
+  const agentCopyText = $('#agent-setup-text');
+  const agentCopyStatus = $('#agent-setup-status');
+  if (agentCopyBtn && agentCopyText && agentCopyStatus) {
+    let agentCopyGen = 0;
+    const origLabel = agentCopyBtn.textContent;
+    let agentCopyTimer = 0;
+    agentCopyBtn.addEventListener('click', async () => {
+      const gen = ++agentCopyGen;
+      clearTimeout(agentCopyTimer);
+      try {
+        await writeClipboard(agentCopyText.value);
+        if (gen !== agentCopyGen) return;
+        agentCopyBtn.textContent = '✓ copied';
+        agentCopyBtn.classList.add('copied');
+        agentCopyStatus.textContent = 'Bootstrap prompt copied — paste into any agent.';
+        agentCopyTimer = setTimeout(() => {
+          if (gen !== agentCopyGen) return;
+          agentCopyBtn.textContent = origLabel;
+          agentCopyBtn.classList.remove('copied');
+        }, 2000);
+      } catch {
+        if (gen !== agentCopyGen) return;
+        agentCopyBtn.textContent = origLabel;
+        agentCopyBtn.classList.remove('copied');
+        agentCopyText.focus();
+        agentCopyText.select();
+        agentCopyStatus.textContent = 'Clipboard blocked — prompt selected above for manual copy.';
+      }
+    });
   }
   const mt = document.getElementById('mobile-toc');
   if (mt) {
