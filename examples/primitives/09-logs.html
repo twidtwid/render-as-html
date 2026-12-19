@@ -302,7 +302,7 @@
     { lvl: 'warn',  msg: 'cache miss rate elevated (32%)', payload: { window_s: 60, miss_rate: 0.32 } },
     { lvl: 'info',  msg: 'circuit-breaker half-open probe', payload: { breaker: 'pg-primary', state: 'half-open' } },
     { lvl: 'info',  msg: 'circuit-breaker closed', payload: { breaker: 'pg-primary', state: 'closed' } },
-    { lvl: 'error', msg: 'session token rejected (bad signature)', payload: { user_id: null, reason: 'sig_mismatch', source_ip: '10.0.0.48' } },
+    { lvl: 'error', msg: 'session token rejected (bad signature)', payload: { user_id: null, reason: 'sig_mismatch', source_ip: '198.51.100.48' } },
   ];
 
   const activeLevels = new Set(['info', 'warn', 'error', 'debug', 'fatal']);

@@ -10,10 +10,10 @@
 #
 # Format: github.com/google-labs-code/design.md  ·  spec: docs/spec.md
 overview:
-  personality: Warm, editorial, non-corporate. Two primary registers — a serif "reading"
-    voice for long-form and a dense sans "instrument" voice for data — plus a hybrid
-    for deck review and podcast pages, sharing one palette so a dashboard and an essay
-    feel like the same system.
+  personality: Warm, editorial, non-corporate. Two primary registers (a serif
+    "reading" voice for long-form and a dense sans "instrument" voice for data)
+    and a hybrid for deck review and podcast pages share one palette so a
+    dashboard and an essay feel like the same system.
   modes: [light, dark]
 
 colors:

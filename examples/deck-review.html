@@ -283,13 +283,34 @@ function setBadge() {
   $('badge').textContent = n === 0 ? 'no notes yet' : n + (n === 1 ? ' slide noted' : ' slides noted');
 }
 function statusContent(html) {
-  // Only carry formatting across the data boundary. Never mount payload nodes.
+  // Only carry safe formatting across the data boundary. Never mount payload nodes.
   const template = document.createElement('template');
   template.innerHTML = html;
+  const ALLOWED = new Set(['p', 'strong', 'em', 'ul', 'ol', 'li', 'br', 'b', 'i', 'h3', 'code']);
+  const SKIP = new Set(['script', 'style', 'template']);
   function copy(node) {
     if (node.nodeType === Node.TEXT_NODE) return document.createTextNode(node.data);
-    const el = ['p', 'strong', 'em', 'ul', 'ol', 'li', 'br', 'b', 'i', 'h3'].includes(node.localName)
-      ? document.createElement(node.localName) : document.createDocumentFragment();
+    const tag = node.localName;
+    if (SKIP.has(tag)) return document.createDocumentFragment();
+    let el;
+    if (ALLOWED.has(tag)) {
+      el = document.createElement(tag);
+    } else if (tag === 'div' && node.classList && node.classList.contains('callout')) {
+      el = document.createElement('div');
+      el.className = 'callout';
+    } else if (tag === 'a') {
+      const href = (node.getAttribute('href') || '').trim();
+      if (/^https?:\/\//i.test(href)) {
+        el = document.createElement('a');
+        el.setAttribute('href', href);
+        el.setAttribute('target', '_blank');
+        el.setAttribute('rel', 'noopener noreferrer');
+      } else {
+        el = document.createDocumentFragment();
+      }
+    } else {
+      el = document.createDocumentFragment();
+    }
     for (const child of node.childNodes) el.append(copy(child));
     return el;
   }

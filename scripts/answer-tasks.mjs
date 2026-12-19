@@ -116,7 +116,7 @@ export const actions = {
   'dense-ops-table'({q, input, check}) {
     q('th[data-col=latency] button').click();
     check(q('th[aria-sort=ascending]') && q('tbody tr').textContent.includes('12'), 'sort latency');
-    for (const [query, expected] of [['zzz','No latency readings'],['postgres','median 14 ms'],['http','median 20 ms'],['10.0.0.4','median 18 ms']]) {
+    for (const [query, expected] of [['zzz','No latency readings'],['postgres','median 14 ms'],['http','median 20 ms'],['198.51.100.4','median 18 ms']]) {
       input(q('#search'), query);
       check(q('tfoot .right').textContent === expected, 'median ' + query, q('tfoot .right').textContent, expected);
     }

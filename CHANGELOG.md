@@ -4,6 +4,11 @@ Newest first. Format loosely follows [Keep a Changelog](https://keepachangelog.c
 
 ## Unreleased
 
+- **Breaking:** Raised declared Node engine floor in `package.json` from `>=18` to `>=22` (oldest active LTS); CI now runs Node 24 LTS, Python 3.14, `uv 0.14.0`, and commit-SHA-pinned actions with read-only permissions.
+- **Breaking:** `examples/deck-review.html` now passes `statusHtml` through an allow-list sanitizer (`p`, `strong`, `em`, `ul`, `ol`, `li`, `br`, `b`, `i`, `h3`, `code`, `div.callout`, `a[href^="http(s)://"]`), escapes slide `body` as plain text, and restricts `accent` to `#rrggbb`.
+- Added shared `contracts/public-sensitivity.json` screening across `bin/render-podcast --public`, `scripts/lint-artifact.mjs --published`, `scripts/validate.mjs --published`, and `scripts/review-contracts.mjs` (covering local paths, private/tailnet networks, URL credentials, secret tokens, encoded/tag-split forms, and PII warnings without echoing values; repeatable `--allow-sensitive <kind>` override).
+- Hardened local file and screenshot boundaries (`scripts/lib/local-files.mjs`, `bin/og-card.mjs`, `scripts/phone-check.mjs`, `scripts/validate.mjs`): canonicalize parent directories while rejecting file-boundary symlinks, stage `.png` screenshots in a private temp dir, validate CLI flags strictly, and fix `phone-check.mjs` symlink invocation.
+- Replaced hardcoded `og:site_name` in `bin/render-podcast` with `--site-name` (defaulting to the podcast title or `render-as-html`), escaped dynamic markup in `examples/timeline.html`, fixed entity-splitting search highlights, and switched shipped network examples to RFC 5737 documentation IPs.
 - Refresh README, DESIGN, SKILL and the reference contracts: fix stale step references, register lists, builder counts and tool descriptions, and tighten prose. Record the GitHub and local-install audit with the release docs.
 - Share clipboard, prompt-state, search and podcast-theme logic at build time. Generate picker tables, galleries and worked shape inventories from the contracts.
 - Shorten always-loaded instructions and add matched, opt-in model-to-artifact trials. The first comparison used fewer input tokens but did not show an overall speedup.

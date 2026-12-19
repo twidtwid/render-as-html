@@ -169,3 +169,12 @@ def test_batch_geometry_and_events(tmp_path):
     for file, action in [("hidden", "clipped"), ("covered", "hit"), ("error", "JavaScript error")]:
         assert any(file in f["file"] and action in f["action"] for f in failures), failures
     assert all({"size", "actual", "expected"} <= f.keys() for f in failures)
+
+
+def test_symlinked_cli_invocation_executes(tmp_path):
+    link = tmp_path / "skill-link"
+    link.symlink_to(REPO, target_is_directory=True)
+    missing = tmp_path / "does-not-exist.html"
+    r = subprocess.run([NODE, str(link / "scripts" / "phone-check.mjs"), str(missing)],
+                       capture_output=True, text=True)
+    assert r.returncode == 2 and "no such file" in r.stderr.lower()

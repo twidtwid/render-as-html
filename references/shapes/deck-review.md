@@ -62,7 +62,7 @@ const DATA = {
 
 Mint an opaque deck ID once per independent review and unique slide IDs once per slide. Keep them across edits, moves and renames. Never derive them from title, filename or position. Missing or duplicate IDs block review. Set the example's session key (SKEY) per deck too.
 
-The synthetic example builds SVG from kicker, headline, body and accent. For a real deck, replace that preview renderer with an image using a local embedded PNG data URL and descriptive alt text. Keep lines as an array of strings (normalize script objects to their say text before building). Only insert trusted, escaped content into HTML and SVG. For private artifacts, make an explicit sensitivity call before deciding whether slide data can sit unencrypted in the file.
+The synthetic example builds SVG from kicker, headline, body (escaped plain text) and accent (`#rrggbb` 6-hex; any other value falls back to `#8a3a1a`). For a real deck, replace that preview renderer with an image using a local embedded PNG data URL and descriptive alt text. Keep lines as an array of strings (normalize script objects to their say text before building). `statusHtml` passes through an allow-list sanitizer (`p`, `strong`, `em`, `ul`, `ol`, `li`, `br`, `b`, `i`, `h3`, `code`, `div.callout`, and `a[href^="http(s)://"]`); `script`/`style`/`template` subtrees are dropped and other tags flatten to text. Only insert trusted, escaped content into HTML and SVG. For private artifacts, make an explicit sensitivity call before deciding whether slide data can sit unencrypted in the file.
 
 ## Optional encrypted payload
 

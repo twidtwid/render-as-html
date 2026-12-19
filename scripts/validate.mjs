@@ -7,7 +7,7 @@ import { fileURLToPath } from 'node:url';
 import { spawnSync } from 'node:child_process';
 import { pair } from './lib/publication.mjs';
 
-const usage = 'usage: node scripts/validate.mjs [--against prior.html] [--allow-dropped-id ID] [--longform] [--published] candidate.html [more.html ...]';
+const usage = 'usage: node scripts/validate.mjs [--against prior.html] [--allow-dropped-id ID] [--allow-sensitive KIND] [--longform] [--published] candidate.html [more.html ...]';
 const files = new Set();
 const flags = [];
 const args = process.argv.slice(2);
@@ -20,7 +20,7 @@ while (args.length) {
   const arg = args.shift();
   if (arg === '--help') { console.log(usage); process.exit(0); }
   if (arg === '--published' || arg === '--longform') flags.push(arg);
-  else if (arg === '--against' || arg === '--allow-dropped-id') {
+  else if (arg === '--against' || arg === '--allow-dropped-id' || arg === '--allow-sensitive') {
     if (!args[0] || args[0].startsWith('--')) invalid();
     if (arg === '--against') {
       if (prior) invalid();
@@ -44,8 +44,8 @@ const inputs = new Set(files);
 if (prior) for (const file of files) inputs.add(baselineFor(file));
 try {
   for (const file of inputs) {
-    checkDirectory(file);
-    if (!fs.lstatSync(file).isFile()) throw Error('Expected regular files for all candidates and priors');
+    const target = checkDirectory(file);
+    if (!fs.lstatSync(target).isFile()) throw Error('Expected regular files for all candidates and priors');
   }
 } catch (error) {
   console.error('validate: ' + error.message);

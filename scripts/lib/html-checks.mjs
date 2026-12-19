@@ -37,8 +37,8 @@ export const SHAPE_FEATURES = {
 
 // Resource-LOADING external refs only. Anchor href="https://" is navigation, allowed.
 export const EXTERNAL_RESOURCE = [
-  /<(?:iframe|img|source)\b[^>]*\s(?:src\s*=\s*["']?\s*|srcset\s*=\s*["']?\s*(?:(?!data:)[^"'<>]*?,\s*|[^"'<>]*?,\s+|[^"'<>]*?\s[\d.]+[wx],\s*)?)(?:https?:)?\/\//i,
-  /<(?:script|audio|video|track|embed|input|link|image|use|object)\b[^>]*\s(?:src|href|xlink:href|poster|data)\s*=\s*['"]?\s*(?:https?:)?\/\//i,
+  /<(?:iframe|img|source)\b[^>]*[\s/](?:src\s*=\s*["']?\s*|srcset\s*=\s*["']?\s*(?:(?!data:)[^"'<>]*?,\s*|[^"'<>]*?,\s+|[^"'<>]*?\s[\d.]+[wx],\s*)?)(?:https?:)?\/\//i,
+  /<(?:script|audio|video|track|embed|input|link|image|use|object)\b[^>]*[\s/](?:src|href|xlink:href|poster|data)\s*=\s*['"]?\s*(?:https?:)?\/\//i,
   /@import\s+['"]?(?:https?:)?\/\//i,
   /url\(\s*['"]?(?:https?:)?\/\//i,
   /fetch\(\s*['"](?:https?:)?\/\//i,

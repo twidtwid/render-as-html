@@ -25,7 +25,7 @@ import { readRegular, outputStat, installScreenshot } from './lib/local-files.mj
 import os from 'node:os';
 import path from 'node:path';
 import { execFileSync } from 'node:child_process';
-import { pathToFileURL } from 'node:url';
+import { fileURLToPath, pathToFileURL } from 'node:url';
 
 export function findChrome(override = process.env.PHONE_CHECK_CHROME || process.env.OG_CARD_CHROME) {
   if (override) {
@@ -96,7 +96,16 @@ export function measure(win) {
   };
 }
 
-if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
+const isMain = (() => {
+  if (!process.argv[1]) return false;
+  try {
+    return fs.realpathSync(process.argv[1]) === fs.realpathSync(fileURLToPath(import.meta.url));
+  } catch {
+    return false;
+  }
+})();
+
+if (isMain) {
   const args = process.argv.slice(2);
   const values = new Map();
   let file, invalid = false;

@@ -29,7 +29,7 @@ Never render off a WebFetch summary. Fetch the **full source** with `curl -fsSL 
 
 ### Sharing and publish scan
 
-Publishing: scan text and JSON for secrets, LAN IPs, paths and PII before anything goes out. Block and report types and locations only. Review `--public` podcast copies.
+Publishing: `--published` (and `render-podcast --public`) scans text and JSON against `contracts/public-sensitivity.json` for secrets, private/tailnet networks, local paths (hard fail; `--allow-sensitive <kind>` when intentional) and PII (warning), reporting types and locations only. Review `--public` podcast copies before sharing.
 
 ## The bar (read this every time)
 

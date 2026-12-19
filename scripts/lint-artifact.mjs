@@ -18,9 +18,8 @@
 import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import { checkImage, checkPodcast } from './lib/publication.mjs';
+import { checkImage, checkPodcast, scanSensitive } from './lib/publication.mjs';
 import vm from "node:vm";
-import { sensitive } from "./lib/publication.mjs";
 import { metadata } from "./lib/html-checks.mjs";
 import { REQUIRED_META, FEATURES, SHAPE_FEATURES, EXTERNAL_RESOURCE, hasMeta, attrValue, hasAccessibleName } from "./lib/html-checks.mjs";
 
@@ -37,6 +36,7 @@ const opts = {
   published: false,
   against: null,
   allowDroppedIds: new Set(),
+  allowSensitive: new Set(),
   files: [],
 };
 for (let i = 0; i < argv.length; i++) {
@@ -47,6 +47,11 @@ for (let i = 0; i < argv.length; i++) {
   else if (a === "--published") opts.published = true;
   else if (a === "--against") opts.against = argv[++i];
   else if (a === "--allow-dropped-id") opts.allowDroppedIds.add(argv[++i]);
+  else if (a === "--allow-sensitive") {
+    const kind = argv[++i];
+    if (!kind || kind.startsWith("-")) { usage(); process.exit(2); }
+    opts.allowSensitive.add(kind.trim().toLowerCase());
+  }
   else if (a === "-h" || a === "--help") { usage(); process.exit(0); }
   else opts.files.push(a);
 }
@@ -56,10 +61,11 @@ const LONGFORM_FLOOR = 30_000;
 
 function usage() {
   process.stderr.write(
-    "usage: node scripts/lint-artifact.mjs [--longform] [--reference] [--published] [--json] [--against prior.html] [--allow-dropped-id id] <file.html> [more.html ...]\n" +
-    "  --reference          single-primitive reference pages: skip the >=3 HTML-native feature floor (all other checks still run)\n" +
-    "  --against prior.html require a distinct file (no aliases); fail on dropped ids, copy-as-prompt, or all inline scripts\n" +
-    "  --allow-dropped-id   permit one dropped id when the rename is the point of the update; repeat as needed\n",
+    "usage: node scripts/lint-artifact.mjs [--longform] [--reference] [--published] [--json] [--against prior.html] [--allow-dropped-id id] [--allow-sensitive kind] <file.html> [more.html ...]\n" +
+    "  --reference            single-primitive reference pages: skip the >=3 HTML-native feature floor (all other checks still run)\n" +
+    "  --against prior.html   require a distinct file (no aliases); fail on dropped ids, copy-as-prompt, or all inline scripts\n" +
+    "  --allow-dropped-id     permit one dropped id when the rename is the point of the update; repeat as needed\n" +
+    "  --allow-sensitive kind allow one sensitivity category under --published (e.g. 'local path', 'private network'); repeat as needed\n",
   );
 }
 
@@ -97,8 +103,10 @@ function lintOne(file) {
   if (opts.published) {
     const head = html.match(/<head\b[^>]*>([\s\S]*?)<\/head>/i)?.[1] || '';
     const tags = metadata(head);
-    const issue = sensitive(html);
-    if (issue) fails.push(issue);
+    const scan = scanSensitive(html, opts.allowSensitive);
+    for (const issue of scan.fails) fails.push(issue);
+    for (const notice of scan.warns) warns.push(notice);
+    if (opts.allowSensitive.size) warns.push(`sensitivity override active: ${[...opts.allowSensitive].sort().join(", ")}`);
     for (const key of ['og:image','twitter:image','twitter:card']) {
       const matches = tags.filter(t => attrValue(t, key === 'og:image' ? 'property' : 'name').toLowerCase() === key);
       const value = attrValue(matches[0] || '', 'content').trim();
@@ -110,7 +118,7 @@ function lintOne(file) {
         catch { fails.push(key + ': missing or invalid sibling image or URL'); }
       }
     }
-    try { checkPodcast(file, html); }
+    try { checkPodcast(file, html, opts.allowSensitive); }
     catch { fails.push('Private podcast data or invalid public pair: verify --public, matching payloads, links and chapter anchors.'); }
   } else if (hasImageCard) {
     warns.push("image-card metadata present — valid only if the sibling card image (<stem>.og.png) is hosted beside the page (publish path); breaks file:// self-containment otherwise. Lint with --published once hosted.");

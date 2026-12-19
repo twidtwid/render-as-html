@@ -449,8 +449,8 @@ def analyze_cli(extra_fixture: Path | None = None) -> dict:
 # Resource-LOADING external refs are violations. Anchor href="https://..." is
 # navigation, not a request, so it is allowed and not matched here.
 _EXTERNAL_RESOURCE_RES = [
-    re.compile(r"""<(?:iframe|img|source)\b[^>]*\s(?:src\s*=\s*["']?\s*|srcset\s*=\s*["']?\s*(?:(?!data:)[^"'<>]*?,\s*|[^"'<>]*?,\s+|[^"'<>]*?\s[\d.]+[wx],\s*)?)(?:https?:)?//""", re.I),
-    re.compile(r"""<(?:script|audio|video|track|embed|input|link|image|use|object)\b[^>]*\s(?:src|href|xlink:href|poster|data)\s*=\s*['"]?\s*(?:https?:)?//""", re.I),
+    re.compile(r"""<(?:iframe|img|source)\b[^>]*[\s/](?:src\s*=\s*["']?\s*|srcset\s*=\s*["']?\s*(?:(?!data:)[^"'<>]*?,\s*|[^"'<>]*?,\s+|[^"'<>]*?\s[\d.]+[wx],\s*)?)(?:https?:)?//""", re.I),
+    re.compile(r"""<(?:script|audio|video|track|embed|input|link|image|use|object)\b[^>]*[\s/](?:src|href|xlink:href|poster|data)\s*=\s*['"]?\s*(?:https?:)?//""", re.I),
     re.compile(r"@import\s+['\"]?(?:https?:)?//", re.I),
     re.compile(r"url\(\s*['\"]?(?:https?:)?//", re.I),
     re.compile(r"fetch\(\s*['\"](?:https?:)?//", re.I),

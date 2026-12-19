@@ -51,13 +51,67 @@ def podcast(tmp_path, **fields):
                           cwd=ROOT, capture_output=True, text=True)
 
 
-@pytest.mark.parametrize("detail", ["file:/private/report", r"D:\Users\reviewer\notes",
-                                    "https://user:placeholder@example.org/", "http://192.168.1.4/",
-                                    "local %2FUsers%2Freviewer%2Ffile", "-----BEGIN PRIVATE KEY-----"])
-def test_public_output_rejects_sensitive_values_without_echo(tmp_path, detail):
+@pytest.mark.parametrize("detail,expected_kind", [
+    ("file:/private/report", "local path"),
+    (r"D:\Users\reviewer\notes", "local path"),
+    ("/root/.ssh/id_rsa", "local path"),
+    ("/Volumes/Backup/todd/taxes.pdf", "local path"),
+    ("https://user:placeholder@example.org/", "URL credentials"),
+    ("postgres://admin:hunter2@db.internal:5432/app", "URL credentials"),
+    ("http://192.168.1.4/", "private network"),
+    ("https://sagan.tail40866c.ts.net:9448/", "private network"),
+    ("node 100.101.102.103", "private network"),
+    ("https://grafana.corp.internal/dash", "private network"),
+    ("ssh todd@toddhome.local", "private network"),
+    ("curl localhost:8080/admin", "private network"),
+    ("http://[fd7a:115c:a1e0::1]/", "private network"),
+    ("local %2FUsers%2Freviewer%2Ffile", "local path"),
+    ("-----BEGIN " + "PRIVATE KEY-----", "credential"),
+    ("-----BEGIN PGP " + "PRIVATE KEY BLOCK-----", "credential"),
+    ("xoxb" + "-1234567890-abcdefghijk", "credential"),
+    ("AIza" + "SyA" + "0" * 32, "credential"),
+    ("sk_" + "live_" + "1234567890abcdef123456", "credential"),
+    ("eyJ" + "hbGciOiJIUzI1NiJ9." + "eyJzdWIiOiIxMjM0NTY3ODkwIn0." + "SflKxwRJSMeKKF2QT4fwpMeJf36POk6yJV", "credential"),
+    ("Authorization: " + "Bearer " + "abcdefghijklmnopqrstuvwxyz1234", "credential"),
+])
+def test_public_output_rejects_sensitive_values_without_echo(tmp_path, detail, expected_kind):
     result = podcast(tmp_path, description=detail)
     assert result.returncode == 1
+    assert expected_kind in result.stderr and "episode.description" in result.stderr
     assert detail not in result.stderr and not (tmp_path / "public").exists()
+
+
+@pytest.mark.parametrize("benign", [
+    "https://feeds.soundcloud.com/users/soundcloud:users:12345/sounds.rss",
+    "https://example.fm/home/episodes/42",
+    "GET https://api.github.com/users/octocat",
+    "Chrome/127.0.0.0 on Windows build 10.0.19045.1",
+    'class="sk-skeleton-loading-placeholder-xl"',
+])
+def test_public_output_allows_ordinary_urls_versions_and_css_classes(tmp_path, benign):
+    result = podcast(tmp_path, description=benign)
+    assert result.returncode == 0, result.stderr
+    assert (tmp_path / "public" / "podcast-at-a-glance.html").is_file()
+
+
+def test_public_output_allow_sensitive_override_and_site_name(tmp_path):
+    pkg = json.loads((ROOT / "tests/fixtures/episode.package.json").read_text())
+    pkg["episode"]["description"] = "We ran it at http://localhost:3000 during the demo."
+    src = tmp_path / "package.json"
+    src.write_text(json.dumps(pkg))
+    out = tmp_path / "public"
+    blocked = subprocess.run([sys.executable, "bin/render-podcast", src, "--public", "-o", out],
+                             cwd=ROOT, capture_output=True, text=True)
+    assert blocked.returncode == 1 and "private network" in blocked.stderr
+    allowed = subprocess.run(
+        [sys.executable, "bin/render-podcast", src, "--public",
+         "--allow-sensitive", "private network", "--site-name", "Demo Show", "-o", out],
+        cwd=ROOT, capture_output=True, text=True,
+    )
+    assert allowed.returncode == 0, allowed.stderr
+    briefing = (out / "podcast-at-a-glance.html").read_text()
+    assert 'og:site_name" content="Demo Show"' in briefing
+    assert "Todd's Reports" not in briefing
 
 
 def test_nonfinite_json_is_never_published(tmp_path):
@@ -69,13 +123,35 @@ def test_publication_scans_visible_text_and_embedded_json(tmp_path):
     page = tmp_path / "document.html"
     card = '<meta property="og:image" content="https://example.org/card.png">'
     html = (ROOT / "examples/document.html").read_text().replace("</head>", card + "</head>")
-    for payload in ["<p>192.168.1.42</p>", "<p>&#47;home&#47;reader&#47;draft</p>",
-                    r'<script type="application/json">{"path":"\u002fUsers\u002freader\u002fnote"}</script>']:
+    for payload in [
+        "<p>192.168.1.42</p>",
+        "<p>&#47;home&#47;reader&#47;draft</p>",
+        "<span>/Users</span><span>/</span>reader/secret.txt",
+        "<p>192<span class=\"p\">.</span>168<span class=\"p\">.</span>1<span class=\"p\">.</span>4</p>",
+        "<p>/Us<!-- -->ers/reader/file.txt</p>",
+        "<p>ghp" + "&lowbar;" + "A" * 34 + "</p>",
+        r'<script type="application/json">{"path":"\u{2f}Users\u{2f}reader\u{2f}note"}</script>',
+        "<p>local %25252FUsers%25252Freader%25252Ffile</p>",
+    ]:
         page.write_text(html.replace("</body>", payload + "</body>"))
         assert node("bin/og-card.mjs", page, "--inject", "--no-screenshot").returncode == 0
         result = node("scripts/lint-artifact.mjs", "--published", page)
-        assert result.returncode == 1 and "sensitive" in result.stdout.lower()
+        assert result.returncode == 1 and "sensitive" in result.stdout.lower(), payload
         assert "reader" not in result.stdout and "192.168" not in result.stdout
+    # Allow override explicitly permits one category and records a warning.
+    page.write_text(html.replace("</body>", "<p>192.168.1.42</p></body>"))
+    assert node("bin/og-card.mjs", page, "--inject", "--no-screenshot").returncode == 0
+    overridden = node("scripts/lint-artifact.mjs", "--published", "--allow-sensitive", "private network", page)
+    assert overridden.returncode == 0 and "sensitivity override active" in overridden.stdout.lower()
+    # PII emits a warning rather than a hard fail.
+    page.write_text(html.replace("</body>", "<p>Reach alice@realcompany.io for details.</p></body>"))
+    assert node("bin/og-card.mjs", page, "--inject", "--no-screenshot").returncode == 0
+    pii = node("scripts/lint-artifact.mjs", "--published", page)
+    assert pii.returncode == 0 and "sensitive pii" in pii.stdout.lower()
+    assert "alice@realcompany.io" not in pii.stdout
+    # Slash-separated external resource attributes (e.g. <img/src="https://...">) are caught.
+    page.write_text(html.replace("</body>", '<img/src="https://example.org/x.png"></body>'))
+    assert node("scripts/lint-artifact.mjs", page).returncode == 1
 
 
 def test_metadata_attribute_boundaries_and_comments(tmp_path):
@@ -102,15 +178,18 @@ def test_last30days_rejects_ambiguous_citations(tmp_path, url):
     assert result.returncode == 1 and not (tmp_path / "page.html").exists()
 
 
-def test_directory_links_and_scaffold_links(tmp_path):
+def test_directory_links_canonicalize_while_file_links_fail(tmp_path):
     folder = tmp_path / "real"
     folder.mkdir()
     alias = tmp_path / "alias"
     alias.symlink_to(folder, target_is_directory=True)
     artifact = folder / "document.html"
     shutil.copy(ROOT / "examples/document.html", artifact)
-    assert node("bin/og-card.mjs", alias / artifact.name, "--inject", "--no-screenshot").returncode == 1
-    assert artifact.read_bytes() == (ROOT / "examples/document.html").read_bytes()
+    # Symlinked parent directories (e.g. ~/Dropbox, symlinked ~/Reports) canonicalize and work.
+    res = node("bin/og-card.mjs", alias / artifact.name, "--inject", "--no-screenshot")
+    assert res.returncode == 0, res.stderr
+    assert 'property="og:image" content="document.og.png"' in artifact.read_text()
+    # Symlinked final target file is still refused.
     (folder / "shadow.html").symlink_to(artifact)
     result = node("scripts/extract-scaffold.mjs", "shadow", "--json", "--examples-dir", folder)
     assert result.returncode == 2 and not result.stdout
