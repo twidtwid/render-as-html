@@ -11,6 +11,23 @@
 <meta property="og:type" content="article">
 <meta property="og:site_name" content="render-as-html">
 <meta name="twitter:card" content="summary">
+<script>
+/* shared:theme-head:begin */
+// Theme, part 1 (in <head>, before the stylesheet): set <html data-theme> before first paint.
+// Saved mode: 'auto' (follow the system), 'light' or 'dark', in 'render-as-html.theme'.
+(function () {
+  var mode = null;
+  try {
+    mode = localStorage.getItem('render-as-html.theme');
+    if (mode === null) mode = localStorage.getItem('l30-theme');
+  } catch (e) {}
+  if (mode !== 'light' && mode !== 'dark') {
+    mode = window.matchMedia && matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
+  }
+  document.documentElement.setAttribute('data-theme', mode);
+})();
+/* shared:theme-head:end */
+</script>
 <style>
 /* ── TOKENS ──────────────────────────────────────────────── */
 :root {
@@ -701,16 +718,9 @@ body.flattened .flatten-toggle { border-color: var(--accent); color: var(--accen
   background: var(--paper);
 }
 #inspector-toggle:hover, #theme-toggle:hover { border-color: var(--accent); color: var(--accent); }
-#theme-toggle { display:inline-flex; align-items:center; justify-content:center; padding:0.28rem 0.42rem; }
-#theme-toggle svg { display:block; }
-#theme-toggle .ic-sun { display:none; }
-#theme-toggle .ic-moon { display:block; }
-html[data-theme="dark"] #theme-toggle .ic-moon { display:none; }
-html[data-theme="dark"] #theme-toggle .ic-sun { display:block; }
-@media (prefers-color-scheme: dark) {
-  html:not([data-theme="light"]) #theme-toggle .ic-moon { display:none; }
-  html:not([data-theme="light"]) #theme-toggle .ic-sun { display:block; }
-}
+#theme-toggle { display:inline-flex; align-items:center; justify-content:center; gap:0.35rem; padding:0.28rem 0.5rem; }
+#theme-toggle svg { display:block; flex-shrink:0; }
+@media (max-width: 520px) { #theme-toggle .theme-label { display:none; } }
 body.inspector-hidden #inspector-toggle { border-color: var(--accent); color: var(--accent); }
 #inspector-toggle .il-show { display: none; }
 body.inspector-hidden #inspector-toggle .il-hide { display: none; }
@@ -1128,10 +1138,7 @@ a:focus-visible, button:focus-visible, summary:focus-visible, input:focus-visibl
       <a href="#section-takeaways">Takeaways</a>
     </nav>
   </details>
-  <button id="theme-toggle" aria-label="Toggle light or dark theme" title="Toggle light / dark">
-    <svg class="ic-moon" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/></svg>
-    <svg class="ic-sun" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="4.2"/><path d="M12 2v2.5M12 19.5V22M2 12h2.5M19.5 12H22M4.9 4.9l1.8 1.8M17.3 17.3l1.8 1.8M19.1 4.9l-1.8 1.8M6.7 17.3l-1.8 1.8"/></svg>
-  </button>
+  <button id="theme-toggle" type="button" aria-label="Theme"></button>
   <button id="inspector-toggle" aria-pressed="false" title="Hide the sidebar to focus on reading">
     <span class="il-hide">hide sidebar</span>
     <span class="il-show">show sidebar</span>
@@ -1939,15 +1946,60 @@ inspectorToggle.addEventListener('click', () => {
   inspectorToggle.setAttribute('aria-pressed', String(hidden));
 });
 
-// ── INSTRUMENT: sun/moon light-dark toggle (per session; OS default otherwise) ─
-const themeToggle = document.getElementById('theme-toggle');
-themeToggle.addEventListener('click', () => {
-  let cur = document.documentElement.getAttribute('data-theme');
-  if (!cur) cur = (window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches) ? 'dark' : 'light';
-  const next = cur === 'dark' ? 'light' : 'dark';
-  document.documentElement.setAttribute('data-theme', next);
-  themeToggle.setAttribute('aria-pressed', String(next === 'dark'));
-});
+// ── INSTRUMENT: shared 3-way theme toggle (Auto / Light / Dark) ──────────────
+/* shared:theme:begin */
+// Theme, part 2 (end of <body>): #theme-toggle cycles Auto -> Light -> Dark.
+// Icons are inline SVG: the Unicode sun, moon and half-circle glyphs fall back to a wrong glyph on iOS.
+// Storage is guarded: file:// and sandboxed pages can throw on access.
+(function () {
+  const KEY = 'render-as-html.theme', OLD = 'l30-theme';
+  const MODES = ['auto', 'light', 'dark'];
+  const NAMES = { auto: 'Auto', light: 'Light', dark: 'Dark' };
+  const root = document.documentElement;
+  const btn = document.getElementById('theme-toggle');
+  const media = window.matchMedia ? matchMedia('(prefers-color-scheme: dark)') : null;
+  const svg = shape => '<svg class="theme-icon" viewBox="0 0 16 16" width="14" height="14" fill="none" ' +
+    'stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" ' +
+    'aria-hidden="true" focusable="false">' + shape + '</svg>';
+  const ICONS = {
+    auto: svg('<circle cx="8" cy="8" r="6"/><path d="M8 2a6 6 0 0 1 0 12Z" fill="currentColor"/>'),
+    light: svg('<circle cx="8" cy="8" r="3"/><path d="M8 1v2M8 13v2M1 8h2M13 8h2M3.05 3.05l1.4 1.4' +
+      'M11.55 11.55l1.4 1.4M3.05 12.95l1.4-1.4M11.55 4.45l1.4-1.4"/>'),
+    dark: svg('<path d="M13.5 9.5A6 6 0 0 1 6.5 2.5a6 6 0 1 0 7 7Z"/>'),
+  };
+  function read() {
+    let saved = null;
+    try {
+      saved = localStorage.getItem(KEY);
+      if (saved === null) saved = localStorage.getItem(OLD);  // briefs built before the shared key
+    } catch (e) {}
+    return MODES.includes(saved) ? saved : 'auto';
+  }
+  let mode = read();
+  function apply() {
+    const theme = mode === 'auto' ? (media && media.matches ? 'dark' : 'light') : mode;
+    root.setAttribute('data-theme', theme);
+    root.setAttribute('data-theme-mode', mode);
+    if (btn) {
+      const next = NAMES[MODES[(MODES.indexOf(mode) + 1) % MODES.length]];
+      btn.innerHTML = ICONS[mode] + '<span class="theme-label">' + NAMES[mode] + '</span>';
+      btn.setAttribute('aria-label', 'Theme: ' + NAMES[mode] + '. Switch to ' + next + '.');
+      btn.title = 'Theme: ' + NAMES[mode];
+    }
+    document.dispatchEvent(new CustomEvent('themechange', { detail: { mode, theme } }));
+  }
+  if (btn) btn.addEventListener('click', () => {
+    mode = MODES[(MODES.indexOf(mode) + 1) % MODES.length];
+    try { localStorage.setItem(KEY, mode); localStorage.removeItem(OLD); } catch (e) {}
+    apply();
+  });
+  if (media && media.addEventListener) media.addEventListener('change', apply);
+  window.addEventListener('storage', event => {
+    if (event.key === KEY || event.key === OLD || event.key === null) { mode = read(); apply(); }
+  });
+  apply();
+})();
+/* shared:theme:end */
 
 // ── INIT: build search targets after DOM ready ───────────────────────────────
 const mobileToc = document.getElementById('mobile-toc');
