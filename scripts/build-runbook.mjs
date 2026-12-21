@@ -4,6 +4,7 @@ import { report } from './lib/interactive-report.mjs';
 
 build('runbook', (spec, ctx) => {
   const steps = list(spec.steps, 'steps').map((step, i) => {
+    if (step.commands != null && !Array.isArray(step.commands)) throw Error('Expected a commands list');
     const commands = step.commands ?? (step.command ? [step.command] : []);
     return `<li class="step-card expanded">
       <label class="step-header"><span class="step-num">${i + 1}</span>
