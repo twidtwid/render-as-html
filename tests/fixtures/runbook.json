@@ -1,0 +1,8 @@
+{
+  "title":"Refresh the route index","date":"2026-06-18","context":"Preview environment",
+  "subtitle":"Check the timetable before publishing the nightly export.",
+  "steps":[
+    {"title":"Check the input","body":"Compare row counts with the last delivery.","command":"wc -l routes.csv","warning":"Stop if the file is empty."},
+    {"title":"Build the preview","commands":["make index","make verify"],"rollback":"Restore the previous index from the archive."}
+  ]
+}

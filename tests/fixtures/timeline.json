@@ -1,0 +1,13 @@
+{
+  "title": "The night bus pilot", "date": "2026-06-18", "source": "Transit desk", "sourceUrl": "https://example.org/routes",
+  "subtitle": "From a one-stop trial to a second evening route.",
+  "eras": [
+    {"title":"Trial", "events":[
+      {"date":"2026-04-02","title":"First departure","body":"One bus leaves the library after closing.","tags":["service"]},
+      {"date":"2026-04-21","title":"Riders survey the route","body":"Twenty riders request a stop near the market.","tags":["feedback"]}
+    ]},
+    {"title":"Expansion", "events":[
+      {"date":"2026-06-12","title":"Market stop opens","body":"The final departure moves to 10 pm.","tags":["service","market"],"url":"https://example.org/market"}
+    ]}
+  ]
+}

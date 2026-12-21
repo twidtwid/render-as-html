@@ -12,6 +12,7 @@
 <meta property="og:site_name" content="render-as-html">
 <meta name="twitter:card" content="summary">
 <style>
+/* scaffold:css:begin */
   /* ── Design System: Reading Register ── */
   :root {
     --font-serif:  "Charter", "Iowan Old Style", "Palatino Linotype", Palatino, Georgia, "Source Serif Pro", serif;
@@ -38,7 +39,7 @@
   }
 
   @media (prefers-color-scheme: dark) {
-    :root {
+    :root:not([data-theme="light"]) {
       --paper:       #1a1815;
       --paper-tint:  #221f1a;
       --paper-card:  #211e19;
@@ -54,6 +55,21 @@
       --note:        #6f9fd0;
     }
   }
+:root[data-theme="dark"] {
+      --paper:       #1a1815;
+      --paper-tint:  #221f1a;
+      --paper-card:  #211e19;
+      --ink:         #f0eee8;
+      --ink-soft:    #c9c3b6;
+      --muted:       #9a948a;
+      --rule:        #38332b;
+      --rule-soft:   #2c2820;
+      --accent:      #e0794f;
+      --accent-2:    #d8a73a;
+      --ok:          #5cae6f;
+      --warn:        #c79a4a;
+      --note:        #6f9fd0;
+    }
 
   *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
 
@@ -695,6 +711,12 @@
     .page { max-width: none !important; padding: 0 !important; }
     .event-card { break-inside: avoid; }
   }
+.week-group .event-card-col { min-width: 0; }
+[data-report] .week-group time { display: block; white-space: nowrap; text-align: right; }
+[data-report] .event-timestamp { display: block; }
+[data-report] .event-date-col { padding-right: 11px; }
+[data-report] .event-card { cursor: auto; }
+/* scaffold:css:end */
 </style>
 </head>
 <body>
