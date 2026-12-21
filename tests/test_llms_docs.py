@@ -50,6 +50,11 @@ def test_llms_txt_follows_spec_and_covers_all_contracts():
     assert not missing, f"broken llms.txt links: {missing}"
 
 
+def test_pages_serves_frontmatter_markdown_verbatim():
+    # Jekyll converts SKILL.md and DESIGN.md to HTML, breaking their llms.txt URLs.
+    assert (REPO / ".nojekyll").is_file(), "GitHub Pages must publish the raw Markdown files"
+
+
 def test_llms_full_txt_bundles_canonical_markdown_sources():
     full = (REPO / "llms-full.txt").read_text("utf-8")
     assert full.startswith("# render-as-html — Full Documentation Bundle")
