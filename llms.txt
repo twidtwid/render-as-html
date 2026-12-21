@@ -1,6 +1,6 @@
 # render-as-html
 
-> Self-contained HTML artifact design system and agent skill (v3.1.0). 16 page shapes, 15 canonical chart/table primitives, zero external network requests, and single-line JSON copy-as-prompt round-trips.
+> Self-contained HTML artifact design system and agent skill (v3.2.0). 16 page shapes, 15 canonical chart/table primitives, zero external network requests, and single-line JSON copy-as-prompt round-trips.
 
 Agents rendering an HTML artifact should read `SKILL.md` first, route structured inputs with `node scripts/route.mjs`, load only the matching `references/` contract on demand, and validate candidates with `node scripts/validate.mjs`. Agents contributing to this repository should read `AGENTS.md`.
 
