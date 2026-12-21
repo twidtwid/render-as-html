@@ -237,6 +237,8 @@ html[data-theme="dark"] {
   color: var(--muted);
   margin-bottom: 0.85rem;
 }
+.kicker a { color: var(--accent); text-decoration: none; }
+.kicker a:hover { text-decoration: underline; }
 .rail-title {
   font-family: var(--font-serif);
   font-size: 1.45rem;
@@ -246,6 +248,15 @@ html[data-theme="dark"] {
   margin-bottom: 1.5rem;
 }
 .rail-title a { color: inherit; text-decoration: none; }
+.source-byline {
+  font-family: var(--font-sans);
+  font-size: 13px;
+  color: var(--ink-soft);
+  line-height: 1.45;
+  margin: -0.95rem 0 1.25rem;
+}
+.source-byline a { color: var(--accent); text-decoration: none; }
+.source-byline a:hover { text-decoration: underline; }
 /* Open paper: a hairline above and below, no tinted box inside the rail. */
 .about-card {
   border-top: 1px solid var(--rule);
@@ -403,6 +414,32 @@ html[data-theme="dark"] {
   color: var(--ink-soft);
   margin-bottom: 0.5rem;
 }
+.claim-bullets {
+  margin: 0.45rem 0 0.75rem 1.15rem;
+  padding: 0;
+}
+.claim-bullets li {
+  font-size: 15.5px;
+  line-height: 1.55;
+  color: var(--ink-soft);
+  margin-bottom: 0.45rem;
+}
+.claim-bullets li strong { color: var(--ink); font-weight: 600; }
+.pull-quote {
+  border-left: 3px solid var(--accent);
+  padding: 0.25rem 0 0.25rem 1rem;
+  margin: 0.85rem 0;
+  font-style: italic;
+  color: var(--ink);
+}
+.pull-quote p { margin-bottom: 0.3rem; font-size: 15.5px; line-height: 1.55; color: var(--ink); }
+.pull-quote cite {
+  display: block;
+  font-style: normal;
+  font-family: var(--font-mono);
+  font-size: 11px;
+  color: var(--muted);
+}
 .claim-card .evidence {
   font-family: var(--font-mono);
   font-size: 11.5px;
@@ -550,8 +587,20 @@ code {
   line-height: 1.4;
   margin-top: 0.15rem;
 }
+.entity-jumps {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.2rem 0.5rem;
+  margin-top: 0.3rem;
+  font-family: var(--font-mono);
+  font-size: 10.5px;
+  line-height: 1.35;
+}
+.entity-jumps a { color: var(--accent); text-decoration: none; }
+.entity-jumps a:hover { text-decoration: underline; }
 
-/* read-next */
+/* read-next & cited */
+.read-next { margin-bottom: 2rem; }
 .read-next h3 {
   font-family: var(--font-mono);
   font-size: 10px;
@@ -574,12 +623,21 @@ code {
   gap: 0.3rem;
 }
 .read-next-list a:hover { text-decoration: underline; }
-.read-next-list .rn-label {
+.read-next-list .rn-label, .cited-list .rn-label {
   font-size: 11px;
   color: var(--muted);
   display: block;
   margin-top: 0.1rem;
 }
+.cited-list { list-style: none; }
+.cited-list li {
+  font-size: 12.5px;
+  color: var(--ink-soft);
+  line-height: 1.45;
+  margin-bottom: 0.55rem;
+}
+.cited-list a { color: var(--accent); text-decoration: none; }
+.cited-list a:hover { text-decoration: underline; }
 
 /* prompt fallback textarea */
 .prompt-fallback {
@@ -1691,7 +1749,8 @@ function highlightEntity(key) {
 }
 
 document.querySelectorAll('.entity-row').forEach(row => {
-  row.addEventListener('click', () => {
+  row.addEventListener('click', e => {
+    if (e.target.closest('a')) return;
     const key = row.dataset.entityKey;
     if (currentEntityKey === key) {
       // toggle off
@@ -1712,6 +1771,7 @@ document.querySelectorAll('.entity-row').forEach(row => {
     highlightEntity(key);
   });
   row.addEventListener('keydown', e => {
+    if (e.target.closest('a')) return;
     if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); row.click(); }
   });
 });

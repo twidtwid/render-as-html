@@ -196,3 +196,106 @@ def test_card_batch_preflight_and_stale_input(tmp_path):
                env=dict(REAL=CHROME, TARGET=str(paths[0]), PHONE_CHECK_CHROME=str(shim)), ok=False)
     assert "changed during validation" in run.stderr and not list(tmp_path.glob("*.png"))
     assert paths[0].read_text().endswith("<!-- edit -->\n")
+
+
+def test_build_artifact_rejects_validate_only_flags_without_validate(tmp_path):
+    spec = ROOT / "tests" / "fixtures" / "document.json"
+    for extra in (["--sizes", "375x812"], ["--longform"], ["--allow-sensitive", "private network"]):
+        target = tmp_path / f"rejected-{extra[0].lstrip('-')}.html"
+        run = node("scripts/build-artifact.mjs", "--shape", "document", *extra, spec, target, ok=False)
+        assert "require --validate" in run.stderr
+        assert not target.exists()
+
+
+@browser
+def test_build_artifact_forwards_sizes_longform_and_allow_sensitive(tmp_path):
+    # 1. --sizes overrides the default 3-viewport list and forwards alongside --longform + --inject-og.
+    editorial = tmp_path / "custom-sizes.html"
+    run = node("scripts/build-artifact.mjs", "--shape", "editorial", "--validate", "--inject-og",
+               "--longform", "--sizes", "375x812,594x368", "--no-illo", "-", editorial,
+               stdin=json.dumps(fixture("editorial")))
+    assert "viewport 375x812" in run.stdout
+    assert "viewport 594x368" in run.stdout
+    assert "viewport 1440x900" not in run.stdout
+    assert editorial.with_suffix(".og.png").is_file()
+
+    # 2. Invalid --sizes value is rejected cleanly by forwarded validation.
+    bad_sizes = tmp_path / "bad-sizes.html"
+    node("scripts/build-artifact.mjs", "--shape", "document", "--validate",
+         "--sizes", "not-a-size", "--no-illo", "-", bad_sizes,
+         stdin=json.dumps(fixture("document")), ok=False)
+
+    # 3. --allow-sensitive forwards to validate.mjs --published (blocked without it, passes with it).
+    net_spec = fixture("document")
+    net_spec["sections"][0]["paragraphs"] = ["Reach internal host at http://" + ".".join(["10", "2", "3", "4"]) + "/."]
+    blocked = tmp_path / "sensitive-blocked.html"
+    node("scripts/build-artifact.mjs", "--shape", "document", "--published",
+         "--sizes", "375x812", "--no-illo", "-", blocked, stdin=json.dumps(net_spec), ok=False)
+    assert not blocked.with_suffix(".og.png").is_file()
+    allowed = tmp_path / "sensitive-allowed.html"
+    ok_allow = node("scripts/build-artifact.mjs", "--shape", "document", "--published",
+                    "--allow-sensitive", "private network", "--sizes", "375x812", "--no-illo",
+                    "-", allowed, stdin=json.dumps(net_spec))
+    assert "viewport 375px" in ok_allow.stdout or "viewport 375x812" in ok_allow.stdout
+    assert allowed.with_suffix(".og.png").is_file()
+
+
+def test_editorial_source_header_sidebar_links_read_next_and_scannable_cards(tmp_path):
+    spec = fixture("editorial")
+    spec["publication"] = "The Chronicle"
+    spec["author"] = "A. Reporter"
+    spec["sourceUrl"] = "https://example.org/original-piece"
+    spec["takeaways"] = [
+        "Bus timing wins: check the last departure before extending hours.",
+        "Count new borrowers separately from repeat visits.",
+    ]
+    spec["sources"].append({"id":"minutes", "label":"Board minutes (unlinked)", "note":"Cited in transit analysis"})
+    spec["sections"][0] = {
+        "id": "hours",
+        "title": "Who stayed after six?",
+        "claim": "Readers used the extra hour to study",
+        "bullets": [
+            "New faces: East Library counted twelve new borrowers on Tuesday evening.",
+            "</script><script>alert(1)</script>: safely escaped lead-in.",
+        ],
+        "quote": {"text": "The reading room stayed full until the 7:45 bus.", "attribution": "Branch lead"},
+        "entities": ["east"],
+        "sources": ["log", "minutes"],
+    }
+    target = tmp_path / "brief.html"
+    node("scripts/build-editorial.mjs", "-", target, stdin=json.dumps(spec))
+    node("scripts/lint-artifact.mjs", target)
+    html = target.read_text()
+
+    # 1. Top-left header names publication, author, and links to original source.
+    assert '<p class="kicker"><a href="https://example.org/original-piece"' in html
+    assert ">The Chronicle</a> · 2026-06-12</p>" in html
+    assert '<p class="source-byline">By A. Reporter · <a href="https://example.org/original-piece"' in html
+    assert "Read original ↗</a></p>" in html
+
+    # 2. Read next appears above entities and EVERY <li> in .read-next-list is a clickable https:// link.
+    rn_idx = html.index('<div class="read-next">')
+    insp_idx = html.index('<div class="inspector-section">')
+    assert rn_idx < insp_idx
+    rn_block = html.split('<ul class="read-next-list">', 1)[1].split("</ul>", 1)[0]
+    rn_items = [item for item in rn_block.split("<li>")[1:]]
+    assert len(rn_items) == 2
+    for item in rn_items:
+        assert '<a href="https://' in item
+    assert "Board minutes (unlinked)" not in rn_block
+
+    # 3. Unlinked sources move to Cited in piece with a section jump link.
+    cited_block = html.split('<ul class="cited-list">', 1)[1].split("</ul>", 1)[0]
+    assert '<a href="#section-hours">Board minutes (unlinked)</a>' in cited_block
+
+    # 4. Every referenced entity in the right sidebar has clickable section jump links.
+    assert '<div class="entity-jumps"><a href="#section-hours">Who stayed after six?</a></div>' in html
+    assert '<div class="entity-jumps"><a href="#section-bus">The last bus mattered</a></div>' in html
+
+    # 5. Scannable bullets, pull quote, and bold lead-ins render safely with full XSS escaping.
+    assert '<ul class="claim-bullets">' in html
+    assert "<strong>New faces</strong>: " in html
+    assert "<strong>Bus timing wins</strong>: " in html
+    assert "<blockquote class=\"pull-quote\"><p>The reading room stayed full until the 7:45 bus.</p><cite>Branch lead</cite></blockquote>" in html
+    assert "</script><script>alert(1)</script>" not in html
+    assert "&lt;/script&gt;&lt;script&gt;alert(1)&lt;/script&gt;" in html

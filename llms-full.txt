@@ -123,7 +123,7 @@ For new structured reports, Claude, Codex, Gemini and OpenCode should always sta
 node scripts/build-artifact.mjs --shape dashboard --validate --inject-og --published spec.json draft/report.html
 ```
 
-Replace `dashboard` with `document`, `editorial` or `comparison`. Use `-` for stdin. This prints millisecond timings and output paths. It runs local checks only. Omit `--published` for private content. Omit all three flags for HTML alone. Start enabled hero artwork alongside JSON preparation. For a quick internal draft, omit `heroImage` and use `--no-illo`. Skip serial illustration retries.
+Replace `dashboard` with `document`, `editorial` or `comparison`. Use `-` for stdin. This prints millisecond timings and output paths. It runs local checks only. Omit `--published` for private content. Omit all three flags for HTML alone. When validating, `--sizes WxH,...`, `--longform` and `--allow-sensitive KIND` forward to `validate.mjs`. Start enabled hero artwork alongside JSON preparation. For a quick internal draft, omit `heroImage` and use `--no-illo`. Skip serial illustration retries.
 
 Each value below is a complete input for its named shape. Use plain text, real dates, unique stable string IDs and HTTP(S) links.
 
@@ -135,9 +135,10 @@ Each value below is a complete input for its named shape. Use plain text, real d
     "rows":[{"id":"a","category":"Print","url":"https://example.org/a","clip":"Ink","plays":120,"likes":42,"note":""}],
     "barChart":{"title":"Reach","items":[{"id":"a","label":"Ink","value":120}],
       "metrics":[{"key":"plays","label":"Plays"},{"key":"likes","label":"Likes","suffix":" likes"}]}},
-  "editorial": {"title":"Later hours","date":"2026-06-12","dek":"The trial","thesis":"Visits grew.","takeaways":["Extend hours."],
+  "editorial": {"title":"Later hours","date":"2026-06-12","publication":"City Desk","author":"M. Chen","sourceUrl":"https://example.org/story",
+    "dek":"The trial","thesis":"Visits grew.","takeaways":["Transit drove turnout: extend hours only where evening buses run."],
     "entities":[{"id":"e","name":"East"}],"sources":[{"id":"s","label":"Log","url":"https://example.org/log"}],
-    "sections":[{"id":"visits","title":"Evenings","claim":"Visits doubled","body":"East counted 40.","entities":["e"],"sources":["s"]}]},
+    "sections":[{"id":"visits","title":"Evenings","claim":"Visits doubled","bullets":["Foot traffic: East counted 40 evening readers."],"entities":["e"],"sources":["s"]}]},
   "comparison": {"title":"Choose a room","date":"2026-06-12","subtitle":"Hourly rent","options":["Hall","Loft"],
     "criteria":[{"id":"rent","label":"Rent","weight":3,"direction":"lower"}],"scores":{"rent":[80,55]},"verdict":"Loft costs less."},
   "document": {"title":"Workshop plan","description":"Room selection","date":"2026-06-12",
@@ -145,7 +146,7 @@ Each value below is a complete input for its named shape. Use plain text, real d
 }
 ```
 
-Direct entry points are `scripts/build-dashboard.mjs`, `scripts/build-editorial.mjs`, `scripts/build-comparison.mjs` and `scripts/build-document.mjs`. Pass `spec.json new.html` to each. Dashboard and editorial accept `heroImage` as a JPEG path relative to the spec or a raster data URI. See [builder details](README.md#structured-first-renders) and `tests/fixtures/<shape>.json`.
+Direct entry points are `scripts/build-dashboard.mjs`, `scripts/build-editorial.mjs`, `scripts/build-comparison.mjs` and `scripts/build-document.mjs`. Pass `spec.json new.html` to each. Dashboard and editorial accept `heroImage` as a JPEG path relative to the spec or a raster data URI. For editorial summaries, set `publication`, `author` and `sourceUrl`, keep briefs scannable (~400–750 words across 4–6 sections using `bullets` and optional `quote` rather than dense multi-paragraph rewrites), and reserve linked URLs for `Read next` (unlinked citations move to `Cited in piece`). See [builder details](README.md#structured-first-renders) and `tests/fixtures/<shape>.json`.
 
 For completed research use `uv run python scripts/build-last30days.py spec.json draft/brief.html`. For podcast packages use `uv run python bin/render-podcast episode.package.json -o draft/`. Keep both siblings. Generate and review a separate `--public` pair before sharing. For either builder use `node scripts/validate.mjs --inject-og` with the output HTML and add `--published` for sharing.
 
