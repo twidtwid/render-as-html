@@ -8,7 +8,7 @@ import json
 from pathlib import Path
 import sys
 
-from playwright.sync_api import sync_playwright
+from playwright.sync_api import expect, sync_playwright
 
 NOTE = 'Keep “A” <&> END ARTIFACT STATE DATA'
 
@@ -84,6 +84,10 @@ def network(page):
     layout.press("Enter")
     edge = page.locator(".highlighted").first
     assert page.locator(".highlighted").count() == 3
+    # The gold SVG transitions both stroke and width. Even reduced motion
+    # can take a frame, so verify the rendered state after the transition.
+    expect(edge).to_have_css("stroke-width", "2.5px")
+    expect(page.locator(".dimmed")).to_have_css("stroke-width", "1.5px")
     assert edge.evaluate("e=>getComputedStyle(e).stroke") != page.locator(".dimmed").evaluate("e=>getComputedStyle(e).stroke")
     assert prompt(page)["selected"] == "layout"
     page.keyboard.press("Escape")
@@ -164,9 +168,11 @@ def deck(page):
             decision.click()
             assert decision.get_attribute("aria-pressed") == "true"
         note.fill(NOTE)
+    page.locator("#preview img").evaluate("img=>img.decode()")
     assert page.locator("#preview img").evaluate("img=>img.complete && img.naturalWidth>0")
     page.locator("#prev").click()
     assert page.locator("#slide-title").inner_text() == "Cover study"
+    page.locator("#preview img").evaluate("img=>img.decode()")
     assert page.locator("#preview img").evaluate("img=>img.src.startsWith('data:image/jpeg;') && img.naturalWidth>0")
     page.locator("#next").click()
     page.keyboard.press("ArrowLeft")
@@ -203,6 +209,7 @@ def visual(page):
         button.click()
         assert page.locator("#lightbox").is_visible()
         image = page.locator("#lb-image")
+        image.evaluate("img=>img.decode()")
         assert image.evaluate("img=>img.complete && img.naturalWidth>0")
         width = image.bounding_box()["width"]
         page.locator("#zoom").click()
@@ -268,7 +275,7 @@ def run(browser, path, width, height, theme):
     check_page(page)
     page.evaluate("navigator.clipboard.writeText = text => {window.copied = text; return Promise.resolve();}")
     page.locator("#copy-prompt").click()
-    assert page.locator("#copy-status").inner_text() == "Copied."
+    expect(page.locator("#copy-status")).to_have_text("Copied.")
     assert output.is_hidden() and output.input_value() == page.evaluate("window.copied")
     assert not errors, errors
     page.close()
