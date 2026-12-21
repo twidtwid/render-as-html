@@ -26,6 +26,10 @@ def check(page, url, sizes):
         page.set_viewport_size(dict(width=w, height=h))
         page.goto(url)
         fits()
+        page.evaluate("window.scrollTo({top: 240, behavior: 'instant'})")
+        bottom = page.locator(".topbar").evaluate("el => el.getBoundingClientRect().bottom")
+        assert (bottom <= 0) == (h <= 500), (size, bottom)
+        page.evaluate("window.scrollTo({top: 0, behavior: 'instant'})")
         assert page.locator("main > figure.hero-illo + header").count() == 1
         assert page.locator(".hero-illo img").evaluate("el => el.naturalWidth > 0 && el.width <= innerWidth")
         assert toggle.is_visible() == rail.is_visible() == (w >= 1280)
