@@ -25,7 +25,7 @@ from urllib.parse import urlsplit, unquote
 from pathlib import Path
 
 # Must match SKILL.md frontmatter — enforced by scripts/check-versions.mjs
-VERSION = "3.0.0"
+VERSION = "3.1.0"
 
 # Resolve the template path against the repo root (this script lives in <repo>/bin/).
 # Allows the CLI to work from any cwd and from any clone location, with an env

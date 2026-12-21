@@ -8,7 +8,7 @@ Two failures on `ec1d69f` motivated these changes. A reader could lose notes eve
 |---|---|---|---|---|---|
 | [010](010-mobile.md) | Finish the task on a phone, Duo, tablet or desktop | P1 | L | Independent | DONE (f45de72) |
 | [011](011-round-trip.md) | Preserve notes, edits and the correct file target | P1 | L | 010 for browser gate | DONE (391a986, a3353e3) |
-| 012 | Check actual answers, interactions and exported state | P1 | L | 010 | Implemented; 13 shapes, two companions and ten primitives |
+| 012 | Check actual answers, interactions and exported state | P1 | L | 010 | Implemented for 16 shapes, two companions and 15 primitives |
 | 013 | Protect podcast pairs and validate the public copy | P1 | L | Independent | Implemented; explicit replace and public projection |
 | 014 | Route by task and measure time to correct output | P2 | M | 011, 012 | Routing, cost estimates and both recipe loops implemented; controlled trials below; unrestricted agent trial pending |
 | 015 | Preserve feedback identity and verify public companions and shape inventories | P1 | M | 012, 013 | Implemented |
@@ -20,7 +20,7 @@ Two failures on `ec1d69f` motivated these changes. A reader could lose notes eve
 
 Use `make check` for the regular gates and `make browser-tasks` for interactive checks. The browser job exercises trusted repo examples in a fresh Chrome profile. The July update proposal below was partly implemented via `--against`; plan 011 requires an independent prior copy for that comparison.
 
-Status on 2026-12-19: `make check` passes with 13 shapes, 10 primitives, publication sensitivity self-checks on all shipped pages, and canonical version 3.0.0. The dates and counts in the sections below record the runs when they happened; they are not current totals.
+The v3.1.0 catalog has 16 shapes and 15 primitives. Run `make check` for publication sensitivity checks and version consistency. The sections below retain historical counts for each run.
 
 ### Verification on 2026-12-14
 

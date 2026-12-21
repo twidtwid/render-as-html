@@ -129,7 +129,8 @@ block(example('document'), 'bars', ordered.map(({register,sample:s},i) => {
 // (single-fetch Markdown spec bundle) from the canonical contracts and docs.
 const SITE = 'https://twidtwid.github.io/render-as-html/';
 const skillSrc = get('SKILL.md');
-const version = (skillSrc.match(/^version:\s*(\S+)/m) || ['', '3.0.0'])[1];
+const version = skillSrc.match(/^version:\s*(\S+)/m)?.[1];
+if (!version) throw new Error('SKILL.md is missing its version');
 const url = rel => SITE + rel;
 
 const llmsLines = [

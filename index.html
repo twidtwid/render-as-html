@@ -20,7 +20,7 @@
   --font-mono: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
   --bg: #faf6ef; --surface: #fbf7f0; --surface-2: #f3ede1;
   --text: #1a1815; --muted: #4a443c; --faint: #736d62;
-  --border: #d9d1c2; --border-strong: #c4b7a3;
+  --rule-soft: #ece5d6; --border: #d9d1c2; --border-strong: #c4b7a3;
   --accent: #8a3a1a; --accent-soft: rgba(138, 58, 26, 0.10);
   --accent-2: #c2901a; --accent-2-soft: rgba(194, 144, 26, 0.12);
   --ok: #2f7d44; --ok-soft: rgba(47, 125, 68, 0.10);
@@ -34,7 +34,7 @@
   :root {
     --bg: #1a1815; --surface: #211e19; --surface-2: #221f1a;
     --text: #f0eee8; --muted: #c9c3b6; --faint: #9a948a;
-    --border: #38332b; --border-strong: #4a4338;
+    --rule-soft: #2c2820; --border: #38332b; --border-strong: #4a4338;
     --accent: #e0794f; --accent-soft: rgba(224, 121, 79, 0.14);
     --accent-2: #d8a73a; --accent-2-soft: rgba(216, 167, 58, 0.16);
     --ok: #5cae6f; --ok-soft: rgba(92, 174, 111, 0.14);
@@ -147,7 +147,7 @@ pre { background: var(--surface-2); padding: 12px 14px; border-radius: 6px; over
 .sample:has(> table) { overflow-x: auto; }
 table { width: 100%; border-collapse: collapse; font-size: 0.86rem; font-variant-numeric: tabular-nums; margin: 12px 0; }
 th { text-align: left; font-weight: 600; font-size: 0.66rem; text-transform: uppercase; letter-spacing: 0.06em; color: var(--muted); padding: 6px 10px 6px 0; border-bottom: 1px solid var(--border-strong); }
-td { padding: 6px 10px 6px 0; border-bottom: 1px solid var(--border); }
+td { padding: 6px 10px 6px 0; border-bottom: 1px solid var(--rule-soft); }
 tr:last-child td { border-bottom: none; }
 
 /* ─── Controls — the right way ───────────────────────────────── */
@@ -383,7 +383,7 @@ a:focus-visible, button:focus-visible, summary:focus-visible, input:focus-visibl
     </ol>
     <div class="toc-meta">
       shape: <code>document</code><br>
-      v3.0.0 · 2026-12-19
+      v3.1.0 · 2026-12-20
     </div>
   </aside>
 
@@ -391,7 +391,7 @@ a:focus-visible, button:focus-visible, summary:focus-visible, input:focus-visibl
 
     <h1>render-as-html · design system</h1>
     <p class="subtitle">Canonical reference for the <code>render-as-html</code> skill. Components, patterns, and the principles behind them. Copy patterns from here rather than re-deriving CSS — generated artifacts should feel like one system.</p>
-    <p class="byline">v3.0.0 · 2026-12-19 · informed by Thariq's <a href="https://x.com/trq212/status/2052809885763747935" target="_blank" rel="noopener noreferrer">"unreasonable effectiveness of HTML"</a> · <strong>For agents / LLMs:</strong> <a href="llms.txt">llms.txt</a> · <a href="llms-full.txt">llms-full.txt</a> · <a href="SKILL.md">SKILL.md</a> · <a href="AGENTS.md">AGENTS.md</a></p>
+    <p class="byline">v3.1.0 · 2026-12-20 · informed by Thariq's <a href="https://x.com/trq212/status/2052809885763747935" target="_blank" rel="noopener noreferrer">"unreasonable effectiveness of HTML"</a> · <strong>For agents / LLMs:</strong> <a href="llms.txt">llms.txt</a> · <a href="llms-full.txt">llms-full.txt</a> · <a href="SKILL.md">SKILL.md</a> · <a href="AGENTS.md">AGENTS.md</a></p>
 
     <h2 id="philosophy">Philosophy</h2>
     <p class="h2-sub">Apple-quality typography and color, Linear/Stripe density.</p>
@@ -1249,7 +1249,7 @@ $$('.copy-section').forEach(btn =&gt; btn.onclick = () =&gt; {
     </div>
 
     <footer>
-      <span>design system v3.0.0 · 2026-12-19 · inspiration from <a href="https://github.com/clockless-org/html-anything" target="_blank" rel="noopener noreferrer">clockless-org/html-anything</a></span>
+      <span>design system v3.1.0 · 2026-12-20 · inspiration from <a href="https://github.com/clockless-org/html-anything" target="_blank" rel="noopener noreferrer">clockless-org/html-anything</a></span>
     </footer>
   </article>
 </div>

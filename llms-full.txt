@@ -1,4 +1,4 @@
-# render-as-html — Full Documentation Bundle (v3.0.0)
+# render-as-html — Full Documentation Bundle (v3.1.0)
 
 > Single-fetch Markdown bundle generated from canonical repo docs (16 shapes, 15 primitives). For a compact link index, fetch https://twidtwid.github.io/render-as-html/llms.txt.
 
@@ -36,7 +36,7 @@
 
 ---
 name: render-as-html
-version: 3.0.0
+version: 3.1.0
 description: Create or update a designed, self-contained HTML artifact as the source of truth. Use when the user says "make an HTML artifact", "render this as html", "make me a pretty version", "I want to read this carefully", "make it interactive/readable", "update this HTML", or "/render-as-html". Output is an editable HTML file, not a conversion preview of another canonical document.
 ---
 
