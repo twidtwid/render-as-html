@@ -14,6 +14,20 @@ from playwright.sync_api import sync_playwright
 DUO_SIZES = ((382, 580), (594, 368), (669, 867), (951, 585))
 
 
+def settle_layout(page):
+    page.evaluate(
+        "() => document.fonts.ready.then(() => new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r))))"
+    )
+
+
+def assert_no_overflow(page, label):
+    settle_layout(page)
+    m = page.evaluate(
+        "() => ({sw: document.documentElement.scrollWidth, iw: innerWidth, cw: document.documentElement.clientWidth})"
+    )
+    assert m["sw"] <= m["iw"], f"{label}: scrollWidth={m['sw']} > innerWidth={m['iw']} (clientWidth={m['cw']})"
+
+
 def test_sidebar_toggle(browser, cfg):
     path = Path(cfg["path"]).resolve()
     name = cfg["name"]
@@ -59,7 +73,7 @@ def test_sidebar_toggle(browser, cfg):
     assert btn.get_attribute("aria-pressed") == "true"
     after_w = main.bounding_box()["width"]
     assert after_w > before_w + 40, f"{name}: primary content should expand ({before_w} -> {after_w})"
-    assert page.evaluate("document.documentElement.scrollWidth <= innerWidth"), f"{name}: overflow when hidden"
+    assert_no_overflow(page, f"{name}: overflow when hidden")
 
     # 2. Reload persists hidden state from localStorage
     page.reload()
@@ -71,7 +85,7 @@ def test_sidebar_toggle(browser, cfg):
     page.set_viewport_size({"width": narrow_w, "height": narrow_h})
     assert btn.is_hidden(), f"{name}: toggle must be hidden at {narrow_w}x{narrow_h}"
     assert rail.is_visible(), f"{name}: stacked rail must stay visible at {narrow_w}x{narrow_h} even when persisted hidden"
-    assert page.evaluate("document.documentElement.scrollWidth <= innerWidth"), f"{name}: overflow at {narrow_w}x{narrow_h}"
+    assert_no_overflow(page, f"{name}: overflow at {narrow_w}x{narrow_h}")
 
     # 4. Return to desktop wide, click again to restore, verify reload persists open state
     page.set_viewport_size({"width": wide_w, "height": wide_h})
@@ -86,7 +100,7 @@ def test_sidebar_toggle(browser, cfg):
     # 5. Check all 4 Duo sizes for 0px horizontal overflow
     for w, h in DUO_SIZES:
         page.set_viewport_size({"width": w, "height": h})
-        assert page.evaluate("document.documentElement.scrollWidth <= innerWidth"), f"{name}: overflow at Duo {w}x{h}"
+        assert_no_overflow(page, f"{name}: overflow at Duo {w}x{h}")
 
     assert not errors, f"{name}: pageerrors {errors}"
     ctx.close()
@@ -112,7 +126,7 @@ def test_duo_sticky_unstick(browser, cfg):
     assert pos == "static", f"{name}: expected {bar_sel} position=static at 594x368, got {pos!r}"
     for w, h in DUO_SIZES:
         page.set_viewport_size({"width": w, "height": h})
-        assert page.evaluate("document.documentElement.scrollWidth <= innerWidth"), f"{name}: overflow at Duo {w}x{h}"
+        assert_no_overflow(page, f"{name}: overflow at Duo {w}x{h}")
     assert not errors, f"{name}: pageerrors {errors}"
     ctx.close()
 
