@@ -171,6 +171,9 @@ stateDiagram-v2
 
 ### M7 · Client-Side Interactive Artifact Lifecycles (`examples/*.html`, `references/config.html`, `scripts/build-document.mjs`) — All Confirmed Findings Fixed (`#35` `bc8a446`, `#36` `7f3d45d`)
 
+Generated interactive reports use `bindPrompt`. A jump, filter, checkbox change, move, note edit, undo or reset invalidates the pending clipboard request and clears stale fallback text. The board stores one undo snapshot per move, note editing session or reset. Filtering changes visibility only. See `tests/test_shapes_batch_a.py`.
+
+
 - **`examples/deck-review.html` (WebCrypto lock/unlock + notes):** `M7-1a` mutates `DATA`/`slides` before duplicate-ID check; `M7-1b` cross-tab lost update (full-snapshot save, no `storage` listener); `M7-1c` corrupt JSON locks `writable = false` forever even on `#clearall` (+ stray `\n` in `#previous`); `M7-1d` auto-unlock leaves `#unlock` enabled during 200k-iter PBKDF2 & `#note` indexes `slides[view - 1]` instead of `dataset.slideId`.
 - **`examples/triage-board.html`:** `M7-2a` double-click locks export button permanently to `'copied!'`; `M7-2b` `resetBoard()` leaves `#prompt-out` visible & stale; `M7-2c` undo toast auto-hides trapping `undoStack`.
 - **`examples/runbook.html`:** `M7-3a` checking steps while `#stuck-panel` is open leaves `#stuck-textarea` stale; `M7-3b` `activateRedesign()` is irreversible; `M7-3c` `checked = {}` ignores bfcache-restored checkboxes + overlapping copy timers.

@@ -1,0 +1,14 @@
+{
+  "title":"Review the route importer","date":"2026-06-18","context":"Change 42","source":"Review","sourceUrl":"https://example.org/changes/42",
+  "files":[
+    {"path":"src/parse.js","lines":[
+      {"number":7,"type":"del","code":"return value.trim();"},
+      {"number":7,"type":"add","code":"return value.toLowerCase();","finding":{"severity":"critical","title":"Keep route IDs case-sensitive","body":"Two distinct routes would share one ID."}},
+      {"number":8,"code":"}"}
+    ]},
+    {"path":"src/labels.js","lines":[
+      {"number":14,"type":"add","code":"const label = row.stop;","finding":{"severity":"warning","title":"Handle missing stops","body":"Use the station name when the stop is blank."}},
+      {"number":15,"type":"add","code":"print( label );","finding":{"severity":"nit","title":"Trim space","body":"Match the neighboring calls."}}
+    ]}
+  ]
+}

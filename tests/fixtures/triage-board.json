@@ -1,0 +1,10 @@
+{
+  "title":"Route backlog","date":"2026-06-18","context":"Cost in crew hours",
+  "columns":[{"id":"now","title":"This week"},{"id":"next","title":"Next week"},{"id":"later","title":"Later"}],
+  "budget":{"column":"now","limit":6},
+  "cards":[
+    {"id":"shelter","title":"Replace the shelter","body":"Measure the roof first.","column":"now","cost":4,"note":"North stop"},
+    {"id":"signs","title":"Update the signs","body":"Use the new route numbers.","column":"next","cost":3},
+    {"id":"bench","title":"Paint the bench","body":"Wait for dry weather.","column":"later","cost":2}
+  ]
+}

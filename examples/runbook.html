@@ -12,6 +12,7 @@
 <meta property="og:site_name" content="render-as-html">
 <meta name="twitter:card" content="summary">
 <style>
+/* scaffold:css:begin */
 *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
 
 :root {
@@ -42,7 +43,7 @@
 }
 
 @media (prefers-color-scheme: dark) {
-  :root {
+  :root:not([data-theme="light"]) {
     --paper:      #1a1815;
     --paper-tint: #221f1a;
     --paper-card: #211e19;
@@ -64,6 +65,27 @@
     --branch-border: #8a7428;
   }
 }
+:root[data-theme="dark"] {
+    --paper:      #1a1815;
+    --paper-tint: #221f1a;
+    --paper-card: #211e19;
+    --ink:        #f0eee8;
+    --ink-soft:   #c9c3b6;
+    --muted:      #9a948a;
+    --rule:       #38332b;
+    --rule-soft:  #2c2820;
+    --accent:     #e0794f;
+    --accent-2:   #d8a73a;
+    --ok:         #5cae6f;
+    --warn:       #c79a4a;
+    --note:       #6f9fd0;
+    --danger-bg:  #2a1810;
+    --danger-border: #c84b26;
+    --step-done-bg: #172118;
+    --step-done-border: #3a6b4a;
+    --branch-bg: #211d0e;
+    --branch-border: #8a7428;
+  }
 
 html { font-size: 15px; }
 body {
@@ -678,6 +700,10 @@ a:focus-visible, button:focus-visible, input:focus-visible, textarea:focus-visib
   .step-body { display: block !important; }
   .step-card { break-inside: avoid; }
 }
+[data-report] .code-block { white-space: pre-wrap; overflow-wrap: anywhere; padding-right: 76px; }
+[data-report] .step-card { min-width: 0; }
+[data-report] .inline-warn, [data-report] .inline-note { color: var(--ink); }
+/* scaffold:css:end */
 </style>
 </head>
 <body>

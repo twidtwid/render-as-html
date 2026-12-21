@@ -1,0 +1,10 @@
+{
+  "title":"Nightly import","date":"2026-06-18","context":"Preview · UTC",
+  "phases":[{"title":"Fetch","status":"done"},{"title":"Parse","status":"done"},{"title":"Validate","status":"error"},{"title":"Publish","status":"pending"}],
+  "events":[
+    {"time":"21:00:01","level":"info","message":"Reading routes [west]"},
+    {"time":"21:00:02","level":"ok","message":"Parsed 42 routes"},
+    {"time":"21:00:04","level":"warn","message":"Two stops share a name"},
+    {"time":"21:00:08","level":"error","message":"Missing coordinates [west]"}
+  ]
+}
