@@ -1,0 +1,18 @@
+{
+  "title": "From manuscript to print",
+  "date": "2026-06-12",
+  "subtitle": "Choose a stage to trace its handoffs.",
+  "nodes": [
+    {"id":"copy","label":"Manuscript","group":"Editorial","detail":"Approved source text.","url":"https://example.org/text"},
+    {"id":"layout","label":"Layout","group":"Studio","detail":"Set the pages and place the art."},
+    {"id":"art","label":"Artwork","group":"Studio","detail":"Prepare the plates."},
+    {"id":"print","label":"Print","group":"Press","detail":"Release the edition."},
+    {"id":"proof","label":"Proof","group":"Editorial","detail":"Check each page against the source."}
+  ],
+  "edges": [
+    {"from":"copy","to":"layout","label":"text"},
+    {"from":"art","to":"layout","label":"plates"},
+    {"from":"layout","to":"proof","label":"pages"},
+    {"from":"proof","to":"print","label":"release"}
+  ]
+}

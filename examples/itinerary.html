@@ -29,6 +29,7 @@
 /* shared:theme-head:end */
 </script>
 <style>
+/* scaffold:css:begin */
 /* ── One-truth design tokens (DESIGN.md) ─────────────────── */
 :root {
   --paper:       #faf6ef;
@@ -499,6 +500,7 @@ h1 {
 }
 .stop-card[data-decision="cut"] .stop-cost { text-decoration: line-through; color: var(--muted); }
 
+.stop-title a { color: var(--accent); }
 .stop-title {
   font-family: var(--font-serif);
   font-size: 1.12rem;
@@ -751,7 +753,7 @@ h1 {
 .copy-feedback {
   font-family: var(--font-mono);
   font-size: 12px;
-  color: var(--ok);
+  color: var(--ink-soft);
 }
 
 .prompt-fallback-wrap { display: none; }
@@ -818,6 +820,7 @@ h1 {
   .day-block[hidden], .stop-card[hidden], .transit-leg[hidden] { display: block !important; }
   .stop-card, .chart-panel, .prep-panel { break-inside: avoid; }
 }
+/* scaffold:css:end */
 </style>
 </head>
 <body>
@@ -1055,12 +1058,14 @@ const PREP_ITEMS = [
   { id: 'prep-rain', label: 'Pin Daitoku-ji covered sub-temple rain backup for Day 2 afternoon', meta: 'Drop-in swap if Arashiyama forecast shows >60% rain', checked: false },
 ];
 
+/* scaffold:booking:begin */
 const STATUS_META = {
   booked:    { shape: '●', label: 'Booked', cls: 'status-booked' },
   tentative: { shape: '◐', label: 'Tentative', cls: 'status-tentative' },
   backup:    { shape: '◇', label: 'Backup', cls: 'status-backup' },
 };
 
+/* scaffold:booking:end */
 // Mutable runtime state keyed by permanent IDs
 const decisions = Object.fromEntries(STOPS.map(s => [s.id, 'keep']));
 const notes = Object.fromEntries(STOPS.map(s => [s.id, '']));

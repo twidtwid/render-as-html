@@ -29,6 +29,7 @@
 /* shared:theme-head:end */
 </script>
 <style>
+/* scaffold:css:begin */
 :root{
   --paper:#faf6ef;--tint:#f3ede1;--card:#fbf7f0;--ink:#1a1815;--soft:#4a443c;--muted:#736d62;
   --rule:#d9d1c2;--rule-soft:#ece5d6;--accent:#8a3a1a;--accent-2:#c2901a;--blue:#37a8d7;
@@ -78,6 +79,7 @@ input[type=password]{flex:1;min-width:0;font:16px var(--sans);background:var(--p
 .navbtn{width:56px;height:56px;border-radius:999px;padding:0;font-size:30px;font-family:var(--serif);line-height:1}
 .slide-card{min-width:0}
 .preview{border:1px solid var(--rule);border-radius:8px;background:white;overflow:hidden;box-shadow:0 10px 30px rgba(26,24,21,.08)}
+.preview img{display:block;width:100%;height:auto}
 .preview svg{display:block;width:100%;height:auto;aspect-ratio:16/9}
 .slide-meta{display:flex;justify-content:space-between;gap:12px;align-items:end;margin:26px 0 8px}
 .slide-meta h2{font-family:var(--serif);font-size:30px;line-height:1.1;margin:0}
@@ -104,6 +106,7 @@ footer{max-width:clamp(1080px, 92vw, 1840px);margin:0 auto;padding:16px clamp(20
 @media print{:root[data-theme]{--paper:#fff;--tint:#f3f3f3;--card:#fff;--ink:#000;--soft:#222;--muted:#555;--rule:#bbb;--rule-soft:#ddd;--accent:#8a3a1a;--accent-2:#c2901a;--bad:#9b3028;color-scheme:light}.topbar{position:static;background:none}.tabs,#theme-toggle,.navbtn,.dots,.actions,.start-row,.gate{display:none!important}.preview,.track,.notes,.callout{break-inside:avoid;box-shadow:none}}
 .skip-link { position: fixed; top: .5rem; left: .5rem; z-index: 9999; padding: .5rem .9rem; background: var(--ink); color: var(--paper); font: 600 13px/1.2 var(--font-sans); text-decoration: none; border-radius: 4px; opacity: 0; pointer-events: none; transform: translateY(-120%); }
 .skip-link:focus, .skip-link:focus-visible { opacity: 1; pointer-events: auto; transform: translateY(0); outline: 2px solid var(--accent); outline-offset: 2px; }
+/* scaffold:css:end */
 </style>
 </head>
 <body class="locked">
@@ -360,6 +363,7 @@ function statusContent(html) {
   }
   return copy(template.content);
 }
+/* scaffold:slide:begin */
 function slideSVG(s) {
   const text = value => String(value).replaceAll('&', '&amp;').replaceAll('<', '&lt;')
     .replaceAll('>', '&gt;').replaceAll('"', '&quot;');
@@ -377,6 +381,7 @@ function slideSVG(s) {
     <path d="M1062 456l46 46 92-118" fill="none" stroke="#fffefd" stroke-width="24" stroke-linecap="round" stroke-linejoin="round"></path>
   </svg>`;
 }
+/* scaffold:slide:end */
 function renderDots() {
   $('dots').innerHTML = slides.map((s, i) => {
     const current = i + 1 === view;

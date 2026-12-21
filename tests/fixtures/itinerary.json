@@ -1,0 +1,16 @@
+{
+  "title":"Two days at the print fair",
+  "date":"2026-06-12",
+  "currency":"EUR",
+  "subtitle":"Review bookings and reserve time for the evening sale.",
+  "days":[
+    {"id":"fri","date":"2026-07-03","title":"Studio visits","items":[
+      {"id":"tour","time":"09:00 – 10:00","title":"Letterpress tour","status":"booked","cost":25,"detail":"Meet at the north gate.","url":"https://example.org/tour","transit":{"mode":"Tram","duration":"12 min","detail":"Line 4 to the market"}},
+      {"id":"market","time":"10:30 – 12:30","title":"Paper market","status":"tentative","cost":15}
+    ]},
+    {"id":"sat","date":"2026-07-04","title":"Book fair","items":[
+      {"id":"demo","time":"13:00 – 14:00","title":"Binding demo","status":"backup","cost":20},
+      {"id":"sale","time":"17:00 – 20:00","title":"Evening sale","status":"booked","cost":10}
+    ]}
+  ]
+}

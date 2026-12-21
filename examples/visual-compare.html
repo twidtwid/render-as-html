@@ -29,6 +29,7 @@
 /* shared:theme-head:end */
 </script>
 <style>
+/* scaffold:css:begin */
 /* ── One-truth design tokens (DESIGN.md) ─────────────────── */
 :root {
   --paper:       #faf6ef;
@@ -663,12 +664,15 @@ dialog.lightbox::backdrop {
   align-items: center;
   gap: 0.4rem;
 }
+.pair-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); margin-block: 1rem; }
+.lb-art img[data-zoom="true"] { width: 200%; }
 .lb-art {
+  overflow: auto;
   padding: 1rem 1.1rem;
   background: var(--paper-tint);
   border-bottom: 1px solid var(--rule);
 }
-.lb-art svg {
+.lb-art img, .lb-art svg {
   display: block;
   width: 100%;
   height: auto;
@@ -768,7 +772,7 @@ dialog.lightbox::backdrop {
 .copy-feedback {
   font-family: var(--font-mono);
   font-size: 12px;
-  color: var(--ok);
+  color: var(--ink-soft);
 }
 .prompt-fallback-wrap { display: none; }
 .prompt-fallback-wrap.visible { display: block; }
@@ -805,7 +809,7 @@ dialog.lightbox::backdrop {
 @media (max-width: 860px) {
   .summary-strip { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0.85rem 0; }
   .stat-tile:nth-child(odd) { border-left: 0; padding-left: 0; }
-  .gallery-grid { grid-template-columns: 1fr; }
+  .gallery-grid:not(.pair-grid) { grid-template-columns: 1fr; }
 }
 @media (max-width: 520px) {
   .shell { padding: 1.1rem 0.9rem 1.75rem; }
@@ -837,6 +841,7 @@ dialog.lightbox::backdrop {
   .cand-card[hidden] { display: flex !important; }
   .cand-card, .wipe-panel { break-inside: avoid; }
 }
+/* scaffold:css:end */
 </style>
 </head>
 <body>
@@ -1156,6 +1161,7 @@ function invalidateCopyFallback() {
   if (fb) fb.textContent = '';
 }
 
+/* scaffold:wipe:begin */
 function setWipePosition(pct) {
   wipePercent = Math.max(0, Math.min(100, Math.round(pct)));
   const stage = document.getElementById('wipe-stage');
@@ -1164,6 +1170,7 @@ function setWipePosition(pct) {
   document.getElementById('wipe-pct').textContent = wipePercent + '%';
 }
 
+/* scaffold:wipe:end */
 function renderWipe() {
   const cand = CANDIDATES.find(c => c.id === activeWipeId) || CANDIDATES[0];
   document.getElementById('wipe-before').innerHTML = BASELINE_SVG;
