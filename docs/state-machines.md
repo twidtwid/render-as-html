@@ -172,6 +172,8 @@ stateDiagram-v2
 
 ### M7 · Client-Side Interactive Artifact Lifecycles (`examples/*.html`, `references/config.html`, `scripts/build-document.mjs`) — All Confirmed Findings Fixed (`#35` `bc8a446`, `#36` `7f3d45d`)
 
+The last30days evidence table remembers its expanded state while filters or a wide viewport expose all matches. Clearing the final filter or crossing back to 640 px restores that state in current sort order. The desktop sidebar preference persists separately from theme and leaves the mobile summary intact. See `tests/last30days_browser.py`.
+
 Generated interactive reports use `bindPrompt`. A jump, filter, checkbox change, move, note edit, undo or reset invalidates the pending clipboard request and clears stale fallback text. The board stores one undo snapshot per move, note editing session or reset. Filtering changes visibility only. See `tests/test_shapes_batch_a.py`.
 
 

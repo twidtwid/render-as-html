@@ -203,7 +203,11 @@ async function suite(files, sizes, measure, fixtures, roundTripTasks) {
     check(rows.some(r => r.offsetHeight) && rows.some(r => !r.offsetHeight) &&
       rows.every(r => Boolean(r.offsetHeight) === (r.dataset.src === 'x')), 'source filter');
     query('#filter-clear').click();
-    check(rows.every(r => r.offsetHeight), 'clear source filter');
+    check(rows.every((r, i) => Boolean(r.offsetHeight) === (i < 6)), 'clear restores compact evidence');
+    query('#t-more').click();
+    check(rows.every(r => r.offsetHeight), 'expand all evidence');
+    query('#t-more').click();
+    check(rows.filter(r => r.offsetHeight).length === 6, 'collapse evidence');
 
     if (!files.includes('empty-brief.html')) return;
     const empty = await open('empty-brief.html', 375, 812);

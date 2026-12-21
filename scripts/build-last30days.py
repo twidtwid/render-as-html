@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Build a render-as-html `last30days` brief from a JSON spec.
 
-    uv run --python 3.12 scripts/build-last30days.py <spec.json> <out.html>
+    uv run --python 3.12 scripts/build-last30days.py <spec.json|-> <out.html>
 
 The spec is written by the agent from a finished /last30days run (engine output
 plus the synthesis). Spec fields are documented in references/shapes/last30days.md.
@@ -17,14 +17,18 @@ stdlib only. Output is one self-contained file with no network requests.
 """
 from __future__ import annotations
 
+import base64
 import html
 import json
 import os
+import re
+import struct
 import sys
 import tempfile
 from html.parser import HTMLParser
 from pathlib import Path
 from urllib.parse import quote as fragment, urlsplit
+from zlib import crc32
 
 E = html.escape
 
@@ -82,6 +86,79 @@ UNCERTAIN = {
 }
 
 STATUS = {"gap": "gap", "open": "open", "ok": "holds"}
+
+
+def complete_png(data: bytes) -> bool:
+    """Check chunk boundaries and CRCs without inflating attacker-controlled pixels."""
+    if not data.startswith(b"\x89PNG\r\n\x1a\n"):
+        return False
+    pos = 8
+    pixels = False
+    while pos + 12 <= len(data):
+        size, kind = struct.unpack_from(">I4s", data, pos)
+        end = pos + 8 + size
+        if end + 4 > len(data) or crc32(data[pos + 4:end]) != struct.unpack_from(">I", data, end)[0]:
+            return False
+        if pos == 8:
+            if kind != b"IHDR" or size != 13 or not all(struct.unpack_from(">II", data, pos + 8)):
+                return False
+        elif kind == b"IHDR":
+            return False
+        elif kind == b"IDAT" and size:
+            pixels = True
+        elif kind == b"IEND":
+            return pixels and not size and end + 4 == len(data)
+        pos = end + 4
+    return False
+
+
+def complete_jpeg(data: bytes) -> bool:
+    """Require dimensions, a scan with data, and a final end-of-image marker."""
+    if not data.startswith(b"\xff\xd8") or not data.endswith(b"\xff\xd9"):
+        return False
+    pos = 2
+    frame = False
+    while pos + 4 < len(data) and data[pos] == 0xff:
+        while pos < len(data) and data[pos] == 0xff:
+            pos += 1
+        if pos + 3 > len(data):
+            return False
+        tag, size = struct.unpack_from(">BH", data, pos)
+        pos += 1
+        if size < 2 or pos + size >= len(data) - 2:
+            return False
+        if tag in (0xc0, 0xc1, 0xc2):
+            frame = size >= 11 and all(struct.unpack_from(">HH", data, pos + 3))
+        if tag == 0xda:
+            return frame and size >= 8
+        pos += size
+    return False
+
+
+def hero_figure(spec: dict) -> str:
+    if "heroImage" not in spec and "hero_image" not in spec:
+        return ""
+    uri = spec.get("heroImage", spec.get("hero_image"))
+    if spec.get("hero_image", uri) != uri:
+        raise ValueError("conflicting hero image fields")
+    pattern = r"data:image/(png|jpeg);base64,([A-Za-z0-9+/]+={0,2})"
+    match = re.fullmatch(pattern, uri, re.I | re.ASCII) if isinstance(uri, str) else None
+    if not match:
+        raise ValueError("heroImage must be an inline base64 PNG or JPEG")
+    mime, payload = match.groups()
+    try:
+        raw = base64.b64decode(payload, validate=True)
+    except ValueError as exc:
+        raise ValueError("invalid heroImage base64") from exc
+    complete = complete_png if mime.lower() == "png" else complete_jpeg
+    if base64.b64encode(raw).decode("ascii") != payload or not complete(raw):
+        raise ValueError("expected a complete, canonical PNG or JPEG heroImage")
+    alt = spec.get("heroAlt", "")
+    caption = spec.get("heroCaption", "")
+    if not isinstance(alt, str) or not isinstance(caption, str):
+        raise ValueError("heroAlt and heroCaption must be text")
+    credit = f'<figcaption>{E(caption)}</figcaption>' if caption else ""
+    return f'<figure class="hero-illo"><img src="{E(uri)}" alt="{E(alt)}">{credit}</figure>\n    '
 
 
 def script_json(value: object) -> str:
@@ -202,7 +279,7 @@ a:hover { text-decoration-thickness: 2px; }
    measure (--measure); tables, charts and card grids use the full column. */
 :root { --measure:46rem; }
 .layout { max-width:clamp(1200px,94vw,2160px); margin:0 auto; padding:1.2rem 1rem 0; display:grid; grid-template-columns:minmax(0,1fr); gap:2rem; }
-.rail-left, .rail-right { display:none; }
+.rail-left, .rail-right, #rail-toggle { display:none; }
 main { min-width:0; }
 main > header, .tldr, .story > p, .story > .flag-row, .block > p, .patterns, .signals, .quote, .odds, .watch, .asks, .table-tools, .bars, .foot pre { max-width:var(--measure); }
 @media (min-width: 980px) {
@@ -216,7 +293,11 @@ main > header, .tldr, .story > p, .story > .flag-row, .block > p, .patterns, .si
 @media (min-width: 1280px) {
   .layout { grid-template-columns: clamp(210px,15vw,300px) minmax(0,1fr) clamp(270px,19vw,380px); gap:2.5rem; }
   .rail-right { display:block; border-left:1px solid var(--rule); padding-left:1.5rem; }
-  .glance-inline { display:none; }
+  #rail-toggle { display:inline-flex; align-items:center; flex:none; }
+  #rail-toggle[aria-pressed] { color:var(--ink); background:var(--paper-card); border-color:var(--rule); }
+  #rail-toggle:hover { background:var(--paper-tint); }
+  .layout.rail-closed { grid-template-columns:clamp(210px,15vw,300px) minmax(0,1fr); }
+  .rail-closed .rail-right, .glance-inline { display:none; }
 }
 /* Widescreen: quotes and odds sit beside the prose they support. */
 @media (min-width: 1800px) {
@@ -229,6 +310,11 @@ main > header, .tldr, .story > p, .story > .flag-row, .block > p, .patterns, .si
 .rail-left nav { border-top:2px solid var(--accent); padding-top:.7rem; }
 .rail-left a { display:block; padding:.3rem 0 .3rem .6rem; color:var(--ink-soft); text-decoration:none; border-left:2px solid transparent; }
 .rail-left a.active { color:var(--accent); border-left-color:var(--accent); font-weight:600; }
+
+/* Open archival figure, using the editorial paper and rules. */
+.hero-illo { margin:0 0 1.5rem; padding:1rem 0; border-block:1px solid var(--rule); background:var(--paper); break-inside:avoid; }
+.hero-illo img { display:block; margin-inline:auto; width:100%; max-width:var(--measure); height:auto; }
+.hero-illo figcaption { margin-top:.6rem; font:12px/1.5 var(--font-mono); color:var(--ink-soft); text-align:center; overflow-wrap:anywhere; }
 
 /* header */
 .badge { font:12px/1.5 var(--font-mono); color:var(--muted); letter-spacing:.02em; }
@@ -329,6 +415,8 @@ select { font-size:16px; padding:4px 6px; background:var(--paper-card); color:va
 /* evidence table */
 .table-tools { display:flex; gap:.5rem; align-items:center; flex-wrap:wrap; font:13px var(--font-sans); margin:.5rem 0 .7rem; }
 .table-tools input { font-size:16px; padding:.4rem .6rem; border:1px solid var(--rule); background:var(--paper-card); color:var(--ink); flex:1; min-width:180px; border-radius:4px; }
+#t-more { min-height:44px; width:100%; margin-block:.5rem; }
+@media screen { tr.folded { display:none; } }
 .t-clear { display:none; } .t-clear.show { display:inline-block; }
 .t-count { color:var(--muted); font-family:var(--font-mono); font-size:12px; }
 .table-wrap { overflow-x:auto; border:1px solid var(--rule); }
@@ -370,7 +458,7 @@ td.date { font-family:var(--font-mono); font-size:13px; white-space:nowrap; }
 }
 @media print {
   :root[data-theme] { --paper:#fff; --paper-tint:#f3f3f3; --paper-card:#fff; --ink:#000; --ink-soft:#222; --muted:#555; --rule:#bbb; --rule-soft:#ddd; --accent:#8a3a1a; --accent-2:#c2901a; --ok:#2f7d44; --warn:#9b641d; --note:#2f6fb3; color-scheme:light; }
-  .topbar, .rail-left, .rail-right, .filterbar, .filter-note, .copy-btn, .watch-bar, .table-tools, .chart-tools, .prompt-fallback, .ask button { display:none !important; }
+  .topbar, .rail-left, .rail-right, .filterbar, .filter-note, .copy-btn, .watch-bar, .table-tools, #t-more, .chart-tools, .prompt-fallback, .ask button { display:none !important; }
   .layout { display:block; } .glance-inline { display:block; }
   .story, .block, .quote, .claim, tr { break-inside:avoid; }
   .story.dim { opacity:1; } .quote.hidden { display:block; } tr.hidden, tr.q-out { display:table-row; }
@@ -473,6 +561,25 @@ function promptWithData(action, state) {
 })();
 /* shared:theme:end */
 
+/* The desktop preference leaves the inline mobile summary alone. */
+(function () {
+  const key = 'render-as-html.last30days.railRight';
+  const button = document.getElementById('rail-toggle');
+  const layout = document.querySelector('.layout');
+  function show(visible) {
+    layout.classList.toggle('rail-closed', !visible);
+    button.textContent = visible ? 'Hide sidebar' : 'Show sidebar';
+    button.setAttribute('aria-expanded', String(visible));
+    button.setAttribute('aria-pressed', String(visible));
+  }
+  try { show(localStorage.getItem(key) !== 'hidden'); } catch { show(true); }
+  button.addEventListener('click', () => {
+    const visible = layout.classList.contains('rail-closed');
+    show(visible);
+    try { localStorage.setItem(key, visible ? 'visible' : 'hidden'); } catch {}
+  });
+})();
+
 /* scroll-spy for the left rail; mobile contents closes on tap */
 (function () {
   const links = document.querySelectorAll('.rail-left a');
@@ -515,7 +622,7 @@ function promptWithData(action, state) {
       el.classList.toggle('hidden', !!active && el.dataset.src !== active);
     });
     note.textContent = active ? (shown + ' of ' + document.querySelectorAll('.story').length + ' stories draw on ' + btns.find((b) => b.dataset.filter === active).dataset.name) : '';
-    if (window.__countRows) window.__countRows();
+    document.dispatchEvent(new Event('sourcechange'));
   }
   btns.forEach((b) => b.addEventListener('click', () => { active = active === b.dataset.filter ? null : b.dataset.filter; apply(); }));
   clear.addEventListener('click', () => { active = null; apply(); });
@@ -615,14 +722,38 @@ document.querySelectorAll('.ask button').forEach((b) => {
   const q = document.getElementById('t-filter');
   const clr = document.getElementById('t-clear');
   const cnt = document.getElementById('t-count');
+  const more = document.getElementById('t-more');
+  const narrow = matchMedia('(max-width: 640px)');
+  const limit = 6;
+  let expanded = false;
   function count() {
-    const vis = original.filter((r) => !r.classList.contains('hidden') && !r.classList.contains('q-out')).length;
-    cnt.textContent = vis + ' of ' + original.length + ' items';
+    const filtering = q.value.trim() || document.querySelector('.filterbar [aria-pressed="true"]');
+    const compact = narrow.matches && original.length > limit && !filtering;
+    let visible = 0;
+    // Walk the current sort order. Folding must never change filter matches.
+    for (const row of tbody.rows) {
+      const matches = !row.matches('.hidden, .q-out');
+      const fold = compact && !expanded && matches && visible >= limit;
+      row.classList.toggle('folded', fold);
+      if (matches && !fold) visible++;
+    }
+    cnt.textContent = visible + ' of ' + original.length + ' items';
+    more.hidden = !compact;
+    more.setAttribute('aria-expanded', String(!compact || expanded));
+    more.textContent = expanded ? 'Show fewer' : 'Show all ' + original.length + ' items';
   }
-  window.__countRows = count;
+  more.addEventListener('click', () => {
+    expanded = !expanded;
+    count();
+    if (!expanded) more.scrollIntoView({block:'nearest'});
+  });
+  narrow.addEventListener('change', count);
+  document.addEventListener('sourcechange', count);
   q.addEventListener('input', () => {
     const v = q.value.trim().toLowerCase();
-    original.forEach((r) => r.classList.toggle('q-out', !!v && !r.textContent.toLowerCase().includes(v)));
+    // A phrase cannot span columns (e.g. an item number and its engagement).
+    original.forEach((r) => r.classList.toggle('q-out', !!v &&
+      !Array.from(r.cells).some(cell => cell.textContent.toLowerCase().includes(v))));
     clr.classList.toggle('show', !!v);
     count();
   });
@@ -644,6 +775,7 @@ document.querySelectorAll('.ask button').forEach((b) => {
         });
       }
       rows.forEach((r) => tbody.appendChild(r));
+      count();
     };
     th.addEventListener('click', go);
     th.addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); go(); } });
@@ -713,7 +845,7 @@ def build(spec: dict, out_name: str) -> str:
                   key=lambda p: (list(PLATFORMS).index(p) if p in PLATFORMS else 99, p))
 
     toc = [(st["id"], st["headline"]) for st in stories]
-    reserved = set("mobile-toc theme-toggle filter-clear filter-note patterns where bars bar-sort "
+    reserved = set("main mobile-toc theme-toggle rail-toggle rail-right t-more filter-clear filter-note patterns where bars bar-sort "
                    "evidence evidence-table t-filter t-clear t-count watch watch-list watch-count "
                    "watch-copy watch-out followups ask-out comparison hiring-signals patent-signals".split())
     for ident, _ in toc:
@@ -857,12 +989,13 @@ def build(spec: dict, out_name: str) -> str:
 <div class="topbar">
   <span class="brand"><b>🌐 last30days</b> · {E(topic)} · {E(win["from"])} to {E(win["to"])}</span>
   <details class="mobile-toc" id="mobile-toc"><summary class="btn" role="button">Contents</summary><nav class="toc-pop" aria-label="Contents">{toc_links}</nav></details>
+  <button type="button" class="btn" id="rail-toggle" aria-controls="rail-right" aria-expanded="true" aria-pressed="true">Hide sidebar</button>
   <button type="button" class="btn" id="theme-toggle" aria-label="Theme">Theme</button>
 </div>
 <div class="layout">
   <aside class="rail-left" aria-label="Contents"><nav><div class="rail-label">In this brief</div>{toc_links}</nav></aside>
   <main id="main">
-    <header>
+    {hero_figure(spec)}<header>
       <div class="badge">{E(spec.get("badge", ""))}</div>
       <h1>{E(spec["title"])}</h1>
       <p class="dek">{E(spec.get("dek", ""))}</p>
@@ -882,12 +1015,13 @@ def build(spec: dict, out_name: str) -> str:
       <div class="bars" id="bars" role="list"></div>
       <div class="note">Engagement means likes on X, TikTok, YouTube and Instagram, upvotes on Reddit, and points on Hacker News. The gold bar is the leader.</div></section>
     <section class="block" id="evidence" data-toc><h2>Every item behind this brief</h2><p>The items the stories cite. Filter, sort, or use the source buttons above.</p>
-      <div class="table-tools"><input type="text" id="t-filter" placeholder="Filter (e.g. patent, spa)…" aria-label="Filter evidence"><button type="button" class="btn t-clear" id="t-clear">× clear</button><span class="t-count" id="t-count" aria-live="polite"></span></div>
-      <div class="table-wrap"><table id="evidence-table"><thead><tr><th aria-sort="none">Source</th><th aria-sort="none">Date</th><th aria-sort="none">Voice</th><th aria-sort="none">What it says</th><th aria-sort="none" data-type="num">Engagement</th></tr></thead><tbody>{ev_rows}</tbody></table></div></section>
+      <div class="table-tools"><input type="text" id="t-filter" placeholder="Filter by source, voice, or keyword…" aria-label="Filter evidence"><button type="button" class="btn t-clear" id="t-clear">× clear</button><span class="t-count" id="t-count" aria-live="polite"></span></div>
+      <div class="table-wrap"><table id="evidence-table"><thead><tr><th aria-sort="none">Source</th><th aria-sort="none">Date</th><th aria-sort="none">Voice</th><th aria-sort="none">What it says</th><th aria-sort="none" data-type="num">Engagement</th></tr></thead><tbody>{ev_rows}</tbody></table></div>
+      <button type="button" class="btn" id="t-more" hidden aria-expanded="false" aria-controls="evidence-table">Show all items</button></section>
     {watch}
     {follow}
   </main>
-  <aside class="rail-right" aria-label="At a glance">{glance()}</aside>
+  <aside id="rail-right" class="rail-right" aria-label="At a glance">{glance()}</aside>
 </div>
 <footer class="foot"><div>{E(out_name)} · generated {E(spec.get("generated", ""))} · {E(spec.get("engine", "last30days"))}</div>{footer_block}</footer>
 <script>
@@ -909,7 +1043,8 @@ def main() -> int:
     try:
         if out.suffix.lower() != ".html":
             raise ValueError("output must be an .html file")
-        spec = json.loads(Path(sys.argv[1]).read_text(encoding="utf-8"))
+        source = sys.stdin.buffer.read() if sys.argv[1] == "-" else Path(sys.argv[1]).read_bytes()
+        spec = json.loads(source.decode("utf-8"))
         page = build(spec, out.name)
         with tempfile.TemporaryDirectory(dir=out.parent, prefix=".render-") as stage:
             candidate = Path(stage) / "candidate"
