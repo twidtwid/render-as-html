@@ -4,11 +4,15 @@
 >
 > Inspired by [@trq212's "Unreasonable Effectiveness of HTML"](https://x.com/trq212/status/2052809885763747935).
 
-**Version 3.0.0** · live design system at **https://twidtwid.github.io/render-as-html/** · canonical primitives at [`examples/primitives.html`](https://twidtwid.github.io/render-as-html/examples/primitives.html).
+**Version 3.1.0** · live design system at **https://twidtwid.github.io/render-as-html/** · canonical primitives at [`examples/primitives.html`](https://twidtwid.github.io/render-as-html/examples/primitives.html).
+
+[What changed in 3.1.0](CHANGELOG.md) · 16 page shapes and 15 chart and table primitives.
 
 ## Install
 
 Works with any `SKILL.md`-compatible coding agent (Claude Code, Codex, Cursor, OpenCode, Antigravity, etc.).
+
+The JavaScript tools require Node.js 22 or newer. The Python builders use `uv` in the commands below. Browser checks require Chrome or Chromium.
 
 **Universal (`~/.agents/skills`)**
 
@@ -32,9 +36,9 @@ git clone https://github.com/twidtwid/render-as-html "${CODEX_HOME:-$HOME/.codex
 
 Restart the agent. Then say `make an HTML artifact for this`, `turn this into an interactive HTML file`, `update this HTML artifact`, or `/render-as-html`.
 
-Output lands at `~/Reports/<YYYY-MM-DD>-<slug>.html` and opens in your browser. That file is the artifact: edit it directly, or feed it back to the model with a follow-up.
+By default, output lands at `~/Reports/<YYYY-MM-DD>-<slug>.html` and opens in your browser. That file is the artifact: edit it directly, or feed it back to the model with a follow-up.
 
-To update later: `git -C <install-path> pull`.
+The commands above track `main`. Update with `git -C <install-path> pull`. To pin this release instead, replace `git clone` with `git clone --branch v3.1.0` when installing.
 
 ## For agents & LLMs
 

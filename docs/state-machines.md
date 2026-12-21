@@ -1,6 +1,6 @@
 # State-Machine Audit — `render-as-html`
 
-- **Audited commit:** `0604d03` (`main`, `v3.0.0`, 2026-12-19)
+- **Audited commit:** `0604d03` (`main` after the `v3.0.0` tag, 2026-12-19)
 - **Remediation branch:** `feat/state-machine-audit` (issues `#27`–`#36`, all 10 confirmed root-cause groups fixed with regression tests and negative controls)
 - **Scope:** Full codebase — CLI filesystem/staging/config lifecycles (M1–M3), headless Chrome CDP & validation/lint pipelines (M4–M5), and browser-side theme & interactive artifact lifecycles (M6–M7).
 - **Evidence standard:** Every `CONFIRMED` finding was reproduced against a real CLI entry point, Node VM, or live Headless Chrome session (`file://` and loopback `http://`). `PLAUSIBLE` findings list the exact test that confirms or kills them. `UNREACHABLE` findings cite the proof that ruled them out.
