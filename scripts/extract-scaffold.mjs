@@ -16,7 +16,8 @@
 // appear in the output. `/* */` is a comment in both CSS and JS, so the markers
 // change neither rendering nor behaviour.
 //
-// Shapes opt in independently. Use dashboard --json to list its marked parts.
+// Shapes opt in independently. Dashboard, comparison and editorial share their
+// marked parts with the first-render builders. Use --json to list them.
 // Parts in the `document` shape:
 //   css      everything inside <style>
 //   demo-css demo scorer and table styles, contained in css; omit for plain prose
@@ -38,7 +39,8 @@ import { readRegular } from './lib/local-files.mjs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-const MARKER = /^\s*\/\*\s*scaffold:([a-z0-9-]+):(begin|end)\b[^*]*\*\/\s*$/;
+import { readParts } from './lib/scaffold.mjs';
+
 const USAGE = 'usage: extract-scaffold.mjs <shape> (--part <name> | --json)';
 
 function fail(code, msg) {
@@ -63,36 +65,6 @@ function parseArgs(argv) {
   return opts;
 }
 
-// Returns Map(name -> text). Exits 1 on any unpaired or duplicated marker.
-function readParts(text, label) {
-  const lines = text.split('\n');
-  const open = new Map();   // name -> index of its begin line
-  const parts = new Map();  // name -> [beginIndex, endIndex]
-  lines.forEach((line, i) => {
-    const m = line.match(MARKER);
-    if (!m) return;
-    const [, name, edge] = m;
-    const where = `${label}:${i + 1}`;
-    if (edge === 'begin') {
-      if (open.has(name) || parts.has(name)) fail(1, `duplicate marker scaffold:${name}:begin at ${where}`);
-      open.set(name, i);
-    } else {
-      if (!open.has(name)) fail(1, `marker scaffold:${name}:end at ${where} has no scaffold:${name}:begin before it`);
-      parts.set(name, [open.get(name), i]);
-      open.delete(name);
-    }
-  });
-  for (const [name, i] of open) {
-    fail(1, `marker scaffold:${name}:begin at ${label}:${i + 1} has no matching scaffold:${name}:end`);
-  }
-  const out = new Map();
-  for (const [name, [b, e]] of parts) {
-    // A part may enclose another part's markers; those lines are not content.
-    out.set(name, lines.slice(b + 1, e).filter(l => !MARKER.test(l)).join('\n'));
-  }
-  return out;
-}
-
 const opts = parseArgs(process.argv.slice(2));
 const repo = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const examplesDir = opts.examplesDir ? path.resolve(opts.examplesDir) : path.join(repo, 'examples');
@@ -110,7 +82,9 @@ if (!/^[a-z0-9][a-z0-9-]*$/.test(opts.shape) || !fs.lstatSync(file, { throwIfNoE
 
 const rel = path.relative(process.cwd(), file);
 const label = rel && !rel.startsWith('..') ? rel : file;
-const parts = readParts(readRegular(file, 'utf8'), label);
+let parts;
+try { parts = readParts(readRegular(file, 'utf8'), label); }
+catch (error) { fail(1, error.message); }
 if (parts.size === 0) {
   fail(1, `${label} has no scaffold markers (this shape has not opted in). Add /* scaffold:<part>:begin */ … /* scaffold:<part>:end */ comments to it.`);
 }

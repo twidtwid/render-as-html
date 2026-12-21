@@ -77,7 +77,7 @@ function crc32(buf, start, end) {
 
 // Check chunk boundaries and every chunk's IEEE CRC32 before replacing a good
 // screenshot. A signature alone also matches a truncated or corrupt write.
-function completePng(png) {
+export function completePng(png) {
   if (png.toString('hex', 0, 8) !== '89504e470d0a1a0a') return false;
   let data = false;
   for (let pos = 8; pos + 12 <= png.length;) {

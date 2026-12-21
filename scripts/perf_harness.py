@@ -134,8 +134,8 @@ def route_cost(shape_id, primitive_ids=(), design=False, fast=False):
               "design": ["references/design.md"] if design else []}
     if shape_id == "podcast":
         groups["gold"].append("examples/podcast-transcript.html")
-    if fast and shape_id in {"document", "podcast", "last30days"}:
-        groups["gold"] = ["tests/fixtures/document.json"] if shape_id == "document" else []
+    if fast and shape_id in {"document", "dashboard", "editorial", "comparison", "podcast", "last30days"}:
+        groups["gold"] = [] if shape_id in {"podcast", "last30days"} else [f"tests/fixtures/{shape_id}.json"]
     costs = {key: sum(tok((REPO / f).read_text(encoding="utf-8")) for f in dict.fromkeys(files))
              for key, files in groups.items()}
     return {**costs, "total": sum(costs.values())}

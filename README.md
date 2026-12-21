@@ -61,11 +61,35 @@ My contribution is the design system and page-shape contracts around that idea: 
 
 ## Scope
 
-`render-as-html` is a design system and skill for writing and updating standalone HTML artifacts. No bundled script fetches URLs, parses arbitrary exports, or crawls repos; when the user supplies a URL, the agent fetches the full source as `SKILL.md` describes. Three first-render builders handle structured inputs: podcast packages, completed research, and sectioned prose. For other work the agent authors or edits HTML directly.
+`render-as-html` is a design system and skill for writing and updating standalone HTML artifacts. No bundled script fetches URLs, parses arbitrary exports, or crawls repos; when the user supplies a URL, the agent fetches the full source as `SKILL.md` describes. Deterministic builders handle podcast packages, completed research, sectioned prose, dashboards, articles and weighted comparisons. For other work the agent authors or edits HTML directly.
+
+## Structured first renders
+
+Use Node 22 or later. Run from this directory with a new HTML filename. The parent directory must exist.
+
+```sh
+node scripts/build-artifact.mjs --shape dashboard --published tests/fixtures/dashboard.json report.html
+node scripts/build-artifact.mjs --shape comparison - rooms.html < tests/fixtures/comparison.json
+```
+
+The dispatcher reads one JSON object from a file or stdin (`-`). It uses the same templates as the direct scripts below. Each accepts `spec.json new.html`. Use plain text and a calendar date like `2026-06-12`. Keep permanent IDs unique. Use letters, digits, underscores and hyphens. Use lowercase slugs starting with a letter for document sections.
+
+| Entry point and example | Input and behavior |
+|---|---|
+| [`scripts/build-dashboard.mjs`](tests/fixtures/dashboard.json) | Supply `title`, `date`, `columns` and `rows`. Add `subtitle`, `description`, `footerNote`, `kpis` with label, value and optional detail, and `categories` as strings or ID/label pairs. Each column has a key and label. Set `sortable:false`, `isMono:true`, `align:"right"` or `align:"center"` as needed. With `isLink:true`, a URL value displays its hostname. A text value links to the row’s `url`. Each row has an ID, column values and optional category, starred flag and note. Filters preserve totals and hidden notes. |
+| [`scripts/build-editorial.mjs`](tests/fixtures/editorial.json) | Supply `title`, `dek`, `date`, `thesis`, a list of text `takeaways` and `sections`. Each section takes an ID, title, claim and either `body` or `paragraphs`. Include evidence text and arrays of entity and source IDs. Define `entities` with ID, name, category, note and optional URL. Define `sources` with ID, label and URL. The inspector highlights names. Filters intersect and the feedback prompt includes all claims. |
+| [`scripts/build-comparison.mjs`](tests/fixtures/comparison.json) | Supply `title`, `subtitle`, `date`, `verdict` and at least two `options` as names or ID/label pairs. Each criterion in `criteria` has an ID, label, optional unit, direction (`higher` or `lower`) and weight (0–5 in half steps). Key `scores` by criterion ID, then option ID, or supply numeric rows in option order. Each row scales from worst to best, with equal values scoring halfway. Zero weights exclude a row. Ties share rank. |
+| [`scripts/build-document.mjs`](tests/fixtures/document.json) | Supply `title`, `description`, `date` and `sections` with ID, title, a text array of paragraphs and optional evidence. |
+
+For a ranked dashboard, add `barChart` with a title, optional subtitle and items. Give each item a matching row ID, label, nonnegative numeric value and optional displayValue and category. For multiple measures add `metrics`, an array of keys, labels and optional suffixes. The chart reads each numeric key from the item or the matched row. Switching measures recomputes ranks and scale across the full dataset.
+
+Dashboard and editorial accept a decorative `heroImage` and optional `heroAlt`. Pass a local JPEG path relative to the input file (working directory for stdin) or an inline base64 JPEG, PNG, WebP or GIF URI. Prepare art in parallel with the spec. Use `--no-illo` to suppress the reminder for an immediate draft. The builder never contacts an image service.
+
+Use `--validate` for static and three-size browser checks. Add `--inject-og` for the 1200×630 sibling card and metadata. The dispatcher’s `--published` implies both and adds publication checks. It prints elapsed milliseconds and paths. No command uploads files. Keep the validated HTML and PNG together. If validation fails, the first-render HTML remains available for correction. Edit it and run `node scripts/validate.mjs --inject-og --published report.html` again.
 
 ## Architecture
 
-Input → shape routing in `SKILL.md` → one of four routes (custom HTML, podcast builder, research builder, or document builder) → a self-contained HTML file that round-trips back through copy-as-prompt:
+Input → shape routing in `SKILL.md` → one of four routes (custom HTML, podcast builder, research builder, or structured JSON builder) → a self-contained HTML file that round-trips back through copy-as-prompt:
 
 ```mermaid
 flowchart LR
@@ -75,7 +99,7 @@ flowchart LR
     R -->|"custom HTML or updates"| AG["agent writes HTML"]
     R -->|"podcast package"| CLI["bin/render-podcast"]
     R -->|"research spec"| BRIEF["scripts/build-last30days.py"]
-    R -->|"prose spec"| DOC["scripts/build-document.mjs"]
+    R -->|"structured JSON"| DOC["scripts/build-artifact.mjs"]
     DOC --> OUT
     BRIEF --> OUT
     AG --> OUT["self-contained .html<br/>~/Reports/"]
@@ -98,7 +122,7 @@ Contracts load **on demand** from `references/`. The delivered HTML remains the 
 - `bin/render-podcast` — Python CLI that consumes podcastify's `episode.package.json` and writes a `podcast-at-a-glance.html` + `annotated-transcript.html` pair matching the canonical examples. Usage: `uv run python bin/render-podcast <package.json> [-o OUT_DIR]`. Changed destinations are protected unless `--replace` is explicit. For sharing, generate `--public -o shared/` and [review the pair](references/shapes/podcast.md).
 - `scripts/build-document.mjs` creates a new prose document with section filtering, evidence disclosures, linked contents and per-section prompts. Try `node scripts/build-document.mjs tests/fixtures/document.json pilot.html`. [Spec example](tests/fixtures/document.json). Text fields are literal; use a custom document for markup, charts or linked sources.
 - `scripts/build-last30days.py` builds a [research brief](references/shapes/last30days.md) at a new path. Usage: `uv run python scripts/build-last30days.py spec.json brief.html`.
-- `bin/og-card.mjs` — renders an editorial 1200×630 social-card PNG from an artifact's title, description, shape register, design tokens, and real content signals (embedded artwork/`illo`, podcast takeaways, `last30days` source bars, KPIs, or section outlines) via headless Chrome (`--theme light|dark`), and with `--inject` writes `og:image`/`twitter:image` into `<head>` (`node bin/og-card.mjs <artifact.html> --inject`). Required by the publish flow in `SKILL.md` step 6.
+- `bin/og-card.mjs` — renders an editorial 1200×630 social-card PNG from an artifact's title, description, shape register, design tokens, and real content signals (embedded artwork/`illo`, podcast takeaways, `last30days` source bars, KPIs, or section outlines) via headless Chrome (`--theme light|dark`), and with `--inject` writes `og:image`/`twitter:image` into `<head>` (`node bin/og-card.mjs <artifact.html> --inject`). For combined validation use `scripts/validate.mjs --inject-og` instead.
 - `scripts/config.mjs` — manages user preferences outside the repo (`~/.config/render-as-html/config.json`) for publish destination (`local`, `tailscale-internal`, `tailscale-funnel`, `ht-ml.app`, `fly-sprite`, `cloudflare-pages`, `github-pages`) and default `illo` hero illustrations (`enabled: true`, `character: cadence`, overridable via `RENDER_AS_HTML_ILLO=0` and `RENDER_AS_HTML_ILLO_CHARACTER=<name>`).
 - `tests/` — pytest suite (`uv run --isolated --with pytest==9.2.0 python -m pytest tests/ -q`, plus `make test-phone` for browser checks) and the fixture both canonical podcast examples render from.
 - `scripts/perf_harness.py` — optimization harness for skill-token load, renderer speed, shape and primitive coverage, and HTML source-document invariants (`uv run python scripts/perf_harness.py --check`).
@@ -164,11 +188,13 @@ Five rules cut across all of them: one palette, subgrid for cross-row column ali
 
 Run `node scripts/validate.mjs candidate/review.html` on **trusted local HTML only**. This runs static checks before executing scripts in Chrome with file access enabled. It checks 375px layout, control sizes, uncaught errors and unhandled rejections during startup. Test the actual reader task separately. For static checks only use `scripts/lint-artifact.mjs`.
 
-- Updates: add `--against prior/review.html` with a separate, immutable prior. Keep the intended basename. Use `--allow-dropped-id ID` only for intentional removals. The validator never replaces the original.
+- Updates: add `--against prior/review.html` with a separate, immutable prior. Keep the intended basename. Use `--allow-dropped-id ID` only for intentional removals. The validator leaves the prior untouched. Only `--inject-og` updates the candidate.
 - Long sources: add `--longform` for the 30 KB floor.
-- Publishing: add `--published` after injecting cards. Pass either generated podcast page to validate both, with matching prior filenames for updates. This checks card metadata, local image signatures, high-confidence sensitivity rules (`contracts/public-sensitivity.json` — local paths, private/tailnet networks, URL credentials, common secret formats as hard fails; non-example emails/phone numbers as warnings; repeat `--allow-sensitive <kind>` when intentional), the public field list, matching embedded data and sibling links. It is a heuristic guard for trusted local HTML — it does not fetch URLs, decode images or replace editorial review of confidential prose. Review both pages and verify hosted assets separately.
+- Publishing: use `--inject-og --published` to stage and check the card and HTML in one Chrome session. This defaults to 1440×900, 375×812 and 594×368. Use `--sizes` to override the list. Use `--published` alone to check an existing card. Pass either generated podcast page to validate both, with matching prior filenames for updates. This checks card metadata, local image signatures, high-confidence sensitivity rules (`contracts/public-sensitivity.json` — local paths, private/tailnet networks, URL credentials, common secret formats as hard fails; non-example emails/phone numbers as warnings; repeat `--allow-sensitive <kind>` when intentional), the public field list, matching embedded data and sibling links. It is a heuristic guard for trusted local HTML — it does not fetch URLs, decode images or replace editorial review of confidential prose. Review both pages and verify hosted assets separately.
 
 ## Optimization guard
+
+Run `node scripts/benchmark-builders.mjs 3` for three alternating trials. Supply a second argument with an older checkout to benchmark its original commands. The benchmark times fresh Node processes and browser teardown, compares injected HTML byte-for-byte and reports samples and medians in milliseconds. The end-to-end sample starts with a ready JSON fixture and ends with locally validated HTML and PNG.
 
 Check installation drift without writing: run `node scripts/check-versions.mjs` here, then compare `rg '^version:' SKILL.md ~/.codex/skills/render-as-html/SKILL.md ~/.claude/skills/render-as-html/SKILL.md` for existing copies. In each skill directory check `pwd -P`, `git rev-parse --show-toplevel HEAD`, and `git status --short -- .`. After a release verify the intended target and revision, start a fresh agent session and inspect a newly generated comparison with zero weights. Do not overwrite a dirty or ambiguous install.
 
@@ -178,7 +204,7 @@ For opt-in model timing and results, see [controlled trials](plans/README.md#con
 
 Run `make check` before changing the skill contract, examples, primitives, or `bin/render-podcast`. It checks generated sections for drift, runs the pytest suite and the perf harness, checks tokens, versions and contracts, and lints the example artifacts. CI runs the same command on every push to `main` and every PR, plus a separate browser job that runs the phone-check tests and `make browser-tasks BROWSER_TASK_FLAGS="--generated --round-trip"`. The harness times the podcast renderer on the small fixture, a scaled fixture, and a complex synthetic Lenny's Podcast fixture based on public episode metadata from ["How to build a company that withstands any era"](https://www.lennysnewsletter.com/p/how-to-build-a-company-that-withstands). It also audits shape/primitive registration and the "HTML is the source document" contract.
 
-Compare `uv run python scripts/perf_harness.py --route document` with `--route document --fast` for approximate authoring context. `--fast` skips reading full examples for document, podcast and last30days first renders. These estimates exclude the user’s source material and do not measure elapsed model time.
+Compare `uv run python scripts/perf_harness.py --route document` with `--route document --fast` for approximate authoring context. `--fast` skips reading full examples for all six structured first renders. These estimates exclude the user’s source material and do not measure elapsed model time.
 
 ## The bar
 

@@ -1,0 +1,21 @@
+{
+  "title":"Longer opening hours changed who visited",
+  "dek":"Two neighborhood libraries tried an evening shift.",
+  "date":"2026-06-12",
+  "thesis":"Evening visits rose where the last bus still ran after closing time.",
+  "takeaways":["Check the last departure before extending hours.","Count new borrowers separately from repeat visits."],
+  "entities":[
+    {"id":"east","name":"East Library","category":"Libraries","note":"Near the bus terminal.","url":"https://example.org/east"},
+    {"id":"west","name":"West Library","category":"Libraries","note":"One block from the park."}
+  ],
+  "sources":[
+    {"id":"log","label":"Visitor log","url":"https://example.org/visits"},
+    {"id":"schedule","label":"Bus timetable","url":"https://example.org/bus"}
+  ],
+  "sections":[
+    {"id":"hours","title":"Who stayed after six?","claim":"Readers used the extra hour to study",
+     "paragraphs":["East Library counted twelve new borrowers on Tuesday evening."],"entities":["east"],"sources":["log"]},
+    {"id":"bus","title":"The last bus mattered","claim":"An earlier departure cut visits short",
+     "body":"At West Library, the last bus left fifteen minutes before closing.","entities":["west"],"sources":["schedule","log"]}
+  ]
+}

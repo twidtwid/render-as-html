@@ -126,14 +126,14 @@ def test_matched_trial_sheet(tmp_path):
 
 def test_route_costs():
     h = _load_harness()
-    thin = h.route_cost("comparison")
+    thin = h.route_cost("timeline")
     thick = h.route_cost("podcast", ["bar", "bar"], design=True)
     assert thin["total"] == thin["base"] + thin["gold"] > thin["base"] > 0
     assert thick["shape_reference"] and thick["design"] and thick["primitives"]
     assert thick == h.route_cost("podcast", ["bar"], design=True)
     assert all(h.route_cost(name)["gold"] > 0 for name in h.SHAPE_REFERENCES)
-    assert h.route_cost("comparison", fast=True) == thin
-    for name in ("document", "podcast", "last30days"):
+    assert h.route_cost("timeline", fast=True) == thin
+    for name in ("document", "dashboard", "comparison", "editorial", "podcast", "last30days"):
         fast = h.route_cost(name, fast=True)
         assert fast["shape_reference"] == h.route_cost(name)["shape_reference"]
         assert fast["total"] < h.route_cost(name)["total"]

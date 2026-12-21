@@ -35,7 +35,7 @@
   --font-mono:  ui-monospace,"SF Mono",Menlo,Consolas,monospace;
 }
 @media (prefers-color-scheme: dark) {
-  :root {
+  :root:not([data-theme="light"]) {
     --paper:      #1a1815;
     --paper-tint: #221f1a;
     --paper-card: #211e19;
@@ -56,6 +56,7 @@
 /* ── Reset ─────────────────────────────────────────────────────── */
 *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
 body {
+  overflow-wrap: anywhere;
   font-family: var(--font-sans);
   font-size: 14px;
   line-height: 1.5;
@@ -138,7 +139,7 @@ body {
   cursor: pointer;
   font-size: 14px;
   line-height: 1;
-  padding: 2px 4px;
+  padding: 6px 8px;
 }
 #clear-search:hover { color: var(--accent); }
 
@@ -169,7 +170,7 @@ body {
 .chip-label.active {
   background: var(--accent);
   border-color: var(--accent);
-  color: #fff;
+  color: var(--paper);
 }
 .chip-label .dot {
   width: 7px; height: 7px;
@@ -280,7 +281,7 @@ thead th {
   font-size: 11px;
   font-family: var(--font-mono);
   font-weight: 600;
-  color: var(--muted);
+  color: var(--ink-soft);
   text-transform: uppercase;
   letter-spacing: 0.04em;
   border-bottom: 1px solid var(--rule);
@@ -288,11 +289,11 @@ thead th {
   user-select: none;
   background: var(--paper-tint);
 }
-thead th:hover { color: var(--accent); }
+a, thead th:hover { color: var(--accent); }
 thead th.sort-asc::after  { content: " ↑"; color: var(--accent); }
 thead th.sort-desc::after { content: " ↓"; color: var(--accent); }
 tbody tr { border-bottom: 1px solid var(--rule-soft); transition: background 0.1s; }
-tbody tr:hover { background: var(--paper-tint); }
+tbody tr:hover, tbody tr.highlight { background: var(--paper-tint); }
 tbody tr.hidden { display: none; }
 td {
   padding: 8px 10px;
@@ -305,12 +306,13 @@ td:first-child {
   font-size: 13px;
   color: var(--ink);
 }
-td.num {
+td.num, th.num {
   font-family: var(--font-mono);
   font-variant-numeric: tabular-nums;
   color: var(--ink-soft);
   text-align: right;
 }
+td.center, th.center { text-align: center; }
 td.reg-cell { font-family: var(--font-mono); font-size: 12px; }
 
 /* ── Status pills ──────────────────────────────────────────────── */
@@ -340,7 +342,7 @@ td.reg-cell { font-family: var(--font-mono); font-size: 12px; }
   background: none;
   border: 1px solid var(--rule);
   border-radius: 4px;
-  color: var(--muted);
+  color: var(--ink-soft);
   font-family: var(--font-mono);
   font-size: 11px;
   cursor: pointer;
@@ -410,7 +412,7 @@ td.reg-cell { font-family: var(--font-mono); font-size: 12px; }
 .chart-title {
   font-size: 12px;
   font-family: var(--font-mono);
-  color: var(--muted);
+  color: var(--ink-soft);
   text-transform: uppercase;
   letter-spacing: 0.04em;
   margin-bottom: 12px;
@@ -459,7 +461,7 @@ td.reg-cell { font-family: var(--font-mono); font-size: 12px; }
 /* ── highlight from search ─────────────────────────────────────── */
 mark {
   background: rgba(194,144,26,.3);
-  color: inherit;
+  color: var(--ink);
   border-radius: 1px;
   padding: 0 1px;
 }
@@ -489,12 +491,12 @@ footer {
 }
 
 /* ── iOS / mobile hardening ─────────────────────────────────────── */
-/* 2. Prevent iOS focus-zoom: keep form controls ≥16px on phones */
+/* Keep form controls legible at every validation size. */
 @media (max-height: 640px) {
   .control-bar, #prompt-fallback-wrap { position: static; }
 }
-@media (max-width: 960px), (any-pointer: coarse) {
-  input, textarea, select, #search {
+@media screen {
+  input, textarea, select, #search, #prompt-fallback {
     font-size: 16px !important;
   }
 }

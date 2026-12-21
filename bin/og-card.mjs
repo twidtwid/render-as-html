@@ -974,6 +974,44 @@ h1{
 </body></html>`;
 }
 
+// Both render paths must stamp exactly the same revision and preserve hosted URLs.
+export function injectCardMetadata(html, cardName, captured) {
+  const head = html.match(/<head\b[^>]*>([\s\S]*?)<\/head>/i)?.[1];
+  if (head == null) throw Error('missing head');
+  const tags = metadata(head || '');
+  const keyOf = tag => (attrValue(tag, 'property') || attrValue(tag, 'name')).toLowerCase();
+  const valueOf = key => attrValue(tags.find(t => keyOf(t) === key) || '', 'content').trim();
+
+  const local = encodeURIComponent(cardName);
+  const remote = key => /^https?:\/\//i.test(valueOf(key)) ? valueOf(key) : '';
+  const fallback = remote('og:image') || remote('twitter:image') || local;
+  const required = new Map([
+    ['og:image', remote('og:image') || fallback],
+    ['twitter:image', remote('twitter:image') || fallback],
+    ['twitter:card', 'summary_large_image'],
+  ]);
+  const tagFor = (key, value) =>
+    `<meta ${key === 'og:image' ? 'property' : 'name'}="${key}" content="${escAttr(value)}">`;
+  const seen = new Set();
+  let updated = mapMeta(head, tag => {
+    if (attrValue(tag, 'name').toLowerCase() === 'og-card-source') return '';
+    const key = keyOf(tag);
+    if (!required.has(key)) return tag;
+    if (seen.has(key)) return '';
+    seen.add(key);
+    return tagFor(key, required.get(key));
+  });
+  for (const [key, value] of required) if (!seen.has(key)) updated += '\n' + tagFor(key, value);
+  // Stamp source freshness only when a local card image was actually rendered
+  // from this HTML revision; --no-screenshot strips any stale stamp instead.
+  const withHead = body => html.replace(/(<head\b[^>]*>)[\s\S]*?<\/head>/i, (_, start) => start + body + '</head>');
+  if (captured && required.get('og:image') === local) {
+    const digest = createHash('sha256').update(withHead(updated)).digest('hex');
+    updated += tagFor('og-card-source', 'sha256:' + digest);
+  }
+  return withHead(updated);
+}
+
 function runCli() {
   const args = process.argv.slice(2);
   let file = '';
@@ -1003,16 +1041,11 @@ function runCli() {
   try {
     if (inject) original = outputStat(file);
     html = readRegular(file, 'utf8');
+    if (inject && !/<head\b[^>]*>[\s\S]*?<\/head>/i.test(html)) throw Error('missing head');
   } catch (error) {
     console.error('og-card: ' + error.message);
     process.exit(1);
   }
-
-  const head = html.match(/<head\b[^>]*>([\s\S]*?)<\/head>/i)?.[1];
-  if (inject && head == null) { console.error('og-card: missing head'); process.exit(1); }
-  const tags = metadata(head || '');
-  const keyOf = tag => (attrValue(tag, 'property') || attrValue(tag, 'name')).toLowerCase();
-  const valueOf = key => attrValue(tags.find(t => keyOf(t) === key) || '', 'content').trim();
 
   const card = buildCardHtml(html, { theme });
 
@@ -1053,36 +1086,10 @@ function runCli() {
   }
 
   if (inject) {
-    const local = encodeURIComponent(cardName);
-    const remote = key => /^https?:\/\//i.test(valueOf(key)) ? valueOf(key) : '';
-    const fallback = remote('og:image') || remote('twitter:image') || local;
-    const required = new Map([
-      ['og:image', remote('og:image') || fallback],
-      ['twitter:image', remote('twitter:image') || fallback],
-      ['twitter:card', 'summary_large_image'],
-    ]);
-    const tagFor = (key, value) =>
-      `<meta ${key === 'og:image' ? 'property' : 'name'}="${key}" content="${escAttr(value)}">`;
-    const seen = new Set();
-    let updated = mapMeta(head, tag => {
-      if (attrValue(tag, 'name').toLowerCase() === 'og-card-source') return '';
-      const key = keyOf(tag);
-      if (!required.has(key)) return tag;
-      if (seen.has(key)) return '';
-      seen.add(key);
-      return tagFor(key, required.get(key));
-    });
-    for (const [key, value] of required) if (!seen.has(key)) updated += '\n' + tagFor(key, value);
-    // Stamp source freshness only when a local card image was actually rendered
-    // from this HTML revision; --no-screenshot strips any stale stamp instead.
-    const withHead = body => html.replace(/(<head\b[^>]*>)[\s\S]*?<\/head>/i, (_, start) => start + body + '</head>');
-    if (!noScreenshot && required.get('og:image') === local) {
-      const digest = createHash('sha256').update(withHead(updated)).digest('hex');
-      updated += tagFor('og-card-source', 'sha256:' + digest);
-    }
+    const updated = injectCardMetadata(html, cardName, !noScreenshot);
     verifyUnchanged(file, original);
-    if (updated !== head) {
-      install(file, withHead(updated), original);
+    if (updated !== html) {
+      install(file, updated, original);
       console.log('Updated card metadata in ' + path.basename(file));
     } else console.log('og:image already present');
   }
