@@ -12,6 +12,7 @@
 <meta property="og:site_name" content="render-as-html">
 <meta name="twitter:card" content="summary">
 <style>
+/* scaffold:css:begin */
 /* ── Design system tokens ── */
 :root {
   --paper:      #faf6ef;
@@ -52,7 +53,7 @@
 }
 
 @media (prefers-color-scheme: dark) {
-  :root {
+  :root:not([data-theme="light"]) {
     --paper:      #1a1815;
     --paper-tint: #221f1a;
     --paper-card: #211e19;
@@ -83,6 +84,36 @@
     --diff-ctx-num: var(--rule);
   }
 }
+:root[data-theme="dark"] {
+    --paper:      #1a1815;
+    --paper-tint: #221f1a;
+    --paper-card: #211e19;
+    --ink:        #f0eee8;
+    --ink-soft:   #c9c3b6;
+    --muted:      #9a948a;
+    --rule:       #38332b;
+    --rule-soft:  #2c2820;
+    --accent:     #e0794f;
+    --accent-2:   #d8a73a;
+    --ok:         #5cae6f;
+    --warn:       #c79a4a;
+    --note:       #6f9fd0;
+    --critical-bg:  #2a1210;
+    --critical-bd:  #c74438;
+    --critical-ink: #f5a09a;
+    --warning-bg:   #241a08;
+    --warning-bd:   #c2901a;
+    --warning-ink:  #eac06a;
+    --nit-bg:       #10131f;
+    --nit-bd:       #6b7cc4;
+    --nit-ink:      #a0aae8;
+    --diff-add-bg:  #0d2210;
+    --diff-add-num: #1a3f1e;
+    --diff-del-bg:  #250c0a;
+    --diff-del-num: #3e1210;
+    --diff-ctx-bg:  var(--paper-tint);
+    --diff-ctx-num: var(--rule);
+  }
 
 *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
 
@@ -696,6 +727,16 @@ a:focus-visible, button:focus-visible, input:focus-visible, textarea:focus-visib
   .code-cell { white-space: pre-wrap; overflow-wrap: anywhere; }
   .diff-block, .finding-card { break-inside: avoid; }
 }
+[data-report] .rail-file { max-width: 100%; white-space: normal; }
+[data-report] .finding-head, [data-report] .annotation-bubble { flex-wrap: wrap; }
+[data-report] .diff-table .ln, [data-report] .diff-table .diff-sign { color: var(--ink); }
+[data-report] .annotation-bubble .sev-pill { flex: 0 0 auto; }
+[data-report] .review-layout > * { min-width: 0; }
+[data-report] .diff-table { table-layout: auto; }
+[data-report] .diff-table .code-cell { white-space: pre-wrap; overflow-wrap: anywhere; }
+[data-report] tr[data-hit] td { background: var(--paper-tint); color: var(--ink); }
+[data-report] .annotation-bubble { color: var(--ink); }
+/* scaffold:css:end */
 </style>
 </head>
 <body>

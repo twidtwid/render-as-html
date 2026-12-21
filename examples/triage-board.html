@@ -12,6 +12,7 @@
 <meta property="og:site_name" content="render-as-html">
 <meta name="twitter:card" content="summary">
 <style>
+/* scaffold:css:begin */
 /* ── Design tokens ─────────────────────────────────────────── */
 :root {
   --paper:      #faf6ef;
@@ -38,7 +39,7 @@
   --col-cut:   #8a8378;
 }
 @media (prefers-color-scheme: dark) {
-  :root {
+  :root:not([data-theme="light"]) {
     --paper:      #1a1815;
     --paper-tint: #221f1a;
     --paper-card: #211e19;
@@ -58,6 +59,25 @@
     --col-cut:   #8a8378;
   }
 }
+:root[data-theme="dark"] {
+    --paper:      #1a1815;
+    --paper-tint: #221f1a;
+    --paper-card: #211e19;
+    --ink:        #f0eee8;
+    --ink-soft:   #c9c3b6;
+    --muted:      #9a948a;
+    --rule:       #38332b;
+    --rule-soft:  #2c2820;
+    --accent:     #e0794f;
+    --accent-2:   #d8a73a;
+    --ok:         #5cae6f;
+    --warn:       #c79a4a;
+    --note:       #6f9fd0;
+    --col-now:   #e0794f;
+    --col-next:  #6f9fd0;
+    --col-later: #5cae6f;
+    --col-cut:   #8a8378;
+  }
 
 /* ── Reset / Base ─────────────────────────────────────────── */
 *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
@@ -576,6 +596,16 @@ a:focus-visible, button:focus-visible, input:focus-visible, select:focus-visible
   .board { display: block !important; }
   .card { break-inside: avoid; }
 }
+@media (min-width: 1000px) {
+  .board[data-columns="3"] { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .board[data-columns="5"] { grid-template-columns: repeat(5, minmax(0, 1fr)); }
+}
+.board[data-columns] .col-title, .board[data-columns] .col-count { color: var(--ink); }
+.board[data-columns] .card-move-wrap { display: flex; }
+.board[data-columns] select { min-width: 0; max-width: 100%; }
+.board[data-columns] .card { cursor: grab; }
+.board[data-columns] .card-meta { flex-wrap: wrap; }
+/* scaffold:css:end */
 </style>
 </head>
 <body>
