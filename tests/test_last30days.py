@@ -1,5 +1,9 @@
 """Regression checks for the first-render builder and the handoff to editable HTML."""
+import base64
 import json
+import os
+import shutil
+import struct
 from pathlib import Path
 import runpy
 import subprocess
@@ -160,3 +164,111 @@ def test_shared_theme_replaces_unicode_toggle(spec):
     assert "'render-as-html.theme'" in page and "'l30-theme'" in page
     assert not any(glyph in page for glyph in "◐☀☾")
     assert "@media (prefers-reduced-motion: reduce)" in page and "@media print" in page and ":focus-visible" in page
+
+
+SLIDES = json.loads((ROOT / "tests/fixtures/deck-review.json").read_text())["slides"]
+JPEG, PNG = SLIDES[1]["image"], SLIDES[2]["image"]
+SIZES = "382x580,594x368,669x867,951x585,1440x900"
+CHROME = (os.getenv("PHONE_CHECK_CHROME") or shutil.which("google-chrome")
+          or "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome")
+browser = pytest.mark.skipif(not Path(CHROME).is_file(), reason="Chrome required")
+
+
+@pytest.mark.parametrize("key,image", [("hero_image", PNG), ("heroImage", JPEG)])
+def test_hero_and_generic_filter(spec, key, image):
+    assert '<figure class="hero-illo">' not in build(spec, "brief.html")
+    spec[key] = image
+    spec.update(heroAlt='"<alt>', heroCaption="<b>Caption & credit</b>")
+    page = build(spec, "brief.html")
+    assert page.index('<main id="main">') < page.index('<figure class="hero-illo">') < page.index("<header>")
+    assert f'src="{image}"' in page and 'alt="&quot;&lt;alt&gt;"' in page
+    assert "<figcaption>&lt;b&gt;Caption &amp; credit&lt;/b&gt;</figcaption>" in page
+    assert 'placeholder="Filter by source, voice, or keyword…"' in page
+    assert "patent, spa" not in page
+
+
+def raster(prefix, raw):
+    return "data:image/" + prefix + ";base64," + base64.b64encode(raw).decode()
+
+
+@pytest.mark.parametrize("bad", [
+    None, "", 42, "https://example.org/art.jpg", "cover.png", "data:image/svg+xml;base64,PHN2Zy8+",
+    JPEG.replace("jpeg", "png"), PNG.replace("png", "jpeg"), PNG + "=", JPEG + "\n",
+    raster("png", b"\x89PNG\r\n\x1a\n" + b"broken" * 8),
+    raster("jpeg", b"\xff\xd8\xff" + b"broken" * 8 + b"\xff\xd9"),
+    raster("png", base64.b64decode(PNG.split(",")[1])[:-12]),
+    raster("jpeg", base64.b64decode(JPEG.split(",")[1])[:-2]),
+    raster("png", base64.b64decode(PNG.split(",")[1])[:-1] + b"\0"),
+])
+def test_invalid_hero_never_writes(tmp_path, spec, bad):
+    src, out = tmp_path / "input.json", tmp_path / "output.html"
+    src.write_text(json.dumps(dict(spec, heroImage=bad)))
+    result = render(src, out)
+    assert result.returncode and "hero" in result.stderr and not out.exists()
+
+
+@pytest.mark.parametrize("ident", ["t-more", "rail-right", "rail-toggle"])
+def test_control_ids_reserved(spec, ident):
+    spec["stories"][0]["id"] = ident
+    with pytest.raises(ValueError, match="story IDs"):
+        build(spec, "brief.html")
+
+
+@browser
+@pytest.mark.parametrize("pipe", [False, True])
+def test_dispatch_one_browser_and_final_name(tmp_path, spec, pipe):
+    page = tmp_path / "research-roundup.html"
+    data = json.dumps(dict(spec, heroImage=JPEG, heroCaption="Print study"))
+    source = tmp_path / "source.json"
+    source.write_text(data)
+    starts = tmp_path / "starts"
+    shim = tmp_path / "chrome"
+    shim.write_text('#!/bin/sh\necho launch >> "$LOG"\nexec "$REAL" "$@"\n')
+    shim.chmod(0o755)
+    env = dict(os.environ, LOG=str(starts), REAL=CHROME, PHONE_CHECK_CHROME=str(shim), OG_CARD_CHROME=str(shim))
+    cmd = ["node", "scripts/build-artifact.mjs", "--shape", "last30days", "--validate", "--inject-og",
+           "--sizes", SIZES, "--longform", "--published",
+           "-" if pipe else source, page]
+    result = subprocess.run(cmd, input=data if pipe else None, cwd=ROOT, env=env, text=True,
+                            capture_output=True, timeout=90)
+    assert not result.returncode, result.stdout + result.stderr
+    assert all("viewport " + size in result.stdout for size in SIZES.split(","))
+    assert starts.read_text().splitlines() == ["launch"]
+    assert "OG + validation" in result.stdout
+    html = page.read_text()
+    assert 'const ARTIFACT_PATH = "research-roundup.html";' in html
+    assert "sensitivity override" not in result.stdout
+    assert JPEG in html and html.count('content="research-roundup.og.png"') == 2
+    assert struct.unpack(">II", page.with_suffix(".og.png").read_bytes()[16:24]) == (1200, 630)
+    assert subprocess.run(cmd, input=data if pipe else None, cwd=ROOT, text=True, capture_output=True).returncode
+    assert page.read_text() == html
+
+
+@browser
+def test_evidence_and_rail_in_chrome(tmp_path, spec):
+    page = tmp_path / "brief.html"
+    spec.update(hero_image=PNG, heroAlt="Two colors", heroCaption="Proof")
+    for i, row in enumerate(spec["evidence"]):
+        row["text"] = f"Sample item {i}"
+    page.write_text(build(spec, page.name))
+    short = tmp_path / "short.html"
+    short.write_text(build(dict(spec, evidence=spec["evidence"][:6]), short.name))
+    subprocess.run(["uv", "run", "--script", "tests/last30days_browser.py", CHROME, page, short, SIZES],
+                   cwd=ROOT, check=True, timeout=100)
+
+def test_conflicting_hero_aliases_and_bad_metadata(spec):
+    for other in ({"hero_image": PNG}, {"heroAlt": 0}, {"heroCaption": []}):
+        with pytest.raises(ValueError, match="hero"):
+            build(dict(spec, heroImage=JPEG, **other), "brief.html")
+
+
+def test_dispatch_bad_image_and_linked_input(tmp_path, spec):
+    out = tmp_path / "brief.html"
+    cmd = ["node", "scripts/build-artifact.mjs", "--shape", "last30days"]
+    data = json.dumps(dict(spec, hero_image="https://example.org/art.png"))
+    result = subprocess.run([*cmd, "-", out], cwd=ROOT, text=True, input=data, capture_output=True)
+    assert result.returncode and "hero" in result.stderr and not out.exists()
+    link = tmp_path / "linked.json"
+    link.symlink_to(SPEC)
+    result = subprocess.run([*cmd, link, out], cwd=ROOT, text=True, capture_output=True)
+    assert result.returncode and not out.exists()

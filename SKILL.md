@@ -87,7 +87,7 @@ For new structured reports, Claude, Codex, Gemini and OpenCode should always sta
 node scripts/build-artifact.mjs --shape dashboard --validate --inject-og --published spec.json draft/report.html
 ```
 
-Other shapes include `document`, `editorial`, `comparison`, `timeline`, `runbook`, `triage-board`, `developer`, `execution-log`, `network-map`, `calculator`, `itinerary`, `deck-review` or `visual-compare`. Use `-` for stdin. This prints millisecond timings and output paths. It runs local checks only. Omit `--published` for private content. Omit all three flags for HTML alone. When validating, `--sizes WxH,...`, `--longform` and `--allow-sensitive KIND` forward to `validate.mjs`. Start enabled hero artwork alongside JSON preparation. For a quick internal draft, omit `heroImage` and use `--no-illo`. Skip serial illustration retries.
+Other shapes include `document`, `editorial`, `comparison`, `timeline`, `runbook`, `triage-board`, `developer`, `execution-log`, `network-map`, `calculator`, `itinerary`, `deck-review`, `visual-compare` or `last30days`. Use `-` for stdin. This prints millisecond timings and output paths. It runs local checks only. Omit `--published` for private content. Omit all three flags for HTML alone. When validating, `--sizes WxH,...`, `--longform` and `--allow-sensitive KIND` forward to `validate.mjs`. Start enabled hero artwork alongside JSON preparation. For a quick internal draft, omit `heroImage` and use `--no-illo`. Skip serial illustration retries.
 
 Each value below is a complete input for its named shape. Use plain text, real dates, unique stable string IDs and HTTP(S) links.
 
@@ -110,7 +110,7 @@ Each value below is a complete input for its named shape. Use plain text, real d
 }
 ```
 
-Run `node scripts/build-<shape>.mjs spec.json new.html` directly for HTML alone. See [schemas](README.md#structured-first-renders) and `tests/fixtures/<shape>.json` for timeline eras, runbook steps, triage cards, annotated diffs and log phases. All except comparison and document accept `heroImage` (relative JPEG path or inline JPEG/PNG data URI) and `heroAlt`. Use `title`, `date` and stable IDs. Complete inputs for the five shapes below also live in `tests/fixtures/<shape>.json`.
+For HTML alone, omit validation flags. See [schemas](README.md#structured-first-renders) and `tests/fixtures/<shape>.json` for timeline eras, runbook steps, triage cards, annotated diffs and log phases. Except for comparison and document, builders accept an inline JPEG/PNG `heroImage` and `heroAlt`. Node templates also accept relative JPEG paths. Use `title`, `date` and stable IDs. Complete inputs for the five shapes below also live in `tests/fixtures/<shape>.json`.
 
 - `network-map` uses ≤30 `nodes[{id,label,group,detail?,url?}]` and ≤30 `edges[{from,to,label?}]`.
 - `calculator` sums `breakdown[{id,label,weight,factors}]`. Each weight multiplies the listed input IDs. Use [] for fixed fees. Supply `inputs[{id,label,min,max,step,value}]` and optional `presets[{label,values}]` keyed by input ID.
@@ -120,7 +120,7 @@ Run `node scripts/build-<shape>.mjs spec.json new.html` directly for HTML alone.
 
 For editorial summaries, set `publication`, `author` and `sourceUrl`, keep briefs scannable (~400–750 words across 4–6 sections using `bullets` and optional `quote` rather than dense multi-paragraph rewrites), and reserve linked URLs for `Read next` (unlinked citations move to `Cited in piece`).
 
-For completed research use `uv run python scripts/build-last30days.py spec.json draft/brief.html`. For podcast packages use `uv run python bin/render-podcast episode.package.json -o draft/`. Keep both siblings. Generate and review a separate `--public` pair before sharing. For either builder use `node scripts/validate.mjs --inject-og` with the output HTML and add `--published` for sharing.
+For completed research use `--shape last30days` (Python 3 required). See [brief schema](references/shapes/last30days.md) for `heroCaption` and evidence. For podcast packages use `uv run python bin/render-podcast episode.package.json -o draft/`. Keep both siblings. Generate and review a separate `--public` pair before sharing. Validate podcast HTML with `node scripts/validate.mjs --inject-og` and add `--published` for sharing.
 
 ## Sub-patterns (within shapes, not standalone shapes)
 

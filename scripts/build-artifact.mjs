@@ -1,11 +1,14 @@
 #!/usr/bin/env node
 // A first render, optionally followed by the same validation CLI in-process.
+import { spawnSync } from 'node:child_process';
 import path from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { parseArgs } from 'node:util';
+import { checkDirectory, readRegular } from './lib/local-files.mjs';
 
 const shapes = ['dashboard', 'document', 'editorial', 'comparison',
   'timeline', 'runbook', 'triage-board', 'developer', 'execution-log',
-  'network-map', 'calculator', 'itinerary', 'deck-review', 'visual-compare'];
+  'network-map', 'calculator', 'itinerary', 'deck-review', 'visual-compare', 'last30days'];
 const usage = 'usage: node scripts/build-artifact.mjs --shape ' + shapes.join('|') +
   ' [--validate] [--inject-og] [--published] [--sizes WxH,...] [--longform] [--allow-sensitive KIND] [--no-illo] spec.json|- new.html';
 
@@ -29,9 +32,21 @@ try {
   const [src, dest] = positionals;
   if (values['no-illo']) process.env.RENDER_AS_HTML_ILLO = '0';
   const start = performance.now();
-  process.argv.splice(2, Infinity, src, dest);
-  await import(`./build-${values.shape}.mjs`);
-  if (process.exitCode) process.exit(process.exitCode);
+  if (values.shape === 'last30days') {
+    const script = fileURLToPath(new URL('./build-last30days.py', import.meta.url));
+    const target = checkDirectory(dest);
+    if (!/^[\w][\w .-]*\.html$/.test(path.basename(target))) throw Error('Use a plain .html basename');
+    // The Python builder owns exclusive creation and embeds the final basename.
+    const input = src === '-' ? { stdio: 'inherit' } :
+      { input: readRegular(src), stdio: ['pipe', 'inherit', 'inherit'] };
+    const result = spawnSync('python3', [script, '-', target], input);
+    if (result.error) throw result.error;
+    if (result.status !== 0) process.exit(result.status ?? 1);
+  } else {
+    process.argv.splice(2, Infinity, src, dest);
+    await import(`./build-${values.shape}.mjs`);
+    if (process.exitCode) process.exit(process.exitCode);
+  }
   const built = performance.now();
   if (runValidate) {
     const args = ['--sizes', values.sizes ?? '1440x900,375x812,594x368'];

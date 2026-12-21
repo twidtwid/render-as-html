@@ -65,11 +65,12 @@ My contribution is the design system and page-shape contracts around that idea: 
 
 ## Structured first renders
 
-Use Node 22 or later. Run from this directory with a new HTML filename. The parent directory must exist.
+The dispatcher supports 15 shapes. Use Node 22 or later and install `python3` for `last30days`. Run from this directory with a new HTML filename. The parent directory must exist.
 
 ```sh
 node scripts/build-artifact.mjs --shape dashboard --published tests/fixtures/dashboard.json report.html
 node scripts/build-artifact.mjs --shape comparison - rooms.html < tests/fixtures/comparison.json
+node scripts/build-artifact.mjs --shape last30days --validate --inject-og - brief.html < examples/last30days.spec.json
 ```
 
 The dispatcher reads one JSON object from a file or stdin (`-`). It uses the same templates as the direct scripts below. Each accepts `spec.json new.html`. Use plain text and a calendar date like `2026-06-12`. Keep permanent IDs unique. Use letters, digits, underscores and hyphens. Use lowercase slugs starting with a letter for document sections.
@@ -90,12 +91,13 @@ The dispatcher reads one JSON object from a file or stdin (`-`). It uses the sam
 | [`scripts/build-itinerary.mjs`](tests/fixtures/itinerary.json) | Supply `days` (`id`, `title`, optional `date`, `items`). Each stop has `id`, `time`, `title`, nonnegative `cost`, `status` (`booked`, `tentative` or `backup`), and optional `detail`, `url`, `note` and `transit` (`mode`, `duration`, `detail`). Swaps leave the budget until replaced; defaults to `USD`. |
 | [`scripts/build-deck-review.mjs`](tests/fixtures/deck-review.json) | Supply a unique `deckId` and `slides` (`id`, `title`, optional `lines`) with either `headline` + `body` (optional `kicker`) or inline raster `image` + `alt`. Verdicts and notes persist in local browser storage; the file is unencrypted. |
 | [`scripts/build-visual-compare.mjs`](tests/fixtures/visual-compare.json) | Supply `pairs` (`id`, `title`, `before`, `after`, optional `note`), where each side has an inline JPEG/PNG data URI `image` and `alt`. Drag or slide the wipe divider, inspect in the 2× lightbox, and filter by verdict. |
+| [`scripts/build-last30days.py`](examples/last30days.spec.json) | Use the [finished research schema](references/shapes/last30days.md). Optional `heroImage` accepts an inline base64 PNG or JPEG with `heroAlt` and `heroCaption`. On phones, filtering searches all evidence. On desktop, hide the right sidebar to widen the brief. |
 
 Timeline, runbook, triage-board, developer and execution-log require `title` and `date`; add `subtitle`, `context`, `author`, `source` and `sourceUrl` for provenance. Network-map, calculator, itinerary, deck-review and visual-compare also require `title` and `date` (with optional `subtitle` or `description`). Slide and visual-compare pair images require inline base64 JPEG or PNG data URIs. Edits stay in this tab (except deck-review browser storage); copy the prompt before closing.
 
 For a ranked dashboard, add `barChart` with a title, optional subtitle and items. Give each item a matching row ID, label, nonnegative numeric value and optional displayValue and category. For multiple measures add `metrics`, an array of keys, labels and optional suffixes. The chart reads each numeric key from the item or the matched row. Switching measures recomputes ranks and scale across the full dataset.
 
-All dispatcher shapes except document and comparison accept a decorative `heroImage` and optional `heroAlt`. Pass a local JPEG path relative to the input file (working directory for stdin) or an inline base64 JPEG, PNG, WebP or GIF URI. Prepare art in parallel with the spec. Use `--no-illo` to suppress the reminder for an immediate draft. The builder never contacts an image service.
+All dispatcher shapes except document and comparison accept `heroImage` and optional `heroAlt`. Use an inline base64 JPEG or PNG data URI. The JavaScript builders also support a local JPEG path relative to the input file (working directory for stdin). Prepare art in parallel with the spec. Use `--no-illo` to suppress the reminder for an immediate draft. The builder never contacts an image service.
 
 Use `--validate` for static and three-size browser checks. Add `--inject-og` for the 1200×630 sibling card and metadata. The dispatcher’s `--published` implies both and adds publication checks. It prints elapsed milliseconds and paths. No command uploads files. Keep the validated HTML and PNG together. If validation fails, the first-render HTML remains available for correction. Edit it and run `node scripts/validate.mjs --inject-og --published report.html` again.
 
@@ -110,7 +112,7 @@ flowchart LR
     SK --> R{"render path"}
     R -->|"custom HTML or updates"| AG["agent writes HTML"]
     R -->|"podcast package"| CLI["bin/render-podcast"]
-    R -->|"research spec"| BRIEF["scripts/build-last30days.py"]
+    R -->|"research spec"| BRIEF["build-artifact.mjs --shape last30days"]
     R -->|"structured JSON"| DOC["scripts/build-artifact.mjs"]
     DOC --> OUT
     BRIEF --> OUT

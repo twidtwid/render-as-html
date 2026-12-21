@@ -136,6 +136,8 @@ def test_route_costs():
         fast = h.route_cost(name, fast=True)
         assert fast["shape_reference"] == h.route_cost(name)["shape_reference"]
         assert fast["total"] < h.route_cost(name)["total"]
+    brief = (REPO / "examples/last30days.spec.json").read_text(encoding="utf-8")
+    assert h.route_cost("last30days", fast=True)["gold"] == h.tok(brief)
     assert h.analyze_skill()["contracts"][0]["tokens"] > 0
 
 

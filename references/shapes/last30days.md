@@ -1,39 +1,28 @@
 # last30days shape
 
-Load before building a `last30days` brief. Gold file: `examples/last30days.html`, built from `examples/last30days.spec.json`.
-
-## When
-
-A finished `/last30days` run: the engine's compact output plus the host's synthesis (stories, pulled quotes, Polymarket odds, footer). Use `document` or `editorial` for other research.
-
-This is not `last30days --emit=html`. That engine flag writes a plain shareable brief straight from a run: badge, metadata, the synthesis verbatim, engine footer. `scripts/build-last30days.py` makes the designed, interactive artifact from a spec you write. Use the flag for a quick share and this builder for a page someone will read closely and edit.
+Use a finished `/last30days` run plus the host’s synthesis. The engine’s `--emit=html` produces a plain brief. For interactive output, follow `examples/last30days.spec.json` and `examples/last30days.html`. Use `document` or `editorial` for other research.
 
 ## How to build
 
-For a first render, write a spec JSON from the finished run and choose a **new** output path; the builder never overwrites a file.
+Choose a new filename. Both commands accept `-` for stdin and refuse to overwrite.
 
 ```bash
-uv run --python 3.12 scripts/build-last30days.py <spec.json> ~/Reports/<YYYY-MM-DD>-<slug>.html
-node scripts/lint-artifact.mjs ~/Reports/<file>.html
-node scripts/phone-check.mjs ~/Reports/<file>.html --screenshot /tmp/<slug>-phone.png
+node scripts/build-artifact.mjs --shape last30days --validate --inject-og spec.json brief.html
+python3 scripts/build-last30days.py - draft.html < spec.json
 ```
 
-**After delivery the HTML is the source of truth.** Update a candidate copy of that HTML with the same basename. Keep an unchanged prior copy, preserve story and watch IDs (including through moves), then lint with `--against prior/brief.html candidate/brief.html` and reopen before replacing. A new research run may seed a separate candidate; reconcile hand edits and review notes before adopting it. The checked-in example is a reproducible fixture, not a user report.
+The dispatcher calls `python3`. Add `--published` for sensitivity checks. Prompts use the final basename.
 
-To publish, inject the image into the reviewed HTML with `node bin/og-card.mjs <file> --inject` and run published lint and the sensitivity scan in SKILL.md. Do not rebuild from the spec to add metadata.
+**After delivery edit the HTML.** Keep a prior copy. Preserve story and watch IDs through moves. Reconcile new research with hand edits and notes. Run `node scripts/validate.mjs --against prior/brief.html --inject-og --published candidate/brief.html` and reopen before replacing.
 
 ## Layout
 
-| Width | Layout |
-|---|---|
-| < 980px | One column. A sticky top bar holds the brand line, **Contents** dropdown and theme toggle. At-a-glance sits under it. |
-| 980–1279px | Left contents rail appears. |
-| ≥ 1280px | Contents rail · main · at-a-glance rail behind a hairline. |
-| ≥ 1800px | Quotes and odds sit beside story prose. |
+One scroller, hairline dividers, `clamp(1200px, 94vw, 2160px)` width, 46rem prose and full-width tables. The top bar cycles Auto, Light and Dark.
 
-One scroller: no rail has `max-height` or `overflow-y`. Width: `clamp(1200px, 94vw, 2160px)`; prose at `--measure: 46rem`, tables full width. Hairlines divide stories; only quotes, odds and claim cards are framed.
-
-The shared theme toggle (`scripts/shared/theme.js`) cycles Auto → Light → Dark and saves `render-as-html.theme`. An old `l30-theme` choice is read once, then removed.
+- ≤640px shows six evidence rows in sort order. **Show all** and **Show fewer** switch views. Text and source filters search all rows. Clearing both restores the prior view. Print includes all rows.
+- Below 980px use **Contents**. Wider screens have a left rail.
+- ≥1280px moves the inline summary to the right rail. **Hide sidebar** frees that column. **Show sidebar** restores it. Browser storage saves `render-as-html.last30days.railRight` when available.
+- ≥1800px places quotes and odds beside prose.
 
 ## Spec fields
 
@@ -41,6 +30,8 @@ The shared theme toggle (`scripts/shared/theme.js`) cycles Auto → Light → Da
 |---|---|
 | `topic`, `window{from,to}`, `badge` | The engine badge line, verbatim. |
 | `title`, `dek`, `description`, `byline`, `generated`, `engine` | Header and meta. The title argues a position. Keep personal names out of public pages. |
+| `heroImage` or `hero_image` | Optional `data:image/png;base64,…` or `data:image/jpeg;base64,…` above the headline. Canonical base64 only. No URLs, paths, SVG or truncated files. |
+| `heroAlt`, `heroCaption` | Optional plain text. Leave alt empty for decorative art. |
 | `register` | Optional audience badge: `default`, `exec`, `dev`, `creator` or `eli5`, as passed to the engine's `--register`. Omit it for no badge. |
 | `tldr[]` | 3–5 sentences, the short version. |
 | `sources[]` | `{id, items, engagement, unit}` from the engine footer. Drives the bar chart and the glance card. Source ids are listed below. |
