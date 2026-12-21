@@ -71,7 +71,7 @@ function mount(start, instruction) {
   snapshot = start({ one, all, invalidate, jump, filterRows });
 }
 
-export function report(spec, { title, name, image, parts }, { layout, instruction, start }) {
+export function report(spec, { title, name, image, parts }, { layout, instruction, start, extraScript = '' }) {
   const source = spec.source || spec.publication || spec.sourceUrl;
   if (spec.sourceUrl !== undefined) text(spec.sourceUrl);
   const meta = [spec.date, spec.author, spec.context].filter(Boolean).map(esc);
@@ -95,6 +95,6 @@ export function report(spec, { title, name, image, parts }, { layout, instructio
   return {
     css,
     body: `<a class="skip-link" href="#main">Skip to content</a>\n${layout(head, foot)}`,
-    script: `${shared('escape-rx')}\n${shared('search')}\n${bindPrompt}\n${mount}\nmount(${start}, ${json(instruction)});`,
+    script: `${shared('escape-rx')}\n${shared('search')}\n${bindPrompt}\n${mount}\nmount(${start}, ${json(instruction)});${extraScript ? '\n' + extraScript : ''}`,
   };
 }

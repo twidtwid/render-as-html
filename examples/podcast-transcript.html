@@ -246,6 +246,7 @@ body.inspector-hidden #inspector-toggle .il-show { display: inline; }
 }
 .prompt-fallback[hidden] { display: none; }
 
+@media (max-height: 500px) { .topbar { position: static; } }
 @media (prefers-reduced-motion: reduce) {
   html { scroll-behavior: auto; }
   *, *::before, *::after { transition: none !important; animation: none !important; }
@@ -339,7 +340,7 @@ body.speaker-filtered .turn .speaker.continued { display: block; }
       <a class="folder-tab active" href="podcast-transcript.html" aria-current="page">Transcript</a>
       <a class="folder-tab external listen" href="https://example.invalid/episodes/the-instrument-you-keep" target="_blank" rel="noopener noreferrer">Source <span class="ext" aria-hidden="true">↗</span></a>
     </nav>
-    <button id="inspector-toggle" type="button" aria-pressed="false" title="Hide the chapter rail to widen the reading column">
+    <button id="inspector-toggle" type="button" data-sidebar-key="podcast-transcript" aria-controls="chapter-rail" aria-expanded="true" aria-pressed="false" title="Hide the chapter rail to widen the reading column">
       <span class="il-hide">hide sidebar</span>
       <span class="il-show">show sidebar</span>
     </button>
@@ -348,7 +349,7 @@ body.speaker-filtered .turn .speaker.continued { display: block; }
 </header>
 
 <div class="transcript-shell">
-  <aside class="chapter-rail" aria-label="Chapter navigation">
+  <aside class="chapter-rail" id="chapter-rail" aria-label="Chapter navigation">
     <p class="rail-title">Chapters</p>
     <ol>
       <li><a href="#ch-thesis"><time>00:00</time><span class="ch-title">The thesis</span></a></li><li><a href="#ch-apps-vs"><time>08:30</time><span class="ch-title">Apps vs instruments</span></a></li><li><a href="#ch-roundtrip"><time>21:15</time><span class="ch-title">Round-trip editing</span></a></li>
@@ -409,13 +410,39 @@ function copyPrompt(button, action, state, request) {
   });
 }
 
-const inspectorToggle = document.getElementById('inspector-toggle');
-if (inspectorToggle) {
-  inspectorToggle.addEventListener('click', () => {
-    const hidden = document.body.classList.toggle('inspector-hidden');
-    inspectorToggle.setAttribute('aria-pressed', String(hidden));
+/* shared:sidebar:begin */
+// Sidebar toggle: #inspector-toggle collapses/restores the sidebar via body.inspector-hidden
+// and persists per page in localStorage (guarded for file:// and sandboxed pages).
+(function () {
+  const btn = document.getElementById('inspector-toggle');
+  if (!btn) return;
+  const shape = document.documentElement.dataset.shape || 'page';
+  const key = 'render-as-html.sidebar.' + (btn.dataset.sidebarKey || shape) + '.' + (location.pathname || '');
+  function read() {
+    try { return localStorage.getItem(key) === 'hidden'; } catch (e) { return false; }
+  }
+  function apply(hidden) {
+    document.body.classList.toggle('inspector-hidden', hidden);
+    btn.setAttribute('aria-pressed', String(hidden));
+    btn.setAttribute('aria-expanded', String(!hidden));
+    btn.title = hidden ? 'Show sidebar' : 'Hide sidebar';
+    if (!btn.querySelector('.il-hide') && !btn.querySelector('.il-show')) {
+      btn.textContent = hidden ? 'Show sidebar' : 'Hide sidebar';
+    }
+    window.dispatchEvent(new Event('resize'));
+  }
+  let hidden = read();
+  apply(hidden);
+  btn.addEventListener('click', () => {
+    hidden = !hidden;
+    try { localStorage.setItem(key, hidden ? 'hidden' : 'shown'); } catch (e) {}
+    apply(hidden);
   });
-}
+  window.addEventListener('storage', e => {
+    if (e.key === key || e.key === null) { hidden = read(); apply(hidden); }
+  });
+})();
+/* shared:sidebar:end */
 
 /* Transcript tools: search with <mark> in .turn p only, speaker filter, quote copy. */
 (function () {

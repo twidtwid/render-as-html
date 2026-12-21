@@ -184,7 +184,7 @@ build('editorial', (spec, { name, title, image, parts }) => {
   <details class="mobile-toc" id="mobile-toc"><summary>Contents</summary>
     <nav class="toc-pop" aria-label="Contents">${links(true)}</nav></details>
   <button id="theme-toggle" aria-label="Theme">Theme</button>
-  <button id="inspector-toggle" aria-pressed="false">
+  <button id="inspector-toggle" type="button" aria-controls="entity-inspector" aria-expanded="true" aria-pressed="false">
     <span class="il-hide">hide sidebar</span><span class="il-show">show sidebar</span>
   </button>
 </header>
@@ -225,7 +225,7 @@ build('editorial', (spec, { name, title, image, parts }) => {
       </div>
     </section>
   </div></main>
-  <aside class="rail-right" aria-label="Entities and sources">
+  <aside class="rail-right" id="entity-inspector" aria-label="Entities and sources">
     ${readNextHtml}
     ${inspector}
     ${citedHtml}

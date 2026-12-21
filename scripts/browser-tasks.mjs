@@ -313,7 +313,7 @@ async function suite(files, sizes, measure, fixtures, roundTripTasks) {
       const { actions } = await import('/scripts/answer-tasks.mjs');
       for (const [id, action] of Object.entries(actions)) {
         try {
-          const win = await open(tasks[id], 1180, 820);
+          const win = await open(tasks[id], id === 'podcast' ? 1181 : 1180, 820);
           Object.defineProperty(win.navigator, 'clipboard', {value: undefined});
           await action({
             win, layout, check: taskCheck,
@@ -327,7 +327,7 @@ async function suite(files, sizes, measure, fixtures, roundTripTasks) {
           });
         } catch (error) { check(false, id, String(error)); }
       }
-      await podcast('examples/podcast.html', '.col-inspector');
+      await podcast('examples/podcast.html', '.col-inspector', 1181);
       await podcast('examples/podcast-transcript.html', '.chapter-rail');
       if (files.includes('podcast-at-a-glance.html')) {
         await podcast('podcast-at-a-glance.html', '.col-inspector', 1181);

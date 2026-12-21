@@ -240,9 +240,15 @@ body {
   align-items: start;
 }
 @media (max-width: 1230px) {
+  #inspector-toggle { display: none; }
   .dash-grid { grid-template-columns: minmax(0, 1fr); }
   .dash-grid .charts-col { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: start; }
   .charts-col .panel:nth-child(2) { grid-area: 1 / 2 / 3; }
+}
+@media (min-width: 1231px) {
+  body.inspector-hidden .dash-grid { grid-template-columns: minmax(0, 1fr); }
+  body.inspector-hidden .dash-grid > .charts-col,
+  body.inspector-hidden .dash-grid > aside.panel { display: none; }
 }
 @media (max-width: 740px) {
   .dash-grid .charts-col { display: flex; align-items: stretch; }
@@ -591,6 +597,7 @@ a:focus-visible, button:focus-visible, input:focus-visible, select:focus-visible
       <!-- injected by JS -->
     </div>
     <button id="clear-chips" aria-label="Clear register and kind filters">× clear</button>
+    <button class="copy-btn" id="inspector-toggle" type="button" aria-controls="charts-rail" aria-expanded="true" aria-pressed="false">Hide sidebar</button>
   </div>
 
   <!-- ── Hero tiles (equal table aggregates) ─────────────────────── -->
@@ -650,7 +657,7 @@ a:focus-visible, button:focus-visible, input:focus-visible, select:focus-visible
     </div>
 
     <!-- RIGHT: charts -->
-    <div class="charts-col">
+    <div class="charts-col" id="charts-rail">
 
       <!-- Donut: register distribution (page shapes) -->
       <div class="panel">
@@ -1115,6 +1122,39 @@ buildDonut();
 buildFeatBars();
 buildBarSummary();
 applyFilters(); // initial pass (all visible)
+/* shared:sidebar:begin */
+// Sidebar toggle: #inspector-toggle collapses/restores the sidebar via body.inspector-hidden
+// and persists per page in localStorage (guarded for file:// and sandboxed pages).
+(function () {
+  const btn = document.getElementById('inspector-toggle');
+  if (!btn) return;
+  const shape = document.documentElement.dataset.shape || 'page';
+  const key = 'render-as-html.sidebar.' + (btn.dataset.sidebarKey || shape) + '.' + (location.pathname || '');
+  function read() {
+    try { return localStorage.getItem(key) === 'hidden'; } catch (e) { return false; }
+  }
+  function apply(hidden) {
+    document.body.classList.toggle('inspector-hidden', hidden);
+    btn.setAttribute('aria-pressed', String(hidden));
+    btn.setAttribute('aria-expanded', String(!hidden));
+    btn.title = hidden ? 'Show sidebar' : 'Hide sidebar';
+    if (!btn.querySelector('.il-hide') && !btn.querySelector('.il-show')) {
+      btn.textContent = hidden ? 'Show sidebar' : 'Hide sidebar';
+    }
+    window.dispatchEvent(new Event('resize'));
+  }
+  let hidden = read();
+  apply(hidden);
+  btn.addEventListener('click', () => {
+    hidden = !hidden;
+    try { localStorage.setItem(key, hidden ? 'hidden' : 'shown'); } catch (e) {}
+    apply(hidden);
+  });
+  window.addEventListener('storage', e => {
+    if (e.key === key || e.key === null) { hidden = read(); apply(hidden); }
+  });
+})();
+/* shared:sidebar:end */
 </script>
 </body>
 </html>

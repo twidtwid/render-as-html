@@ -401,6 +401,7 @@ footer {
   .rail { border-left: none; border-top: 1px solid var(--rule); padding: 16px; }
   .site-header { position: static; }
   .site-header h1 { font-size: 14px; }
+  #inspector-toggle { display: none; }
   .edge-label.highlighted { opacity: 0 !important; }
   .graph-area:has(.node-group.focused) .inspect-link {
     position: sticky;
@@ -413,6 +414,13 @@ footer {
     color: var(--paper);
     border-radius: 5px;
   }
+}
+@media (min-width: 961px) {
+  body.inspector-hidden .layout { grid-template-columns: minmax(0, 1fr); }
+  body.inspector-hidden .rail { display: none; }
+}
+@media (max-height: 500px) {
+  .site-header { position: static; }
 }
 
 /* ── iOS / mobile hardening ─────────────────────────────────────── */
@@ -510,6 +518,7 @@ a:focus-visible, button:focus-visible, input:focus-visible, textarea:focus-visib
     <button class="chip" data-cluster="Lineage"    aria-pressed="false" aria-label="Toggle Lineage cluster">Lineage</button>
     <button class="chip-clear" id="chip-clear" aria-label="Clear cluster filters">× clear</button>
   </div>
+  <button class="chip" id="inspector-toggle" type="button" aria-controls="rail" aria-expanded="true" aria-pressed="false">Hide sidebar</button>
 </header>
 
 <!-- ─── Layout ─────────────────────────────────────── -->
@@ -1184,6 +1193,39 @@ byId('footer-ts').textContent = 'generated ' + new Date().toLocaleString('en-US'
 });
 
 // ─── INIT ────────────────────────────────────────────
+/* shared:sidebar:begin */
+// Sidebar toggle: #inspector-toggle collapses/restores the sidebar via body.inspector-hidden
+// and persists per page in localStorage (guarded for file:// and sandboxed pages).
+(function () {
+  const btn = document.getElementById('inspector-toggle');
+  if (!btn) return;
+  const shape = document.documentElement.dataset.shape || 'page';
+  const key = 'render-as-html.sidebar.' + (btn.dataset.sidebarKey || shape) + '.' + (location.pathname || '');
+  function read() {
+    try { return localStorage.getItem(key) === 'hidden'; } catch (e) { return false; }
+  }
+  function apply(hidden) {
+    document.body.classList.toggle('inspector-hidden', hidden);
+    btn.setAttribute('aria-pressed', String(hidden));
+    btn.setAttribute('aria-expanded', String(!hidden));
+    btn.title = hidden ? 'Show sidebar' : 'Hide sidebar';
+    if (!btn.querySelector('.il-hide') && !btn.querySelector('.il-show')) {
+      btn.textContent = hidden ? 'Show sidebar' : 'Hide sidebar';
+    }
+    window.dispatchEvent(new Event('resize'));
+  }
+  let hidden = read();
+  apply(hidden);
+  btn.addEventListener('click', () => {
+    hidden = !hidden;
+    try { localStorage.setItem(key, hidden ? 'hidden' : 'shown'); } catch (e) {}
+    apply(hidden);
+  });
+  window.addEventListener('storage', e => {
+    if (e.key === key || e.key === null) { hidden = read(); apply(hidden); }
+  });
+})();
+/* shared:sidebar:end */
 requestAnimationFrame(() => {
   requestAnimationFrame(() => {
     buildGraph();

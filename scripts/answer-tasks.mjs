@@ -42,6 +42,7 @@ export const actions = {
   podcast({q,check}) {
     q('#inspector-toggle').click();
     check(!q('.col-inspector').offsetWidth, 'focus briefing');
+    q('#inspector-toggle').click();
   },
   async 'podcast-transcript'({q, all, win, layout, check}) {
     const target = all('.chapter-rail a[href^="#"]').at(-1);
