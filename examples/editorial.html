@@ -188,19 +188,29 @@ mark {
   background: #f0d97a;
   color: var(--ink);
   border-radius: 2px;
-  padding: 0 1px;
+  padding: 0 2px;
 }
 mark.entity-highlight {
   background: #f5c17a;
+  color: #1a1815;
+  box-shadow: inset 0 -2px 0 var(--accent);
 }
 mark.current {
   background: var(--accent);
   color: var(--paper);
+  box-shadow: 0 0 0 2px var(--accent);
+}
+@media (prefers-color-scheme: dark) {
+  html:not([data-theme="light"]) {
+    mark { background: #7a6a20; color: var(--ink); }
+    mark.entity-highlight { background: #7a4f20; color: #faf6ef; box-shadow: inset 0 -2px 0 var(--accent); }
+    mark.current { background: var(--accent); color: #1a1815; box-shadow: 0 0 0 2px var(--accent); }
+  }
 }
 html[data-theme="dark"] {
   mark { background: #7a6a20; color: var(--ink); }
-  mark.entity-highlight { background: #7a4f20; }
-  mark.current { background: var(--accent); color: var(--paper); }
+  mark.entity-highlight { background: #7a4f20; color: #faf6ef; box-shadow: inset 0 -2px 0 var(--accent); }
+  mark.current { background: var(--accent); color: #1a1815; box-shadow: 0 0 0 2px var(--accent); }
 }
 
 /* ── STUDIO LAYOUT ───────────────────────────────────────────
@@ -558,7 +568,10 @@ code {
   margin-bottom: 0.1rem;
 }
 .entity-row:hover { background: var(--paper-tint); }
-.entity-row.active { background: var(--paper-tint); }
+.entity-row.active {
+  background: var(--paper-tint);
+  box-shadow: inset 3px 0 0 var(--accent);
+}
 .cat-dot {
   width: 8px; height: 8px;
   border-radius: 50%;
@@ -598,6 +611,7 @@ code {
 }
 .entity-jumps a { color: var(--accent); text-decoration: none; }
 .entity-jumps a:hover { text-decoration: underline; }
+.entity-jumps a.active-jump { font-weight: 700; text-decoration: underline; }
 
 /* read-next & cited */
 .read-next { margin-bottom: 2rem; }
@@ -1616,11 +1630,14 @@ function clearMarks() {
   proseRoot.normalize();
 }
 
-function markTerms(terms, cssClass) {
+function markTerms(terms, cssClass, wholeWord = false) {
   clearMarks();
   const cleanTerms = terms.filter(Boolean).sort((a, b) => b.length - a.length);
   if (!cleanTerms.length) return [];
-  const rx = new RegExp(cleanTerms.map(escapeRx).join('|'), 'gi');
+  const alt = cleanTerms.map(escapeRx).join('|');
+  const rx = wholeWord
+    ? new RegExp('(?<![\\p{L}\\p{N}])(?:' + alt + ')(?![\\p{L}\\p{N}])', 'giu')
+    : new RegExp(alt, 'gi');
   const walker = document.createTreeWalker(proseRoot, NodeFilter.SHOW_TEXT, {
     acceptNode(node) {
       const parent = node.parentElement;
@@ -1660,6 +1677,7 @@ function markTerms(terms, cssClass) {
 
 let currentSearch = '';
 let currentEntityKey = '';
+let currentEntitySection = '';
 let matchEls = [];
 let currentMatchIndex = -1;
 
@@ -1736,44 +1754,78 @@ searchClear.addEventListener('click', () => {
 
 // ── ENTITY CLICK → CROSS-HIGHLIGHT ──────────────────────────────────────────
 function clearEntityActive() {
+  currentEntitySection = '';
   document.querySelectorAll('.entity-row.active').forEach(r => r.classList.remove('active'));
+  document.querySelectorAll('.entity-jumps a.active-jump').forEach(a => a.classList.remove('active-jump'));
 }
 
-function highlightEntity(key) {
+function clearEntitySelection() {
+  currentEntityKey = '';
+  clearEntityActive();
+  clearMarks();
+}
+
+function highlightEntity(key, targetSectionId = '') {
   const terms = ENTITY_TERMS[key];
-  if (!terms || !terms.length) return;
-  markTerms(terms, 'entity-highlight');
-  // scroll to first
-  const first = proseRoot.querySelector('mark.entity-highlight');
-  if (first) first.scrollIntoView({ behavior: 'smooth', block: 'center' });
+  if (!terms || !terms.length) return [];
+  const marks = markTerms(terms, 'entity-highlight', true);
+  let targetMark = null;
+  let heading = null;
+  if (targetSectionId) {
+    heading = document.getElementById(targetSectionId);
+    const scope = heading?.closest('article') || heading?.parentElement;
+    targetMark = scope ? scope.querySelector('mark.entity-highlight') : null;
+  }
+  const focusMark = targetMark || marks[0] || null;
+  if (focusMark) {
+    focusMark.classList.add('current');
+    focusMark.scrollIntoView({ behavior: 'smooth', block: 'center' });
+  } else if (heading) {
+    heading.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  }
+  return marks;
 }
 
 document.querySelectorAll('.entity-row').forEach(row => {
   row.addEventListener('click', e => {
-    if (e.target.closest('a')) return;
+    const link = e.target.closest('a');
+    const href = link?.getAttribute('href') || '';
+    if (link && !href.startsWith('#')) return;
     const key = row.dataset.entityKey;
-    if (currentEntityKey === key) {
-      // toggle off
-      currentEntityKey = '';
-      clearEntityActive();
-      clearMarks();
+    const targetSectionId = link ? href.slice(1) : '';
+    if (link) e.preventDefault();
+    if (currentEntityKey === key && (!targetSectionId || currentEntitySection === targetSectionId)) {
+      clearEntitySelection();
       return;
     }
-    currentEntityKey = key;
     clearEntityActive();
+    currentEntityKey = key;
+    currentEntitySection = targetSectionId;
     row.classList.add('active');
+    if (link) link.classList.add('active-jump');
     // clear text search marks
     searchInput.value = '';
     currentSearch = '';
     searchCount.textContent = '';
     searchClear.style.display = 'none';
     hideSearchNav();
-    highlightEntity(key);
+    highlightEntity(key, targetSectionId);
   });
   row.addEventListener('keydown', e => {
-    if (e.target.closest('a')) return;
-    if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); row.click(); }
+    const link = e.target.closest('a');
+    const href = link?.getAttribute('href') || '';
+    if (link && !href.startsWith('#')) return;
+    if (e.key === 'Enter' || e.key === ' ') {
+      e.preventDefault();
+      (link || row).click();
+    }
   });
+});
+
+document.addEventListener('keydown', e => {
+  if (e.key === 'Escape' && currentEntityKey) {
+    clearEntitySelection();
+  }
 });
 
 /* scaffold:js-search:end */
