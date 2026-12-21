@@ -20,7 +20,7 @@ Two failures on `ec1d69f` motivated these changes. A reader could lose notes eve
 
 Use `make check` for the regular gates and `make browser-tasks` for interactive checks. The browser job exercises trusted repo examples in a fresh Chrome profile. The July update proposal below was partly implemented via `--against`; plan 011 requires an independent prior copy for that comparison.
 
-The v3.1.0 catalog has 16 shapes and 15 primitives. Run `make check` for publication sensitivity checks and version consistency. The sections below retain historical counts for each run.
+The v3.2.0 catalog has 16 shapes and 15 primitives. Run `make check` for publication sensitivity checks and version consistency. The sections below retain historical counts for each run.
 
 ### Verification on 2026-12-14
 

@@ -2,6 +2,13 @@
 
 Newest first. Format loosely follows [Keep a Changelog](https://keepachangelog.com/).
 
+## [3.2.0] - 2026-12-21
+
+- **Build 15 page shapes from JSON.** Pass a file or pipe JSON into `scripts/build-artifact.mjs`. Use `--validate --inject-og` to check the page and generate its social card in one Chrome session. The paired podcast pages still use `bin/render-podcast` (#47, #48, #50–#53).
+- **Follow editorial sources.** The byline links to the publication, sidebar jumps respect active filters, and selecting an entity highlights its mentions in the text (#48, #49).
+- **Read research briefs on a phone.** `last30days` accepts an inline PNG or JPEG through `heroImage`. On screens up to 640 px wide, the evidence table starts with six rows. Expand it or filter by source, voice or keyword to search every row. The search field no longer shows sample topics (#53).
+- **Make room for the main text.** Pages with a right sidebar now offer **Hide sidebar** and **Show sidebar** and remember the choice in local storage. On wide developer pages, the diff stays on the left and findings on the right. At 594×368 in Duo landscape, headers scroll away to leave more room for reading (#53, #54).
+
 ## 3.1.0 — 2026-12-20
 
 - **Examples.** Added calculator, itinerary and visual comparison pages, plus line chart, waterfall, heatmap, Gantt and flow diagram primitives. The catalog now has 16 page shapes and 15 primitives (#38).

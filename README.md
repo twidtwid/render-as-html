@@ -4,9 +4,9 @@
 >
 > Inspired by [@trq212's "Unreasonable Effectiveness of HTML"](https://x.com/trq212/status/2052809885763747935).
 
-**Version 3.1.0** · live design system at **https://twidtwid.github.io/render-as-html/** · canonical primitives at [`examples/primitives.html`](https://twidtwid.github.io/render-as-html/examples/primitives.html).
+**Version 3.2.0** · live design system at **https://twidtwid.github.io/render-as-html/** · canonical primitives at [`examples/primitives.html`](https://twidtwid.github.io/render-as-html/examples/primitives.html).
 
-[What changed in 3.1.0](CHANGELOG.md) · 16 page shapes and 15 chart and table primitives.
+[What changed in 3.2.0](CHANGELOG.md) · 16 page shapes and 15 chart and table primitives.
 
 ## Install
 
@@ -38,7 +38,7 @@ Restart the agent. Then say `make an HTML artifact for this`, `turn this into an
 
 By default, output lands at `~/Reports/<YYYY-MM-DD>-<slug>.html` and opens in your browser. That file is the artifact: edit it directly, or feed it back to the model with a follow-up.
 
-The commands above track `main`. Update with `git -C <install-path> pull`. To pin this release instead, replace `git clone` with `git clone --branch v3.1.0` when installing.
+The commands above track `main`. Update with `git -C <install-path> pull`. To pin this release instead, replace `git clone` with `git clone --branch v3.2.0` when installing.
 
 ## For agents & LLMs
 
