@@ -2072,12 +2072,12 @@ composerCopy.addEventListener('click', () => {
 // ── INSTRUMENT: inspector show/hide (focus mode) ─────────────────────────────
 /* shared:sidebar:begin */
 // Sidebar toggle: #inspector-toggle collapses/restores the sidebar via body.inspector-hidden
-// and persists per shape in localStorage (guarded for file:// and sandboxed pages).
+// and persists per page in localStorage (guarded for file:// and sandboxed pages).
 (function () {
   const btn = document.getElementById('inspector-toggle');
   if (!btn) return;
   const shape = document.documentElement.dataset.shape || 'page';
-  const key = 'render-as-html.sidebar.' + (btn.dataset.sidebarKey || shape);
+  const key = 'render-as-html.sidebar.' + (btn.dataset.sidebarKey || shape) + '.' + (location.pathname || '');
   function read() {
     try { return localStorage.getItem(key) === 'hidden'; } catch (e) { return false; }
   }
