@@ -49,6 +49,7 @@ const components = {
       example('podcast'), example('podcast-transcript'), 'bin/render-podcast'),
   search: ['dashboard','triage-board','index','primitives'].map(example),
   'escape-rx': [example('editorial'),'index.html'],
+  sidebar: ['editorial','podcast','podcast-transcript','network-map','developer','dashboard'].map(example).concat('bin/render-podcast'),
 };
 for (const [name, files] of Object.entries(components)) {
   const source = read('scripts/shared/' + name + '.js').trimEnd();

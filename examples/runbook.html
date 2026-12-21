@@ -700,6 +700,9 @@ a:focus-visible, button:focus-visible, input:focus-visible, textarea:focus-visib
   .step-body { display: block !important; }
   .step-card { break-inside: avoid; }
 }
+@media (max-height: 500px) {
+  #sticky-header, #stuck-panel { position: static; }
+}
 [data-report] .code-block { white-space: pre-wrap; overflow-wrap: anywhere; padding-right: 76px; }
 [data-report] .step-card { min-width: 0; }
 [data-report] .inline-warn, [data-report] .inline-note { color: var(--ink); }

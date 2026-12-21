@@ -742,6 +742,10 @@ footer .ft-ts {
     grid-template-columns: var(--rail-w) 1fr;
     grid-template-areas: "left center";
   }
+  body.inspector-hidden .rail-right { display: none; }
+}
+@media (max-width: 1180px) {
+  #inspector-toggle { display: none; }
 }
 
 @media (max-width: 480px) {
@@ -793,7 +797,6 @@ body.inspector-hidden #inspector-toggle { border-color: var(--accent); color: va
 #inspector-toggle .il-show { display: none; }
 body.inspector-hidden #inspector-toggle .il-hide { display: none; }
 body.inspector-hidden #inspector-toggle .il-show { display: inline; }
-body.inspector-hidden .rail-right { display: none; }
 
 /* flatten banner */
 #flatten-banner {
@@ -1211,7 +1214,7 @@ a:focus-visible, button:focus-visible, summary:focus-visible, input:focus-visibl
     </nav>
   </details>
   <button id="theme-toggle" type="button" aria-label="Theme"></button>
-  <button id="inspector-toggle" aria-pressed="false" title="Hide the sidebar to focus on reading">
+  <button id="inspector-toggle" type="button" aria-controls="entity-inspector" aria-expanded="true" aria-pressed="false" title="Hide the sidebar to focus on reading">
     <span class="il-hide">hide sidebar</span>
     <span class="il-show">show sidebar</span>
   </button>
@@ -2067,11 +2070,39 @@ composerCopy.addEventListener('click', () => {
 });
 
 // ── INSTRUMENT: inspector show/hide (focus mode) ─────────────────────────────
-const inspectorToggle = document.getElementById('inspector-toggle');
-inspectorToggle.addEventListener('click', () => {
-  const hidden = document.body.classList.toggle('inspector-hidden');
-  inspectorToggle.setAttribute('aria-pressed', String(hidden));
-});
+/* shared:sidebar:begin */
+// Sidebar toggle: #inspector-toggle collapses/restores the sidebar via body.inspector-hidden
+// and persists per shape in localStorage (guarded for file:// and sandboxed pages).
+(function () {
+  const btn = document.getElementById('inspector-toggle');
+  if (!btn) return;
+  const shape = document.documentElement.dataset.shape || 'page';
+  const key = 'render-as-html.sidebar.' + (btn.dataset.sidebarKey || shape);
+  function read() {
+    try { return localStorage.getItem(key) === 'hidden'; } catch (e) { return false; }
+  }
+  function apply(hidden) {
+    document.body.classList.toggle('inspector-hidden', hidden);
+    btn.setAttribute('aria-pressed', String(hidden));
+    btn.setAttribute('aria-expanded', String(!hidden));
+    btn.title = hidden ? 'Show sidebar' : 'Hide sidebar';
+    if (!btn.querySelector('.il-hide') && !btn.querySelector('.il-show')) {
+      btn.textContent = hidden ? 'Show sidebar' : 'Hide sidebar';
+    }
+    window.dispatchEvent(new Event('resize'));
+  }
+  let hidden = read();
+  apply(hidden);
+  btn.addEventListener('click', () => {
+    hidden = !hidden;
+    try { localStorage.setItem(key, hidden ? 'hidden' : 'shown'); } catch (e) {}
+    apply(hidden);
+  });
+  window.addEventListener('storage', e => {
+    if (e.key === key || e.key === null) { hidden = read(); apply(hidden); }
+  });
+})();
+/* shared:sidebar:end */
 
 /* scaffold:js-controls:end */
 // ── INSTRUMENT: shared 3-way theme toggle (Auto / Light / Dark) ──────────────

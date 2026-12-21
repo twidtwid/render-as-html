@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-import { build, escape as esc, list, text } from './lib/build-shape.mjs';
+import { build, escape as esc, list, shared, text } from './lib/build-shape.mjs';
 import { filters, report } from './lib/interactive-report.mjs';
 
 build('developer', (spec, ctx) => {
@@ -36,10 +36,10 @@ build('developer', (spec, ctx) => {
   return report(spec, ctx, {
     layout: (head, foot) => `<div class="shell" data-report>
       <nav class="rail" aria-label="Files"><h2 class="rail-head">Files</h2>${rail.join('')}</nav>
-      <main class="main" id="main">${head}${filters(severity)}
-        <div class="review-layout"><section class="findings-section"><h2>Findings</h2>
+      <main class="main" id="main">${head}${filters(severity).replace('</div>', '<button id="inspector-toggle" type="button" aria-controls="findings-rail" aria-expanded="true" aria-pressed="false">Hide sidebar</button></div>')}
+        <div class="review-layout"><div>${files.join('')}</div><section class="findings-section" id="findings-rail"><h2>Findings</h2>
           <output id="matches"></output><div class="findings-grid">${findings.join('')}</div></section>
-          <div>${files.join('')}</div></div>${foot}
+          </div>${foot}
       </main></div>`,
     instruction: 'review the selected findings and suggest the smallest safe changes.',
     start: function ({ one, all, jump, filterRows }) {
@@ -58,5 +58,6 @@ build('developer', (spec, ctx) => {
       }
       return () => ({ ...filter(), target: one('[data-hit]')?.id });
     },
+    extraScript: shared('sidebar'),
   });
 });

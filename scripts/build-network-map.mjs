@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-import { escape, indexed, json, list, scaffold, text } from './lib/build-shape.mjs';
+import { escape, indexed, json, list, scaffold, shared, text } from './lib/build-shape.mjs';
 import { interactive, url } from './lib/interactive.mjs';
 
 function graph(nodes, edges, groups) {
@@ -168,15 +168,16 @@ interactive('network-map', (spec, {title, subtitle, image, parts, copy, fallback
       <div class="search-wrap"><input type="search" id="search-input" placeholder="Search nodes" aria-label="Search nodes"></div>
       <div class="chips" role="group" aria-label="Filter by group">
         ${['',...groups].map(g => `<button class="chip" data-group="${escape(g)}">${escape(g || 'All groups')}</button>`).join('')}
-      </div><button class="chip" id="clear">Clear</button><div class="chips">${theme}</div></header>
+      </div><button class="chip" id="clear">Clear</button><div class="chips"><button class="chip" id="inspector-toggle" type="button" aria-controls="rail" aria-expanded="true" aria-pressed="false">Hide sidebar</button>${theme}</div></header>
       <div class="layout"><main class="graph-area" id="main">
         ${image}<svg id="graph-svg" role="group" aria-label="Connection map"></svg>
         <p class="hint">${subtitle}</p><a class="inspect-link" href="#rail-detail">Inspect selected node ↓</a>
-      </main><aside class="rail"><div id="rail-detail" aria-live="polite"></div>
+      </main><aside class="rail" id="rail"><div id="rail-detail" aria-live="polite"></div>
         <div class="copy-prompt-wrap">${copy}${fallback}</div></aside></div>`,
     script:`${parts.svg}
 const NODE_W = 138, NODE_H = 42;
 ${topology.endpoint}
-(${graph})(${json(nodes)}, ${json(edges)}, ${json(groups)});`,
+(${graph})(${json(nodes)}, ${json(edges)}, ${json(groups)});
+${shared('sidebar')}`,
   };
 });

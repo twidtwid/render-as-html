@@ -246,6 +246,7 @@ body.inspector-hidden #inspector-toggle .il-show { display: inline; }
 }
 .prompt-fallback[hidden] { display: none; }
 
+@media (max-height: 500px) { .topbar { position: static; } }
 @media (prefers-reduced-motion: reduce) {
   html { scroll-behavior: auto; }
   *, *::before, *::after { transition: none !important; animation: none !important; }
@@ -267,9 +268,11 @@ body.inspector-hidden #inspector-toggle .il-show { display: inline; }
 /* scaffold:podcast-shared-css:end */
 /* scaffold:podcast-briefing-css:begin */
 /* Retain the preference, but hide the rail only while its toggle is available. */
-@media (min-width: 821px) {
+@media (max-width: 1180px) { #inspector-toggle { display: none; } }
+@media (min-width: 1181px) {
   body.inspector-hidden .col-inspector { display: none; }
 }
+@media (max-height: 500px) { .composer-jump { position: static; } }
 
 /* ── MASTHEAD: full width, above the reading grid ─────────────────────── */
 .masthead {
@@ -714,7 +717,7 @@ body.inspector-hidden #inspector-toggle .il-show { display: inline; }
       <a class="folder-tab" href="podcast-transcript.html">Transcript</a>
       <a class="folder-tab external listen" href="https://x.com/trq212/status/2052809885763747935" target="_blank" rel="noopener noreferrer">Source <span class="ext" aria-hidden="true">↗</span></a>
     </nav>
-    <button id="inspector-toggle" type="button" aria-pressed="false" title="Hide the entity inspector to focus on the briefing">
+    <button id="inspector-toggle" type="button" aria-controls="entity-inspector" aria-expanded="true" aria-pressed="false" title="Hide the entity inspector to focus on the briefing">
       <span class="il-hide">hide sidebar</span>
       <span class="il-show">show sidebar</span>
     </button>
@@ -869,7 +872,7 @@ body.inspector-hidden #inspector-toggle .il-show { display: inline; }
   </div>
 
   <!-- RIGHT INSPECTOR: entity inspector, host and guest bios, read next -->
-  <aside class="col-inspector" aria-label="Entity inspector">
+  <aside class="col-inspector" id="entity-inspector" aria-label="Entity inspector">
 
     <section class="card inspector-section">
       <div class="card-head">
@@ -1034,12 +1037,40 @@ function copyPrompt(button, action, state, request) {
 }
 /* scaffold:podcast-copy-js:end */
 
-// Hide-sidebar toggle (same v2.1.2 editorial pattern)
-const inspectorToggle = document.getElementById('inspector-toggle');
-inspectorToggle.addEventListener('click', () => {
-  const hidden = document.body.classList.toggle('inspector-hidden');
-  inspectorToggle.setAttribute('aria-pressed', String(hidden));
-});
+// Hide-sidebar toggle (shared persisted pattern)
+/* shared:sidebar:begin */
+// Sidebar toggle: #inspector-toggle collapses/restores the sidebar via body.inspector-hidden
+// and persists per shape in localStorage (guarded for file:// and sandboxed pages).
+(function () {
+  const btn = document.getElementById('inspector-toggle');
+  if (!btn) return;
+  const shape = document.documentElement.dataset.shape || 'page';
+  const key = 'render-as-html.sidebar.' + (btn.dataset.sidebarKey || shape);
+  function read() {
+    try { return localStorage.getItem(key) === 'hidden'; } catch (e) { return false; }
+  }
+  function apply(hidden) {
+    document.body.classList.toggle('inspector-hidden', hidden);
+    btn.setAttribute('aria-pressed', String(hidden));
+    btn.setAttribute('aria-expanded', String(!hidden));
+    btn.title = hidden ? 'Show sidebar' : 'Hide sidebar';
+    if (!btn.querySelector('.il-hide') && !btn.querySelector('.il-show')) {
+      btn.textContent = hidden ? 'Show sidebar' : 'Hide sidebar';
+    }
+    window.dispatchEvent(new Event('resize'));
+  }
+  let hidden = read();
+  apply(hidden);
+  btn.addEventListener('click', () => {
+    hidden = !hidden;
+    try { localStorage.setItem(key, hidden ? 'hidden' : 'shown'); } catch (e) {}
+    apply(hidden);
+  });
+  window.addEventListener('storage', e => {
+    if (e.key === key || e.key === null) { hidden = read(); apply(hidden); }
+  });
+})();
+/* shared:sidebar:end */
 
 /* scaffold:podcast-briefing-js:begin */
 document.querySelectorAll('.claim-card .copy-quote').forEach(button => button.addEventListener('click', () => {

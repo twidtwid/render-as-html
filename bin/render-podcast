@@ -167,7 +167,7 @@ def public_package(pkg, allow_sensitive: list[str] | tuple[str, ...] = ()):
 def chapter_map(pkg):
     turns = pkg.get("turns") or []
     indices = {t["id"]: i for i, t in enumerate(turns) if t.get("id")}
-    used = {"main", "episode-data", "theme-toggle", "inspector-toggle", "quote-out", "t-search", "t-count",
+    used = {"main", "episode-data", "theme-toggle", "inspector-toggle", "entity-inspector", "chapter-rail", "quote-out", "t-search", "t-count",
             "t-prev", "t-next", "t-clear", "t-speaker-clear"}
     chapters = []
     for pos, chapter in enumerate(pkg.get("chapters") or [], 1):
@@ -281,6 +281,42 @@ body.speaker-filtered .turn .speaker.continued { display: block; }
   .turn { break-inside: avoid; }
   .turn[hidden] { display: block; }
 }
+"""
+
+SIDEBAR_TOGGLE_JS = r"""
+/* shared:sidebar:begin */
+// Sidebar toggle: #inspector-toggle collapses/restores the sidebar via body.inspector-hidden
+// and persists per shape in localStorage (guarded for file:// and sandboxed pages).
+(function () {
+  const btn = document.getElementById('inspector-toggle');
+  if (!btn) return;
+  const shape = document.documentElement.dataset.shape || 'page';
+  const key = 'render-as-html.sidebar.' + (btn.dataset.sidebarKey || shape);
+  function read() {
+    try { return localStorage.getItem(key) === 'hidden'; } catch (e) { return false; }
+  }
+  function apply(hidden) {
+    document.body.classList.toggle('inspector-hidden', hidden);
+    btn.setAttribute('aria-pressed', String(hidden));
+    btn.setAttribute('aria-expanded', String(!hidden));
+    btn.title = hidden ? 'Show sidebar' : 'Hide sidebar';
+    if (!btn.querySelector('.il-hide') && !btn.querySelector('.il-show')) {
+      btn.textContent = hidden ? 'Show sidebar' : 'Hide sidebar';
+    }
+    window.dispatchEvent(new Event('resize'));
+  }
+  let hidden = read();
+  apply(hidden);
+  btn.addEventListener('click', () => {
+    hidden = !hidden;
+    try { localStorage.setItem(key, hidden ? 'hidden' : 'shown'); } catch (e) {}
+    apply(hidden);
+  });
+  window.addEventListener('storage', e => {
+    if (e.key === key || e.key === null) { hidden = read(); apply(hidden); }
+  });
+})();
+/* shared:sidebar:end */
 """
 
 THEME_HEAD_JS = r"""
@@ -1124,7 +1160,7 @@ def render_transcript(package_path: Path, pkg: dict | None = None, style_block: 
       <a class="folder-tab active" href="annotated-transcript.html" aria-current="page">Transcript</a>
       {source_tab}
     </nav>
-    <button id="inspector-toggle" type="button" aria-pressed="false" title="Hide the chapter rail to widen the reading column">
+    <button id="inspector-toggle" type="button" data-sidebar-key="podcast-transcript" aria-controls="chapter-rail" aria-expanded="true" aria-pressed="false" title="Hide the chapter rail to widen the reading column">
       <span class="il-hide">hide sidebar</span>
       <span class="il-show">show sidebar</span>
     </button>
@@ -1133,7 +1169,7 @@ def render_transcript(package_path: Path, pkg: dict | None = None, style_block: 
 </header>
 
 <div class="transcript-shell">
-  <aside class="chapter-rail" aria-label="Chapter navigation">
+  <aside class="chapter-rail" id="chapter-rail" aria-label="Chapter navigation">
     <p class="rail-title">Chapters</p>
     <ol>
       {"".join(rail_items)}
@@ -1156,13 +1192,7 @@ def render_transcript(package_path: Path, pkg: dict | None = None, style_block: 
 {COPY_JS}
 const ARTIFACT = 'annotated-transcript.html';
 {COPY_PROMPT_JS}
-const inspectorToggle = document.getElementById('inspector-toggle');
-if (inspectorToggle) {{
-  inspectorToggle.addEventListener('click', () => {{
-    const hidden = document.body.classList.toggle('inspector-hidden');
-    inspectorToggle.setAttribute('aria-pressed', String(hidden));
-  }});
-}}
+{SIDEBAR_TOGGLE_JS}
 {TRANSCRIPT_JS}
 {THEME_TOGGLE_JS}
 </script>
@@ -1300,7 +1330,7 @@ def render_briefing(package_path: Path, pkg: dict | None = None, style_block: st
       {transcript_tab}
       {source_tab}
     </nav>
-    <button id="inspector-toggle" type="button" aria-pressed="false" title="Hide the entity inspector to focus on the briefing">
+    <button id="inspector-toggle" type="button" aria-controls="entity-inspector" aria-expanded="true" aria-pressed="false" title="Hide the entity inspector to focus on the briefing">
       <span class="il-hide">hide sidebar</span>
       <span class="il-show">show sidebar</span>
     </button>
@@ -1351,7 +1381,7 @@ def render_briefing(package_path: Path, pkg: dict | None = None, style_block: st
   </div>
 
   <!-- RIGHT INSPECTOR: entity inspector, read next -->
-  <aside class="col-inspector" aria-label="Entity inspector">
+  <aside class="col-inspector" id="entity-inspector" aria-label="Entity inspector">
 
 {terms_html}
     <section class="card inspector-section">
@@ -1375,11 +1405,7 @@ def render_briefing(package_path: Path, pkg: dict | None = None, style_block: st
 {COPY_JS}
 const ARTIFACT = 'podcast-at-a-glance.html';
 {COPY_PROMPT_JS}
-const inspectorToggle = document.getElementById('inspector-toggle');
-inspectorToggle.addEventListener('click', () => {{
-  const hidden = document.body.classList.toggle('inspector-hidden');
-  inspectorToggle.setAttribute('aria-pressed', String(hidden));
-}});
+{SIDEBAR_TOGGLE_JS}
 {BRIEFING_JS}
 {THEME_TOGGLE_JS}
 </script>

@@ -140,7 +140,7 @@ function chartMarkup(chart, rows) {
   const select = chart.metrics ? `<label>Metric <select class="copy-btn" id="metric">
     ${metrics.map(m => `<option value="${m.key}">${escape(text(m.label))}</option>`).join('')}
   </select></label>` : '';
-  return `<aside class="panel">
+  return `<aside class="panel" id="charts-rail">
   <div class="panel-head"><strong>${escape(text(chart.title))}</strong></div>
   <div class="chips">${select}
     <label>Sort <select class="copy-btn" id="sortBy"><option value="value">Value</option>
@@ -229,6 +229,7 @@ build('dashboard', (spec, { name, title, image }) => {
       ${[...categories].map(([id, label]) => `<button class="chip-label" data-filter="${escape(id)}" aria-pressed="false">${escape(label)}</button>`).join('\n')}
       <button id="clear-chips">× clear</button>
     </div>
+    ${spec.barChart ? '<button class="copy-btn" id="inspector-toggle" type="button" aria-controls="charts-rail" aria-expanded="true" aria-pressed="false">Hide sidebar</button>' : ''}
     <button class="copy-btn" id="theme-toggle" aria-label="Theme">Theme</button>
     <button class="copy-btn" id="copy">Copy as prompt</button><span role="status" id="status"></span>
   </div>
@@ -249,6 +250,6 @@ build('dashboard', (spec, { name, title, image }) => {
   </div>
   <footer><span>${name}</span><span>${escape(spec.footerNote ?? '')}</span><span>${spec.date}</span></footer>
 </main>`,
-    script: [shared('search'), shared('escape-rx'), bindPrompt, `(${dashboard})();`].join('\n'),
+    script: [shared('search'), shared('escape-rx'), bindPrompt, `(${dashboard})();`, shared('sidebar')].join('\n'),
   };
 });

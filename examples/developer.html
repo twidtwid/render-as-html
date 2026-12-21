@@ -649,7 +649,20 @@ tr.del .diff-sign { color: var(--critical-bd); }
 .annotation-bubble, .finding-head, .finding-foot { flex-wrap: wrap; }
 .annotation-bubble > span:last-child { flex: 1 1 240px; overflow-wrap: anywhere; }
 .finding-title, .finding-body, .finding-loc { overflow-wrap: anywhere; }
+#inspector-toggle {
+  display: none;
+  font-family: var(--font-mono);
+  font-size: 11px;
+  color: var(--ink-soft);
+  background: var(--paper-card);
+  border: 1px solid var(--rule);
+  border-radius: 4px;
+  padding: 4px 10px;
+  cursor: pointer;
+}
+#inspector-toggle:hover { border-color: var(--accent); color: var(--accent); }
 @media (min-width: 1520px) {
+  #inspector-toggle { display: inline-flex; align-items: center; }
   .review-layout {
     display: grid;
     grid-template-columns: minmax(0, 1fr) minmax(380px, 34%);
@@ -657,6 +670,8 @@ tr.del .diff-sign { color: var(--critical-bd); }
     align-items: start;
   }
   .findings-section { margin: 0; }
+  body.inspector-hidden .review-layout { grid-template-columns: minmax(0, 1fr); }
+  body.inspector-hidden .findings-section { display: none; }
 }
 @media (min-width: 1720px) {
   .review-layout { gap: 40px; }
@@ -820,6 +835,7 @@ a:focus-visible, button:focus-visible, input:focus-visible, textarea:focus-visib
         <span class="sev-pill nit">Nit</span> 2
       </div>
       <span style="margin-left:auto; font-size:12px; color:var(--ok); font-weight:600;">All resolved before merge</span>
+      <button id="inspector-toggle" type="button" aria-controls="findings-rail" aria-expanded="true" aria-pressed="false">Hide sidebar</button>
     </div>
 
     <div class="review-layout">
@@ -973,7 +989,7 @@ a:focus-visible, button:focus-visible, input:focus-visible, textarea:focus-visib
          Findings cards
     ═══════════════════════════════════════════════ -->
       </div><!-- /diffs -->
-      <div class="findings-section">
+      <div class="findings-section" id="findings-rail">
       <div class="section-anchor">
         <h2>All findings</h2>
       </div>
@@ -1148,6 +1164,39 @@ function activateRail(el) {
   window.addEventListener('scroll', onScroll, { passive: true });
   onScroll();
 })();
+/* shared:sidebar:begin */
+// Sidebar toggle: #inspector-toggle collapses/restores the sidebar via body.inspector-hidden
+// and persists per shape in localStorage (guarded for file:// and sandboxed pages).
+(function () {
+  const btn = document.getElementById('inspector-toggle');
+  if (!btn) return;
+  const shape = document.documentElement.dataset.shape || 'page';
+  const key = 'render-as-html.sidebar.' + (btn.dataset.sidebarKey || shape);
+  function read() {
+    try { return localStorage.getItem(key) === 'hidden'; } catch (e) { return false; }
+  }
+  function apply(hidden) {
+    document.body.classList.toggle('inspector-hidden', hidden);
+    btn.setAttribute('aria-pressed', String(hidden));
+    btn.setAttribute('aria-expanded', String(!hidden));
+    btn.title = hidden ? 'Show sidebar' : 'Hide sidebar';
+    if (!btn.querySelector('.il-hide') && !btn.querySelector('.il-show')) {
+      btn.textContent = hidden ? 'Show sidebar' : 'Hide sidebar';
+    }
+    window.dispatchEvent(new Event('resize'));
+  }
+  let hidden = read();
+  apply(hidden);
+  btn.addEventListener('click', () => {
+    hidden = !hidden;
+    try { localStorage.setItem(key, hidden ? 'hidden' : 'shown'); } catch (e) {}
+    apply(hidden);
+  });
+  window.addEventListener('storage', e => {
+    if (e.key === key || e.key === null) { hidden = read(); apply(hidden); }
+  });
+})();
+/* shared:sidebar:end */
 
 // ── Click-to-copy individual findings ──
 function copyFinding(btn, num) {
