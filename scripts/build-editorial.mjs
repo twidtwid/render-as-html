@@ -156,7 +156,27 @@ build('editorial', (spec, { name, title, image, parts }) => {
       }).join('\n')}
     </ul></div>` : '';
 
-  const terms = [...entities].map(([key, e]) => [key, [e.label]]);
+  const surnameCounts = new Map();
+  for (const e of entities.values()) {
+    if (dotClass(e.category) !== 'people') continue;
+    const words = e.label.trim().split(/\s+/);
+    if (words.length >= 2 && words[words.length - 1].length >= 4) {
+      const k = words[words.length - 1].toLowerCase();
+      surnameCounts.set(k, (surnameCounts.get(k) ?? 0) + 1);
+    }
+  }
+  const terms = [...entities].map(([key, e]) => {
+    const listTerms = [e.label];
+    if (Array.isArray(e.aliases)) {
+      for (const alias of e.aliases) listTerms.push(text(alias));
+    }
+    if (dotClass(e.category) === 'people') {
+      const words = e.label.trim().split(/\s+/);
+      const last = words.length >= 2 ? words[words.length - 1] : '';
+      if (last.length >= 4 && surnameCounts.get(last.toLowerCase()) === 1) listTerms.push(last);
+    }
+    return [key, [...new Set(listTerms)]];
+  });
   const anchors = sections.map(s => ({ id: 'section-' + s.id, navId: 'nav-' + s.id }));
   return {
     body: `<a class="skip-link" href="#top">Skip to main content</a>

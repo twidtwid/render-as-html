@@ -299,3 +299,65 @@ def test_editorial_source_header_sidebar_links_read_next_and_scannable_cards(tmp
     assert "<blockquote class=\"pull-quote\"><p>The reading room stayed full until the 7:45 bus.</p><cite>Branch lead</cite></blockquote>" in html
     assert "</script><script>alert(1)</script>" not in html
     assert "&lt;/script&gt;&lt;script&gt;alert(1)&lt;/script&gt;" in html
+
+
+@browser
+def test_editorial_sidebar_section_jump_highlights_mentions_in_chrome(tmp_path):
+    spec = fixture("editorial")
+    spec["entities"] = [
+        {"id": "jensen-huang", "name": "Jensen Huang", "category": "People", "aliases": ["J. Huang"]},
+        {"id": "alice-huang", "name": "Alice Huang", "category": "People"},
+        {"id": "rush-doshi", "name": "Rush Doshi", "category": "People"},
+    ]
+    spec["sections"] = [
+        {
+            "id": "hearing",
+            "title": "The hearing",
+            "claim": "Jensen Huang testified while Alice Huang was cited",
+            "bullets": ["Opening remarks: J. Huang denied wrongdoing."],
+            "entities": ["jensen-huang", "alice-huang"],
+            "sources": ["log"],
+        },
+        {
+            "id": "controls-debate",
+            "title": "Leverage vs. self-reliance",
+            "claim": "Doshi challenged the dependence theory",
+            "bullets": ["Rebuttal: Doshi argued controls protect crown jewels."],
+            "entities": ["rush-doshi"],
+            "sources": ["schedule"],
+        },
+    ]
+    target = tmp_path / "mentions.html"
+    node("scripts/build-editorial.mjs", "-", target, stdin=json.dumps(spec))
+    probe = """<script>
+      (() => {
+        const check = (ok, msg) => { if (!ok) throw Error(msg); };
+        const paper = getComputedStyle(document.body).backgroundColor;
+        const jump = document.querySelector('.entity-row[data-entity-key="rush-doshi"] .entity-jumps a[href="#section-controls-debate"]');
+        check(jump, 'missing #section-controls-debate jump link');
+        jump.click();
+        const allMarks = [...document.querySelectorAll('mark.entity-highlight')];
+        const sec = document.getElementById('section-controls-debate').closest('article');
+        const secMarks = [...sec.querySelectorAll('mark.entity-highlight')];
+        check(allMarks.length >= 2 && secMarks.length >= 2, 'expected surname highlights inside #section-controls-debate');
+        const current = sec.querySelector('mark.entity-highlight.current');
+        check(current, 'expected current highlight inside target section');
+        const bg = getComputedStyle(current).backgroundColor;
+        check(bg && bg !== 'rgba(0, 0, 0, 0)' && bg !== 'transparent' && bg !== paper, 'highlight bg must contrast with paper');
+        // Clicking the same jump again clears highlights
+        jump.click();
+        check(document.querySelectorAll('mark.entity-highlight').length === 0, 'second click must clear highlights');
+        // Explicit alias works without shared-surname collision
+        const jJump = document.querySelector('.entity-row[data-entity-key="jensen-huang"] .entity-jumps a[href="#section-hearing"]');
+        jJump.click();
+        const jTexts = [...document.querySelectorAll('mark.entity-highlight')].map(m => m.textContent);
+        check(jTexts.includes('Jensen Huang') && jTexts.includes('J. Huang'), 'expected label + alias highlights');
+        check(!jTexts.includes('Huang'), 'shared surname must not collide onto Alice Huang');
+        // Escape clears cleanly
+        document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+        check(document.querySelectorAll('mark.entity-highlight').length === 0, 'Escape must clear highlights');
+      })();
+    </script>"""
+    page = tmp_path / "probe.html"
+    page.write_text(target.read_text().replace("</body>", probe + "</body>"))
+    node("scripts/phone-check.mjs", page, "--sizes", "1440x900,375x812", "--json")
