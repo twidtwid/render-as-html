@@ -59,7 +59,8 @@ a:hover { text-decoration-thickness: 2px; }
 /* top bar: sticky on taller screens, carries theme toggle + mobile contents */
 .topbar { position:sticky; top:0; z-index:20; background:var(--paper); border-bottom:1px solid var(--rule);
   display:flex; align-items:center; gap:.6rem; padding:.45rem 1rem; font:13px/1.3 var(--font-sans); }
-@media (max-height: 500px) { .topbar { position: static; } }
+/* Keep the absolute Contents menu anchored to the bar when it scrolls away. */
+@media (max-height: 500px) { .topbar { position: static; contain: layout; } }
 .topbar .brand { font-family:var(--font-mono); font-size:12px; color:var(--muted); white-space:nowrap; overflow:hidden; text-overflow:ellipsis; flex:1; min-width:0; }
 .topbar .brand b { color:var(--accent); font-weight:700; }
 .btn { font:600 13px/1 var(--font-sans); padding:.5rem .7rem; min-height:34px; border:1px solid var(--rule); background:var(--paper-card); color:var(--ink); cursor:pointer; border-radius:4px; }
