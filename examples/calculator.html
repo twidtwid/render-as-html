@@ -29,6 +29,7 @@
 /* shared:theme-head:end */
 </script>
 <style>
+/* scaffold:css:begin */
   :root {
     --paper:#faf6ef; --paper-tint:#f3ede1; --paper-card:#fbf7f0;
     --ink:#1a1815; --ink-soft:#4a443c; --muted:#736d62;
@@ -55,6 +56,10 @@
       --ok:#5cae6f; --warn:#c79a4a; --note:#6f9fd0;
   }
   * { box-sizing:border-box; }
+/* scaffold:media:begin */
+  .svg-bar { display: block; width: 100%; max-width: 560px; height: auto; margin-inline: auto; }
+  body { overflow-wrap: anywhere; }
+/* scaffold:media:end */
   body { margin:0; background:var(--paper); color:var(--ink); font:15px/1.5 var(--font-sans); font-variant-numeric:tabular-nums; }
   :root[data-theme="dark"] { color-scheme:dark; }
   .wrap { width:min(clamp(1200px, 94vw, 2040px), 94%); margin:auto; }
@@ -156,6 +161,7 @@
     .panel { padding:8px; }
     input[type="number"] { border:0; }
   }
+/* scaffold:css:end */
 </style>
 </head>
 <body>
@@ -312,6 +318,7 @@ function drawWaterfall() {
     categories.map((name,i) => name + ' ' + currency(result.costs[i])).join(', ') +
     '. Total ' + currency(result.monthly) + '.');
   chart.replaceChildren();
+/* scaffold:mark:begin */
   function mark(tag, attrs, text) {
     const el = document.createElementNS(chart.namespaceURI, tag);
     for (const [key,value] of Object.entries(attrs)) el.setAttribute(key, value);
@@ -319,6 +326,7 @@ function drawWaterfall() {
     chart.append(el);
     return el;
   }
+/* scaffold:mark:end */
   const y = value => floor - value/result.monthly * (floor-32);
   mark('line',{x1:0,x2:width,y1:floor,y2:floor,class:'axis'});
   let sum = 0;

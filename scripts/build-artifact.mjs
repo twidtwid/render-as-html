@@ -4,7 +4,8 @@ import path from 'node:path';
 import { parseArgs } from 'node:util';
 
 const shapes = ['dashboard', 'document', 'editorial', 'comparison',
-  'timeline', 'runbook', 'triage-board', 'developer', 'execution-log'];
+  'timeline', 'runbook', 'triage-board', 'developer', 'execution-log',
+  'network-map', 'calculator', 'itinerary', 'deck-review', 'visual-compare'];
 const usage = 'usage: node scripts/build-artifact.mjs --shape ' + shapes.join('|') +
   ' [--validate] [--inject-og] [--published] [--sizes WxH,...] [--longform] [--allow-sensitive KIND] [--no-illo] spec.json|- new.html';
 

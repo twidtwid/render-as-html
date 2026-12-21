@@ -48,7 +48,7 @@ export function indexed(items, label, key = 'id') {
   return map;
 }
 
-function hero(spec, src) {
+function hero(spec, src, validateImage) {
   if (!spec.heroImage) return '';
   let uri = text(spec.heroImage);
   if (!/^data:image\/(?:jpeg|png|webp|gif);base64,[A-Za-z0-9+/]+={0,2}$/i.test(uri)) {
@@ -58,10 +58,11 @@ function hero(spec, src) {
       throw Error('Expected a JPEG file');
     uri = 'data:image/jpeg;base64,' + bytes.toString('base64');
   }
+  if (validateImage) validateImage(uri);
   return `<img class="svg-bar" src="${uri}" alt="${escape(spec.heroAlt ?? '')}">`;
 }
 
-export function build(shape, render) {
+export function build(shape, render, validateImage) {
   try {
     const [src, dest, extra] = process.argv.slice(2);
     if (!dest || extra !== undefined) throw Error(`usage: node scripts/build-${shape}.mjs spec.json new.html`);
@@ -77,7 +78,7 @@ export function build(shape, render) {
     const description = escape(text(spec.description ?? spec.dek ?? spec.subtitle ?? spec.title));
     const [head, toggle] = shared('theme').split('// theme:toggle\n');
     const parts = scaffold(shape);
-    const { body, css = '', script } = render(spec, { name, title, image: hero(spec, src), parts });
+    const { body, css = '', script } = render(spec, { name, title, image: hero(spec, src, validateImage), parts });
     install(target, `<!doctype html>
 <html lang="en" data-shape="${shape}">
 <head>

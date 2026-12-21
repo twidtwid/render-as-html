@@ -12,6 +12,7 @@
 <meta property="og:site_name" content="render-as-html">
 <meta name="twitter:card" content="summary">
 <style>
+/* scaffold:css:begin */
 :root {
   --paper:      #faf6ef;
   --paper-tint: #f3ede1;
@@ -38,7 +39,7 @@
 }
 
 @media (prefers-color-scheme: dark) {
-  :root {
+  :root:not([data-theme="light"]) {
     --paper:      #1a1815;
     --paper-tint: #221f1a;
     --paper-card: #211e19;
@@ -91,7 +92,7 @@ body {
   color: var(--ink);
   letter-spacing: -0.01em;
   margin-right: 8px;
-  white-space: nowrap;
+  overflow-wrap: anywhere;
 }
 
 .search-wrap {
@@ -100,7 +101,7 @@ body {
 }
 .search-wrap input {
   font-family: var(--font-sans);
-  font-size: 13px;
+  font-size: 16px;
   padding: 5px 28px 5px 10px;
   border: 1px solid var(--rule);
   border-radius: 6px;
@@ -109,6 +110,7 @@ body {
   width: 180px;
   outline: none;
 }
+.search-wrap input::placeholder { color: var(--muted); }
 .search-wrap input:focus { border-color: var(--accent); }
 .search-clear {
   position: absolute;
@@ -140,7 +142,7 @@ body {
   cursor: pointer;
   background: var(--paper-tint);
   color: var(--ink-soft);
-  transition: opacity 0.15s, background 0.15s;
+  transition: opacity 0.15s;
   user-select: none;
   letter-spacing: 0.03em;
   text-transform: uppercase;
@@ -167,6 +169,11 @@ body {
 }
 .chip-clear.visible { display: inline-block; }
 
+#theme-toggle { display: inline-flex; align-items: center; gap: 6px; }
+.chip[aria-pressed="true"]:not([data-cluster]) { background: var(--ink); color: var(--paper); }
+.rail a { color: var(--accent); }
+.rail .edge-item { background: var(--paper-card); border: 1px solid var(--rule); text-align: left; }
+.rail .edge-item:hover { border-color: var(--accent); }
 /* ─── Body layout ─────────────────────────── */
 .layout {
   display: grid;
@@ -288,7 +295,7 @@ body {
 .copy-prompt-btn:hover { background: var(--paper-tint); }
 #prompt-output {
   font-family: var(--font-mono);
-  font-size: 11px;
+  font-size: 16px;
   color: var(--ink);
   background: var(--paper);
   border: 1px solid var(--rule);
@@ -319,7 +326,7 @@ body {
 }
 .edge-path {
   fill: none;
-  stroke: var(--rule);
+  stroke: var(--muted);
   stroke-width: 1.5;
   transition: opacity 0.2s, stroke 0.15s, stroke-width 0.15s;
   cursor: default;
@@ -481,6 +488,7 @@ a:focus-visible, button:focus-visible, input:focus-visible, textarea:focus-visib
   .edge-label { opacity: 1 !important; }
   .rail { position: static !important; max-height: none !important; overflow: visible !important; border-left: none !important; }
 }
+/* scaffold:css:end */
 </style>
 </head>
 <body>
@@ -751,6 +759,7 @@ let svgW = 0, svgH = 0;
 
 // ─── UTILITIES ───────────────────────────────────────
 const byId = id => document.getElementById(id);
+/* scaffold:svg:begin */
 const svgNS = 'http://www.w3.org/2000/svg';
 
 function makeSvgEl(tag, attrs = {}) {
@@ -759,6 +768,7 @@ function makeSvgEl(tag, attrs = {}) {
   return el;
 }
 
+/* scaffold:svg:end */
 // On small screens keep the broad bands of the original map, but reserve
 // enough space for each node, its label and its keyboard focus ring.
 const compactPositions = new Map();
