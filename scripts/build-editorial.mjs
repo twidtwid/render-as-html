@@ -46,6 +46,13 @@ function select(id, title, options) {
   </select>`;
 }
 
+function dotClass(category) {
+  const c = String(category ?? '').toLowerCase();
+  if (/people|person|author|figure|leader|official|exec/.test(c)) return 'people';
+  if (/tool|product|chip|hardware|system|tech|model|platform/.test(c)) return 'tools';
+  return 'concepts';
+}
+
 build('editorial', (spec, { name, title, image, parts }) => {
   const entities = references(spec.entities, 'entity');
   const sources = references(spec.sources, 'source');
@@ -60,17 +67,41 @@ build('editorial', (spec, { name, title, image, parts }) => {
   const rx = pattern && new RegExp('(?<![\\p{L}\\p{N}])(' + pattern + ')(?![\\p{L}\\p{N}])', 'gu');
   const prose = value => rx ? text(value).split(rx).map((part, i) => i % 2
     ? link(named.find(e => e.label === part).url, part) : escape(part)).join('') : escape(text(value));
+  const leadIn = value => {
+    const raw = text(value);
+    const m = raw.match(/^([^:—]{2,70}?)(:\s+|\s+—\s+)(.+)$/s);
+    if (!m || /^https?$/i.test(m[1].trim())) return prose(raw);
+    return `<strong>${prose(m[1])}</strong>${escape(m[2])}${prose(m[3])}`;
+  };
 
+  const entitySections = new Map();
+  const sourceSections = new Map();
   const articles = sections.map(s => {
-    const paragraphs = list(s.paragraphs ?? [s.body], 'paragraphs');
+    const paragraphs = s.paragraphs ? list(s.paragraphs, 'paragraphs') : s.body ? [text(s.body)] : [];
+    const bullets = s.bullets ? list(s.bullets, 'bullets') : [];
+    if (!paragraphs.length && !bullets.length) throw Error('Missing paragraphs or bullets');
     const tags = s.entities ?? [];
     const refs = s.sources ?? [];
-    for (const id of tags) if (!entities.has(id)) throw Error('Unknown entity');
+    for (const id of tags) {
+      if (!entities.has(id)) throw Error('Unknown entity');
+      if (!entitySections.has(id)) entitySections.set(id, []);
+      entitySections.get(id).push(s);
+    }
     const evidence = refs.map(id => {
       const item = sources.get(id);
       if (!item) throw Error('Unknown source');
-      return item.url ? link(item.url, item.label) : escape(item.label) + ' (no link supplied)';
+      if (!sourceSections.has(id)) sourceSections.set(id, []);
+      sourceSections.get(id).push(s);
+      return item.url ? link(item.url, item.label) : escape(item.label);
     });
+    let quoteHtml = '';
+    if (s.quote) {
+      const qText = typeof s.quote === 'string' ? text(s.quote) : text(s.quote.text);
+      const qAttr = typeof s.quote === 'object' && s.quote.attribution
+        ? `<cite>${escape(text(s.quote.attribution))}</cite>` : '';
+      quoteHtml = `<blockquote class="pull-quote"><p>${prose(qText)}</p>${qAttr}</blockquote>`;
+    }
+    const evidenceParts = [s.evidence ? escape(s.evidence) : '', evidence.join(' · ')].filter(Boolean);
     return `<article data-entities="${tags.join(' ')}" data-sources="${refs.join(' ')}">
       <div class="section-heading" id="section-${s.id}">
         <h2>${escape(s.title)}</h2>
@@ -79,19 +110,52 @@ build('editorial', (spec, { name, title, image, parts }) => {
       <div class="claim-card" data-claim-id="${s.id}">
         <h3>${prose(s.claim ?? s.title)}</h3>
         ${paragraphs.map(p => `<p>${prose(p)}</p>`).join('\n')}
-        <div class="evidence"><strong>Evidence</strong> ${escape(s.evidence ?? '')} ${evidence.join(' · ') || 'No source link supplied.'}</div>
+        ${bullets.length ? `<ul class="claim-bullets">${bullets.map(b => `<li>${leadIn(b)}</li>`).join('\n')}</ul>` : ''}
+        ${quoteHtml}
+        ${evidenceParts.length ? `<div class="evidence"><strong>Evidence</strong> ${evidenceParts.join(' · ')}</div>` : ''}
       </div>
     </article>`;
   });
+
+  const linkedSources = [...sources.values()].filter(s => s.url);
+  const citedSources = [...sources.values()].filter(s => !s.url);
+  const publication = spec.publication ?? spec.sourceName;
+  const author = spec.author;
+  const sourceUrl = spec.sourceUrl ?? linkedSources[0]?.url;
+  const kickerHtml = publication
+    ? `${sourceUrl ? link(sourceUrl, text(publication)) : escape(text(publication))} · ${spec.date}`
+    : spec.date;
+  const bylineParts = [];
+  if (author) bylineParts.push(`By ${escape(text(author))}`);
+  if (sourceUrl) bylineParts.push(link(sourceUrl, 'Read original ↗'));
+  const bylineHtml = bylineParts.length ? `<p class="source-byline">${bylineParts.join(' · ')}</p>` : '';
+
   const groups = Map.groupBy(entities.values(), e => e.category ?? 'Entities');
   const inspector = [...groups].map(([category, entries]) =>
     `<div class="inspector-section"><h3>${escape(category)}</h3>
-      ${entries.map(e => `<div class="entity-row" data-entity-key="${e.id}" tabindex="0" role="button" title="Highlight mentions">
-        <span class="cat-dot concepts" aria-hidden="true"></span>
-        <div class="entity-body"><div class="entity-name">${escape(e.label)}</div>
-        <div class="entity-note">${escape(e.note ?? '')}</div></div>
-      </div>${e.url ? link(e.url, 'Visit ' + e.label + ' ↗') : ''}`).join('\n')}
+      ${entries.map(e => {
+        const refs = entitySections.get(e.id) ?? [];
+        const jumps = refs.length ? `<div class="entity-jumps">${refs.map(
+          s => `<a href="#section-${s.id}">${escape(text(s.title))}</a>`).join('')}</div>` : '';
+        return `<div class="entity-row" data-entity-key="${e.id}" tabindex="0" role="button" title="Highlight mentions">
+        <span class="cat-dot ${dotClass(category)}" aria-hidden="true"></span>
+        <div class="entity-body"><div class="entity-name">${e.url ? link(e.url, e.label + ' ↗') : escape(e.label)}</div>
+        ${e.note ? `<div class="entity-note">${escape(e.note)}</div>` : ''}${jumps}</div>
+      </div>`;
+      }).join('\n')}
     </div>`).join('\n');
+  const readNextHtml = linkedSources.length ? `<div class="read-next"><h3>Read next</h3><ul class="read-next-list">
+      ${linkedSources.map(s => `<li>${link(s.url, s.label + ' ↗')}${s.note ? `<span class="rn-label">${escape(text(s.note))}</span>` : ''}</li>`).join('\n')}
+    </ul></div>` : '';
+  const citedHtml = citedSources.length ? `<div class="inspector-section"><h3>Cited in piece</h3><ul class="cited-list">
+      ${citedSources.map(s => {
+        const first = sourceSections.get(s.id)?.[0];
+        const titleHtml = first ? `<a href="#section-${first.id}">${escape(s.label)}</a>` : escape(s.label);
+        const noteText = s.note ? text(s.note) : (first ? `In: ${text(first.title)}` : '');
+        return `<li>${titleHtml}${noteText ? `<span class="rn-label">${escape(noteText)}</span>` : ''}</li>`;
+      }).join('\n')}
+    </ul></div>` : '';
+
   const terms = [...entities].map(([key, e]) => [key, [e.label]]);
   const anchors = sections.map(s => ({ id: 'section-' + s.id, navId: 'nav-' + s.id }));
   return {
@@ -113,8 +177,9 @@ build('editorial', (spec, { name, title, image, parts }) => {
 </div>
 <div class="studio">
   <aside class="rail-left" aria-label="Article navigation">
-    <p class="kicker">${spec.date}</p>
+    <p class="kicker">${kickerHtml}</p>
     <h1 class="rail-title"><a href="#top">${title}</a></h1>
+    ${bylineHtml}
     <div class="about-card"><p>${escape(text(spec.dek))}</p></div>
     <nav class="section-nav" aria-label="Sections"><h3>Sections</h3>${links(false)}</nav>
   </aside>
@@ -123,7 +188,7 @@ build('editorial', (spec, { name, title, image, parts }) => {
     <p class="thesis">${prose(spec.thesis)}</p>
     <div class="takeaways"><h2>Takeaways</h2>
       ${list(spec.takeaways, 'takeaways').map((t, i) => `<div class="takeaway-item">
-        <span class="takeaway-num">${i + 1}</span><div class="takeaway-text">${prose(t)}</div></div>`).join('\n')}
+        <span class="takeaway-num">${i + 1}</span><div class="takeaway-text">${leadIn(t)}</div></div>`).join('\n')}
     </div>
     <div class="composer-strip">
       ${select('entity', 'entities', entities)} ${select('source', 'sources', sources)}
@@ -141,10 +206,9 @@ build('editorial', (spec, { name, title, image, parts }) => {
     </section>
   </div></main>
   <aside class="rail-right" aria-label="Entities and sources">
+    ${readNextHtml}
     ${inspector}
-    ${sources.size ? `<div class="read-next"><h3>Read next</h3><ul class="read-next-list">
-      ${[...sources.values()].map(s => `<li>${s.url ? link(s.url, s.label) : escape(s.label)}</li>`).join('\n')}
-    </ul></div>` : ''}
+    ${citedHtml}
   </aside>
 </div>
 <footer><span class="ft-path">${name}</span><span class="ft-ts">${spec.date}</span></footer>`,

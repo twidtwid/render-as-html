@@ -5,15 +5,25 @@ import { parseArgs } from 'node:util';
 
 const shapes = ['dashboard', 'document', 'editorial', 'comparison'];
 const usage = 'usage: node scripts/build-artifact.mjs --shape ' + shapes.join('|') +
-  ' [--validate] [--inject-og] [--published] [--no-illo] spec.json|- new.html';
+  ' [--validate] [--inject-og] [--published] [--sizes WxH,...] [--longform] [--allow-sensitive KIND] [--no-illo] spec.json|- new.html';
 
 try {
   const { values, positionals } = parseArgs({ allowPositionals: true, options: {
     shape: { type: 'string' }, validate: { type: 'boolean' }, 'inject-og': { type: 'boolean' },
-    published: { type: 'boolean' }, 'no-illo': { type: 'boolean' }, help: { type: 'boolean' },
+    published: { type: 'boolean' }, sizes: { type: 'string' }, longform: { type: 'boolean' },
+    'allow-sensitive': { type: 'string', multiple: true },
+    'no-illo': { type: 'boolean' }, help: { type: 'boolean' },
   } });
   if (values.help) { console.log(usage); process.exit(0); }
   if (!shapes.includes(values.shape) || positionals.length !== 2) throw Error(usage);
+  const inject = values['inject-og'] || values.published;
+  const runValidate = values.validate || inject;
+  const allowSensitive = values['allow-sensitive'] ?? [];
+  if (!runValidate && (values.sizes !== undefined || values.longform || allowSensitive.length)) {
+    throw Error('--sizes, --longform and --allow-sensitive require --validate, --inject-og or --published');
+  }
+  if (values.sizes !== undefined && (!values.sizes.trim() || values.sizes.startsWith('-'))) throw Error(usage);
+  if (allowSensitive.some(kind => !kind.trim() || kind.startsWith('-'))) throw Error(usage);
   const [src, dest] = positionals;
   if (values['no-illo']) process.env.RENDER_AS_HTML_ILLO = '0';
   const start = performance.now();
@@ -21,11 +31,12 @@ try {
   await import(`./build-${values.shape}.mjs`);
   if (process.exitCode) process.exit(process.exitCode);
   const built = performance.now();
-  const inject = values['inject-og'] || values.published;
-  if (values.validate || inject) {
-    const args = ['--sizes', '1440x900,375x812,594x368'];
+  if (runValidate) {
+    const args = ['--sizes', values.sizes ?? '1440x900,375x812,594x368'];
     if (inject) args.push('--inject-og');
     if (values.published) args.push('--published');
+    if (values.longform) args.push('--longform');
+    for (const kind of allowSensitive) args.push('--allow-sensitive', kind);
     process.argv.splice(2, Infinity, ...args, path.resolve(dest));
     await import('./validate.mjs');
     if (process.exitCode) process.exit(process.exitCode);
