@@ -4,7 +4,7 @@ import fs from 'node:fs';
 import { checkDirectory, install, readRegular } from './lib/local-files.mjs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { execFileSync } from 'node:child_process';
+import { scaffold } from './lib/build-shape.mjs';
 
 function escape(value) {
   if (typeof value !== 'string' || !value.trim()) throw Error('Expected nonempty text');
@@ -120,8 +120,7 @@ function render(spec, name) {
 </section>`;
   });
 
-  const extractor = fileURLToPath(new URL('./extract-scaffold.mjs', import.meta.url));
-  const { parts } = JSON.parse(execFileSync(process.execPath, [extractor, 'document', '--json']));
+  const parts = scaffold('document');
   const css = replaceOnce(parts.css, parts['demo-css'], '');
   const stamped = replaceOnce(parts['js-head'], "'document.html'", JSON.stringify(name));
   const script = replaceOnce(stamped, "'2026-05-18T12:00:00'", "'" + date + "T12:00:00'");
@@ -236,7 +235,7 @@ try {
   const [src, dest, extra] = process.argv.slice(2);
   if (!dest || extra) throw Error('usage: node scripts/build-document.mjs spec.json new.html');
   const target = checkDirectory(dest);
-  const page = render(JSON.parse(readRegular(src, 'utf8')), path.basename(dest));
+  const page = render(JSON.parse(src === '-' ? fs.readFileSync(0, 'utf8') : readRegular(src, 'utf8')), path.basename(dest));
   install(target, page);
 } catch (error) {
   console.error('build-document: ' + error.message);

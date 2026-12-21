@@ -113,14 +113,41 @@ Collect edits into a precise instruction targeting the delivered HTML, not a sid
 Gold: `examples/<id>.html`. Read `references/shapes/<id>.md` first for `editorial`, `execution-log`, `deck-review`, `podcast`, `last30days`.
 <!-- generated:shapes:end -->
 
-**Choose the shortest applicable path.** Read the listed shape reference if present. For an update, read and edit the delivered HTML directly, consulting only relevant example regions as needed. Never regenerate over hand edits.
+**Choose the shortest applicable path.** Use the fast path for structured inputs. For custom work read the selected gold example, its reference if present, and only the primitives you implement. For updates edit the delivered HTML directly. Never regenerate over hand edits.
 
-For new files, run from the skill directory with absolute input/output paths. Use a fresh candidate directory. Builders read their own templates; skip full example reads.
+## Fast Path (target <10s)
 
-- Podcast package: `uv run python bin/render-podcast episode.package.json -o draft/`. Keep both siblings. For sharing generate a separate `--public` pair, review both, and inject both cards.
-- Finished research: `uv run python scripts/build-last30days.py spec.json draft/brief.html`.
-- Prose with section search, linked contents, evidence and section prompts: `node scripts/build-document.mjs spec.json draft/review.html`. See `tests/fixtures/document.json`: title, description, date (YYYY-MM-DD), sections with permanent lowercase slug id, title, paragraphs (text array), optional evidence (text). No markup. Use custom HTML for richer interactions, linked sources or other missing dimensions.
-- Custom builds: read the selected gold example and only the primitives you implement. Do not invent shapes.
+For new structured reports, Claude, Codex, Gemini and OpenCode should always start with a deterministic builder. Skip example reads and one-off generators. Run from the skill directory with a fresh output path. Use the HTML directly for later edits.
+
+```sh
+node scripts/build-artifact.mjs --shape dashboard --validate --inject-og --published spec.json draft/report.html
+```
+
+Replace `dashboard` with `document`, `editorial` or `comparison`. Use `-` for stdin. This prints millisecond timings and output paths. It runs local checks only. Omit `--published` for private content. Omit all three flags for HTML alone. Start enabled hero artwork alongside JSON preparation. For a quick internal draft, omit `heroImage` and use `--no-illo`. Skip serial illustration retries.
+
+Each value below is a complete input for its named shape. Use plain text, real dates, unique stable string IDs and HTTP(S) links.
+
+```json
+{
+  "dashboard": {"title":"Weekly plays","date":"2026-06-12","subtitle":"Studio clips","description":"Explore clips.",
+    "kpis":[{"label":"Plays","value":120,"detail":"Seven days"}],"categories":["Print"],
+    "columns":[{"key":"clip","label":"Clip","isLink":true},{"key":"plays","label":"Plays","align":"right","isMono":true,"sortable":true}],
+    "rows":[{"id":"a","category":"Print","url":"https://example.org/a","clip":"Ink","plays":120,"likes":42,"note":""}],
+    "barChart":{"title":"Reach","items":[{"id":"a","label":"Ink","value":120}],
+      "metrics":[{"key":"plays","label":"Plays"},{"key":"likes","label":"Likes","suffix":" likes"}]}},
+  "editorial": {"title":"Later hours","date":"2026-06-12","dek":"The trial","thesis":"Visits grew.","takeaways":["Extend hours."],
+    "entities":[{"id":"e","name":"East"}],"sources":[{"id":"s","label":"Log","url":"https://example.org/log"}],
+    "sections":[{"id":"visits","title":"Evenings","claim":"Visits doubled","body":"East counted 40.","entities":["e"],"sources":["s"]}]},
+  "comparison": {"title":"Choose a room","date":"2026-06-12","subtitle":"Hourly rent","options":["Hall","Loft"],
+    "criteria":[{"id":"rent","label":"Rent","weight":3,"direction":"lower"}],"scores":{"rent":[80,55]},"verdict":"Loft costs less."},
+  "document": {"title":"Workshop plan","description":"Room selection","date":"2026-06-12",
+    "sections":[{"id":"room","title":"Room","paragraphs":["Book the loft."],"evidence":"Rent is lower."}]}
+}
+```
+
+Direct entry points are `scripts/build-dashboard.mjs`, `scripts/build-editorial.mjs`, `scripts/build-comparison.mjs` and `scripts/build-document.mjs`. Pass `spec.json new.html` to each. Dashboard and editorial accept `heroImage` as a JPEG path relative to the spec or a raster data URI. See [builder details](README.md#structured-first-renders) and `tests/fixtures/<shape>.json`.
+
+For completed research use `uv run python scripts/build-last30days.py spec.json draft/brief.html`. For podcast packages use `uv run python bin/render-podcast episode.package.json -o draft/`. Keep both siblings. Generate and review a separate `--public` pair before sharing. For either builder use `node scripts/validate.mjs --inject-og` with the output HTML and add `--published` for sharing.
 
 ## Sub-patterns (within shapes, not standalone shapes)
 
@@ -221,14 +248,8 @@ Dark (via prefers-color-scheme):
 2. State reader task, registered shape ID, evidence, necessary primitives (possibly none) and how the design clears the bar. Set `data-shape` on `<html>`.
 3. Build the candidate separately with the intended basename. Inline CSS and vanilla JS. Reuse, don't retype or minify. Never slice examples by line number. Use `node scripts/extract-scaffold.mjs <shape> --json` for scaffolded shapes (`document` exposes full parts and `ARTIFACT_PATH`; `dashboard` exposes `css` and `js-clipboard` — set `ARTIFACT` to the safely quoted basename).
 4. Apply only the delta. Preserve unrelated edits, controls and permanent IDs. HTML-escape reader text. Review headlines, dimensions, flattening and the copy loop. At 375px require no body overflow, local scroll for wide content and fields ≥16px. For ≥5,000 source words require ≥30KB.
-5. **Validate trusted candidates before replacement:** `node <this-skill-dir>/scripts/validate.mjs --against prior/review.html [--sizes 375x812,594x368] [--screenshot out.png] candidate/review.html` (omit `--against prior/review.html` for new files; add `--longform` for ≥5,000-word sources; `--allow-dropped-key KEY` for intentional storage renames). This runs static checks (including dead `#anchor`, `data-shape`, `localStorage` key, and focus-outline guards) then one batched Chrome pass across all candidates and sizes. For a podcast, pass the briefing; the transcript and its matching prior are included. Same-file baselines including symlinks and hard links fail; independent identical copies pass. Fix failures and review warnings. Reopen the candidate, verify controls, state and actual prompt targets. Replace only after validation and only if the original still matches the prior.
-6. **Publish (when asked) — og:image is part of the contract.** Generate the social card, then validate in published mode (which *requires* og:image):
-   ```bash
-   node <this-skill-dir>/bin/og-card.mjs <output.html> --inject      # writes <stem>.og.png, injects og:image/twitter:image=<stem>.og.png, twitter:card=summary_large_image
-   node <this-skill-dir>/scripts/validate.mjs --published <output.html>
-   # Publish only via a host preserving all required siblings and links.
-   ```
-   Then verify the public URLs, sibling links and served images. The source keeps `<stem>.og.png`, which is what resolves on the tailnet portal.
+5. **Validate trusted candidates before replacement** (skip duplicate runs after the fast path). For publication include the flags in step 6 on this same command. Use `node <this-skill-dir>/scripts/validate.mjs --against prior/review.html [--sizes 375x812,594x368] [--screenshot out.png] candidate/review.html` (omit `--against prior/review.html` for new files; add `--longform` for ≥5,000-word sources; `--allow-dropped-key KEY` for intentional storage renames). This runs static checks (including dead `#anchor`, `data-shape`, `localStorage` key, and focus-outline guards) then one batched Chrome pass across all candidates and sizes. For a podcast, pass the briefing; the transcript and its matching prior are included. Same-file baselines including symlinks and hard links fail; independent identical copies pass. Fix failures and review warnings. Reopen the candidate, verify controls, state and actual prompt targets. Replace only after validation and only if the original still matches the prior.
+6. **Publish when asked.** Always use one Chromium run for card capture and validation, `node scripts/validate.mjs --inject-og --published <output.html>`. It checks 1440×900, 375×812 and 594×368 by default and writes sibling `<stem>.og.png` plus metadata. Keep required siblings and links together. Verify hosted URLs and served images.
 7. **`open` the file** in the browser when the environment allows it.
 8. **Report back:** path, size, HTML-native features, and (if published) the public URL.
 

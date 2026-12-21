@@ -207,7 +207,7 @@ async function* messages(stream) {
 
 // Rows are pushed to `results` as they finish, so the caller can still report
 // them when a later case fails.
-async function runCases(child, url, cases, capture, results) {
+async function runCases(child, url, cases, capture, results, prepare) {
   const replies = messages(child.stdio[4]);
   const queued = [];
   let id = 0, sessionId;
@@ -239,6 +239,24 @@ async function runCases(child, url, cases, capture, results) {
     await receive(message => message.sessionId === sessionId && message.method === 'Page.loadEventFired');
   })(), START_TIMEOUT_MS, 'Chrome timed out');
 
+  // Card frames are generated, static markup. Finish them and the publication
+  // preflight before loading any candidate scripts in this same Chrome session.
+  async function frame(args, label) {
+    const { exceptionDetails, result } = await send('Runtime.evaluate', {
+      expression: '(' + inFrame + ')(' + measure + ', ...' + JSON.stringify(args) + ')',
+      awaitPromise: true, returnByValue: true,
+    });
+    if (exceptionDetails) throw Error(label + ': ' + (exceptionDetails.exception?.description || exceptionDetails.text));
+    return result.value;
+  }
+  if (prepare) await prepare(async route => {
+    const card = await frame([route, 1200, 630, false, 0], 'Card');
+    if (card.errors.length) throw Error('Card failed to load');
+    const clip = { x: 0, y: 0, width: 1200, height: 630, scale: 1 };
+    const { data } = await send('Page.captureScreenshot', { format: 'png', captureBeyondViewport: true, clip });
+    return Buffer.from(data, 'base64');
+  });
+
   const origin = new URL(url).origin;
   const limit = caseTimeout();
   for (const { file, route, width, height } of cases) {
@@ -248,12 +266,7 @@ async function runCases(child, url, cases, capture, results) {
       // Every case shares one origin. Start each with no cookies, databases or caches.
       await send('Network.clearBrowserCookies');
       await send('Storage.clearDataForOrigin', { origin, storageTypes: 'cookies,indexeddb,cache_storage,service_workers' });
-      const { exceptionDetails, result } = await send('Runtime.evaluate', {
-        expression: '(' + inFrame + ')(' + measure + ', ...' + JSON.stringify(args) + ')',
-        awaitPromise: true, returnByValue: true,
-      });
-      if (exceptionDetails) throw Error(file + ': ' + (exceptionDetails.exception?.description || exceptionDetails.text));
-      const value = result.value;
+      const value = await frame(args, file);
       if (shot) {
         const scale = Math.max(1, 500 / width);
         const clip = { x: 0, y: 0, width: Math.max(500, width),
@@ -273,7 +286,7 @@ async function runCases(child, url, cases, capture, results) {
 
 // `report` receives the measured rows before the screenshot is installed, so a
 // refused screenshot cannot hide them.
-async function batch(chrome, pages, cases, shot, prior, report) {
+async function batch(chrome, pages, cases, shot, prior, report, prepare) {
   const profile = fs.mkdtempSync(path.join(os.tmpdir(), 'phone-check-'));
   const capture = shot && path.join(profile, 'capture.png');
   // Keep local reports private even from unrelated clients on the same host.
@@ -286,6 +299,14 @@ async function batch(chrome, pages, cases, shot, prior, report) {
     res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store', 'Referrer-Policy': 'no-referrer' });
     res.end(page);
   });
+  function prepareFrames(captureCard) {
+    return prepare(profile, html => {
+      const route = 'card-' + randomUUID();
+      pages.set('/' + route, instrument(html));
+      return within(captureCard(route), caseTimeout(), 'Card capture timed out')
+        .finally(() => pages.delete('/' + route));
+    });
+  }
   let child, closed;
   const results = [];
   const release = onStop(() => {
@@ -303,7 +324,7 @@ async function batch(chrome, pages, cases, shot, prior, report) {
     const spawnErr = new Promise((_, reject) => child.once('error', reject));
     try {
       await Promise.race([
-        runCases(child, url, cases, capture, results),
+        runCases(child, url, cases, capture, results, prepare && prepareFrames),
         spawnErr,
         closed.then(() => { throw Error('Chrome exited before reporting'); }),
         once(child.stdio[3], 'error').then(([error]) => {
@@ -364,8 +385,8 @@ function options(args) {
   return { files, sizes, shot: values.get('--screenshot'), asJson: values.has('--json') };
 }
 
-async function main() {
-  const { files, sizes, shot, asJson } = options(process.argv.slice(2));
+export async function checkPages(argv, { snapshots, prepare } = {}) {
+  const { files, sizes, shot, asJson } = options(argv);
   const pages = new Map([['/', '<!doctype html><meta charset="utf-8"><body style="margin:0">']]);
   const cases = [];
   const output = shot && checkDirectory(shot);
@@ -378,7 +399,7 @@ async function main() {
     const dir = path.dirname(target);
     if (!dirs.has(dir)) dirs.set(dir, dirs.size);
     const route = dirs.get(dir) + '/' + encodeURIComponent(path.basename(target));
-    pages.set('/' + route, instrument(readRegular(target, 'utf8')));
+    pages.set('/' + route, instrument(snapshots?.get(file) ?? readRegular(target, 'utf8')));
     for (const [width, height] of sizes) cases.push({ file, route, width, height });
   }
   const chrome = findChrome();
@@ -389,7 +410,7 @@ async function main() {
     if (!results.every(row => row.pass)) process.exitCode = 1;
   };
   try {
-    await batch(chrome, pages, cases, output, prior, show);
+    await batch(chrome, pages, cases, output, prior, show, prepare);
   } catch (error) {
     // Text mode keeps the rows that were measured before a later case failed.
     if (!asJson) for (const row of error.rows || []) printRow(row, cases.length > 1);
@@ -409,7 +430,7 @@ function printRow(result, multiple) {
   for (const c of result.smallControls) console.log('  ✗ form control under 16px (' + c.fontSize + ') zooms the page on iOS: ' + c.el);
 }
 
-if (isMain) await main().catch(error => {
+if (isMain) await checkPages(process.argv.slice(2)).catch(error => {
   console.error('phone-check: ' + error.message);
   process.exitCode = 2;
 });

@@ -1,0 +1,21 @@
+{
+  "title": "Which room fits the next workshop?",
+  "subtitle": "A larger room adds seats but takes longer to reach.",
+  "date": "2026-06-12",
+  "options": [
+    {"id":"north","label":"North hall"},
+    {"id":"loft","label":"Loft"},
+    {"id":"annex","label":"Annex"}
+  ],
+  "criteria": [
+    {"id":"capacity","label":"Capacity","weight":4,"unit":"seats","direction":"higher"},
+    {"id":"walk","label":"Walk from station","weight":3,"unit":"min","direction":"lower"},
+    {"id":"cost","label":"Hourly rent","weight":2,"unit":"$","direction":"lower"}
+  ],
+  "scores": {
+    "capacity":{"north":60,"loft":30,"annex":40},
+    "walk":{"north":10,"loft":4,"annex":12},
+    "cost":{"north":80,"loft":55,"annex":70}
+  },
+  "verdict":"Choose the loft for a small group arriving by train. North hall can seat twice as many."
+}

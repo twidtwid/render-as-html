@@ -1,0 +1,40 @@
+{
+  "title": "Workshop clips keep viewers watching",
+  "subtitle": "Short tutorials led this week’s sample of studio videos.",
+  "description": "Explore six studio clips, compare watch time and flag clips for a follow-up.",
+  "date": "2026-06-12",
+  "kpis": [
+    {"label":"Plays","value":"12,100","detail":"Across six clips"},
+    {"label":"Top clip","value":"4,000","detail":"Letterpress"},
+    {"label":"Median plays","value":"1,750"},
+    {"label":"Top completion","value":"82%"}
+  ],
+  "categories": ["Print","Ceramics","Textiles"],
+  "barChart": {
+    "title":"Plays by clip","subtitle":"First seven days",
+    "metrics":[{"key":"value","label":"Plays"},{"key":"likes","label":"Likes","suffix":" likes"}],
+    "items":[
+      {"id":"wheel","label":"Centering clay","value":2500,"displayValue":"2.5k","category":"Ceramics"},
+      {"id":"press","label":"Letterpress","value":4000,"displayValue":"4k","category":"Print"},
+      {"id":"loom","label":"Floor loom","value":2000,"displayValue":"2k","category":"Textiles"},
+      {"id":"ink","label":"Mixing inks","value":1500,"displayValue":"1.5k","category":"Print"},
+      {"id":"glaze","label":"Kiln opening","value":1200,"displayValue":"1.2k","category":"Ceramics"},
+      {"id":"dye","label":"Indigo bath","value":900,"category":"Textiles"}
+    ]
+  },
+  "columns":[
+    {"key":"clip","label":"Clip","sortable":true,"isLink":true},
+    {"key":"category","label":"Studio","sortable":true},
+    {"key":"plays","label":"Plays","align":"right","isMono":true,"sortable":true},
+    {"key":"completion","label":"Completion","align":"right","sortable":true}
+  ],
+  "rows":[
+    {"id":"press","likes":560,"category":"Print","clip":"Letterpress","url":"https://example.org/press","plays":4000,"completion":"82%","note":"Check the opening shot."},
+    {"id":"wheel","likes":720,"category":"Ceramics","clip":"Centering clay","url":"https://example.org/wheel","plays":2500,"completion":"73%"},
+    {"id":"loom","likes":300,"category":"Textiles","clip":"Floor loom","url":"https://example.org/loom","plays":2000,"completion":"58%"},
+    {"id":"ink","likes":240,"category":"Print","clip":"Mixing inks","url":"https://example.org/ink","plays":1500,"completion":"69%"},
+    {"id":"glaze","likes":160,"category":"Ceramics","clip":"Kiln opening","url":"https://example.org/glaze","plays":1200,"completion":"61%"},
+    {"id":"dye","likes":75,"category":"Textiles","clip":"Indigo bath","url":"https://example.org/dye","plays":900,"completion":"42%"}
+  ],
+  "footerNote":"Sample data from the studio archive."
+}

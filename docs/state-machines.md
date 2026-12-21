@@ -10,6 +10,12 @@
 
 ---
 
+## Structured first renders and combined validation
+
+- **M2**. The four JSON builders read a regular file or stdin. They render in memory and install exclusively at a new basename. A failed one-command validation leaves the first render for repair.
+- **M4–M5**. With `--inject-og`, preflight all original paths and baselines before launch. Snapshot inputs, generate static cards in the disposable browser and check complete 1200×630 PNGs. Lint the exact prospective HTML with its staged siblings before executing candidate scripts. Reuse the same session for each requested viewport with the usual storage reset, settle interval, timeouts and stop handling. Recheck input digests and file identity before installation. A failed check leaves HTML and cards untouched. Each install is atomic per file. An interrupted series of installs can leave a partial set. Rerun validation with injection before sharing.
+- **M6–M7**. Use the shared theme and clipboard helpers. A dashboard filter leaves totals and the complete note and bookmark snapshot intact. Weight changes invalidate prior comparison prompts, including pending writes. Editorial feedback includes filtered claims. Regression coverage lives in `tests/test_fast_builders.py` and `tests/fast-builders-browser.js`.
+
 ## Prioritized Root-Cause Issue Groups (Confirmed Findings)
 
 Grouped by root cause rather than symptom, sorted by impact (L1 privacy/data loss → L2 stuck/leaked work → L3 wrong user/operator state → L4 cosmetic/self-healing):

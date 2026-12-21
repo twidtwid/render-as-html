@@ -12,6 +12,7 @@
 <meta property="og:site_name" content="render-as-html">
 <meta name="twitter:card" content="summary">
 <style>
+/* scaffold:css:begin */
 :root {
   --paper:       #faf6ef;
   --paper-tint:  #f3ede1;
@@ -38,7 +39,7 @@
   --font-serif: "Charter", "Iowan Old Style", Palatino, Georgia, serif;
 }
 @media (prefers-color-scheme: dark) {
-  :root {
+  :root:not([data-theme="light"]) {
     --paper: #1a1815; --paper-tint: #221f1a; --paper-card: #211e19;
     --ink: #f0eee8; --ink-soft: #c9c3b6; --muted: #9a948a;
     --rule: #38332b; --rule-soft: #2c2820;
@@ -50,6 +51,7 @@
 *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
 html { font-size: 15px; }
 body {
+  overflow-wrap: anywhere;
   background: var(--paper);
   color: var(--ink);
   font-family: var(--font-sans);
@@ -122,9 +124,10 @@ body {
 }
 .btn:hover { background: var(--paper-tint); color: var(--ink); }
 .btn-accent { border-color: var(--accent); color: var(--accent); }
-.btn-accent:hover { background: var(--accent); color: #fff; }
+.btn-accent:hover { background: var(--accent); color: var(--paper); }
 
 /* ── Page header ── */
+/* scaffold:header:begin */
 .page-header {
   padding: 28px 0 16px;
 }
@@ -153,6 +156,7 @@ h1 {
   border-top: 2px solid var(--accent);
 }
 
+/* scaffold:header:end */
 /* ── Winner banner ── */
 .winner-banner {
   display: flex;
@@ -223,6 +227,7 @@ tbody tr:hover td { background: var(--paper-tint); }
   min-width: 72px;
   text-align: center;
 }
+input[type="range"] { width:100%; min-width:0; height:32px; margin:0; font-size:16px; cursor:pointer; accent-color:var(--accent); }
 .weight-input {
   width: 52px;
   padding: 3px 6px;
@@ -463,8 +468,8 @@ td.agg-winner {
 
 /* ── iOS / mobile hardening ─────────────────────────────────────── */
 /* 2. Prevent iOS focus-zoom: keep form controls ≥16px on phones */
-@media (max-width: 960px), (any-pointer: coarse) {
-  input, textarea, select, .weight-input {
+@media screen {
+  input, textarea, select, .weight-input, #prompt-output {
     font-size: 16px !important;
   }
 }
@@ -533,6 +538,7 @@ a:focus-visible, button:focus-visible, input:focus-visible, textarea:focus-visib
   .score-bar-wrap { width: 32px; }
   .winner-banner, tr { break-inside: avoid; }
 }
+/* scaffold:css:end */
 </style>
 </head>
 <body>

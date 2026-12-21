@@ -10,11 +10,11 @@ import { pair } from './lib/publication.mjs';
 import { resolveConfig } from './config.mjs';
 import { attrValue } from './lib/html-checks.mjs';
 
-const usage = 'usage: node scripts/validate.mjs [--against prior.html] [--allow-dropped-id ID] [--allow-dropped-key KEY] [--sizes 375x812,594x368] [--screenshot out.png] [--allow-sensitive KIND] [--longform] [--published] candidate.html [more.html ...]';
+const usage = 'usage: node scripts/validate.mjs [--against prior.html] [--allow-dropped-id ID] [--allow-dropped-key KEY] [--sizes 375x812,594x368] [--screenshot out.png] [--allow-sensitive KIND] [--longform] [--published] [--inject-og] candidate.html [more.html ...]';
 const files = new Set();
 const flags = [];
 const phone = [];
-let screenshot, sizes;
+let screenshot, sizes, inject = false;
 const args = process.argv.slice(2);
 let prior;
 function invalid() {
@@ -25,6 +25,7 @@ while (args.length) {
   const arg = args.shift();
   if (arg === '--help') { console.log(usage); process.exit(0); }
   if (arg === '--published' || arg === '--longform') flags.push(arg);
+  else if (arg === '--inject-og') inject = true;
   else if (arg === '--screenshot' || arg === '--sizes') {
     if (!args[0] || args[0].startsWith('--')) invalid();
     if (arg === '--screenshot') {
@@ -98,12 +99,12 @@ function unchanged() {
 
 // A signal goes to the running step, which removes its own Chrome and profile.
 // validate exits only after that step has ended.
-let current, stopped = 0;
+let current, stopped = 0, inBrowser = false;
 for (const [signal, code] of [['SIGINT', 130], ['SIGTERM', 143]]) {
   process.on(signal, () => {
     stopped ||= code;
     if (current) current.kill(signal);
-    else process.exit(stopped);
+    else if (!inBrowser) process.exit(stopped);
   });
 }
 function run(script, args) {
@@ -119,13 +120,31 @@ function run(script, args) {
     });
   });
 }
+// Check the original paths first (including --against identity). The card
+// path then lints the final bytes with the actual PNG before executing them.
+const preflight = inject ? flags.filter(flag => flag !== '--published') : flags;
 if (prior) {
   for (const file of files) {
-    await run('lint-artifact.mjs', [...flags, '--against', baselineFor(file), file]);
+    await run('lint-artifact.mjs', [...preflight, '--against', baselineFor(file), file]);
   }
-} else await run('lint-artifact.mjs', [...flags, ...files]);
-await run('phone-check.mjs', [...files, ...phone]);
-unchanged();
+} else await run('lint-artifact.mjs', [...preflight, ...files]);
+if (inject) {
+  const { validateWithCards } = await import('./lib/validate-og.mjs');
+  if (!sizes) phone.push('--sizes', '1440x900,375x812,594x368');
+  inBrowser = true; // checkPages owns signal cleanup until Chrome exits.
+  try {
+    const reserved = [...inputs].map(checkDirectory);
+    if (screenshot) reserved.push(screenshot);
+    await validateWithCards(files, flags, phone, reserved, unchanged);
+  } catch (error) {
+    console.error('validate: ' + error.message);
+    process.exitCode = error.status ?? 2;
+  }
+  if (stopped || process.exitCode) process.exit(stopped || process.exitCode);
+} else {
+  await run('phone-check.mjs', [...files, ...phone]);
+  unchanged();
+}
 
 // Non-blocking reminder when illo is enabled in user config/env and a reading/hybrid
 // artifact has no embedded raster hero illustration yet.

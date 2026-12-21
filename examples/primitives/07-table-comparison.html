@@ -43,6 +43,7 @@
   .tile-head { display: flex; justify-content: space-between; align-items: baseline; border-bottom: 1px solid var(--rule-soft); padding: 4px 4px 10px; margin-bottom: 6px; gap: 12px; }
   .tile-title { font-weight: 700; font-size: 13px; color: var(--ink); }
   .tile-meta { font-family: var(--font-mono); font-size: 11px; color: var(--muted); font-variant-numeric: tabular-nums; }
+/* scaffold:matrix:begin */
   table { width: 100%; border-collapse: collapse; }
   th, td { padding: 8px 10px; vertical-align: middle; }
   thead th { text-align: center; font-size: 13px; color: var(--ink); font-weight: 700; border-bottom: 1px solid var(--rule); background: var(--paper-card); }
@@ -52,14 +53,14 @@
   tbody tr { border-bottom: 1px solid var(--rule-soft); }
   tbody tr:hover { background: var(--paper-tint); }
   .crit-name { font-size: 13px; color: var(--ink); font-weight: 500; }
-  .crit-name .dir { font-family: var(--font-mono); font-size: 10px; color: var(--muted); margin-left: 6px; letter-spacing: 0.04em; text-transform: uppercase; }
+  .crit-name .dir { font-family: var(--font-mono); font-size: 10px; color: var(--ink-soft); margin-left: 6px; letter-spacing: 0.04em; text-transform: uppercase; }
   .weight-stepper { display: inline-flex; align-items: stretch; border: 1px solid var(--rule); border-radius: 3px; background: var(--paper); overflow: hidden; }
-  .step-btn { all: unset; cursor: pointer; width: 22px; display: flex; align-items: center; justify-content: center; font-family: var(--font-mono); font-size: 14px; font-weight: 700; color: var(--ink-soft); background: var(--paper); user-select: none; }
+  .step-btn { all: unset; cursor: pointer; width: 32px; display: flex; align-items: center; justify-content: center; font-family: var(--font-mono); font-size: 14px; font-weight: 700; color: var(--ink-soft); background: var(--paper); user-select: none; }
   .step-btn:hover { background: var(--paper-tint); color: var(--accent); }
   .step-btn:active { background: var(--accent); color: var(--paper); }
   .step-btn[disabled] { color: var(--rule); cursor: not-allowed; background: var(--paper); }
   .step-btn[disabled]:hover { background: var(--paper); color: var(--rule); }
-  .weight-input { width: 28px; font: inherit; font-family: var(--font-mono); font-size: 13px; text-align: center; background: var(--paper); color: var(--ink); border: 0; border-left: 1px solid var(--rule); border-right: 1px solid var(--rule); padding: 4px 0; font-variant-numeric: tabular-nums; -moz-appearance: textfield; }
+  .weight-input { width: 42px; font: inherit; font-family: var(--font-mono); font-size: 13px; text-align: center; background: var(--paper); color: var(--ink); border: 0; border-left: 1px solid var(--rule); border-right: 1px solid var(--rule); padding: 4px 0; font-variant-numeric: tabular-nums; -moz-appearance: textfield; }
   .weight-input::-webkit-outer-spin-button, .weight-input::-webkit-inner-spin-button { -webkit-appearance: none; margin: 0; }
   .weight-input:focus { background: var(--paper-tint); }
   .weight-input.zero { color: var(--muted); }
@@ -69,13 +70,14 @@
   .cell .bar { display: block; margin: 4px auto 0; width: 70%; height: 4px; background: var(--rule-soft); border-radius: 2px; overflow: hidden; }
   .cell .bar-fill { display: block; height: 100%; border-radius: 2px; transition: width 0.2s, background-color 0.2s; }
   .cell:not(.winner) .star { display: none; }
-  .cell .star { position: absolute; top: 4px; right: 4px; color: var(--accent-2); font-size: 12px; }
+  .cell .star { position: absolute; top: 4px; right: 4px; color: var(--accent); font-size: 12px; }
   tfoot td { background: var(--paper-tint); border-top: 2px solid var(--rule); font-family: var(--font-mono); font-variant-numeric: tabular-nums; padding: 12px 10px; }
-  tfoot .agg-label { text-align: right; color: var(--muted); font-size: 11px; text-transform: uppercase; letter-spacing: 0.06em; font-weight: 600; }
+  tfoot .agg-label { text-align: right; color: var(--ink-soft); font-size: 11px; text-transform: uppercase; letter-spacing: 0.06em; font-weight: 600; }
   tfoot .agg-val { text-align: center; font-size: 18px; font-weight: 700; color: var(--ink); }
   tfoot .agg-val.winner { color: var(--accent); }
-  tfoot .agg-val .rank { display: block; font-size: 10px; color: var(--muted); font-weight: 600; letter-spacing: 0.06em; text-transform: uppercase; margin-top: 4px; }
+  tfoot .agg-val .rank { display: block; font-size: 10px; color: var(--ink-soft); font-weight: 600; letter-spacing: 0.06em; text-transform: uppercase; margin-top: 4px; }
   tfoot .agg-val.winner .rank { color: var(--accent); }
+/* scaffold:matrix:end */
   .rec { margin-top: 14px; display: flex; justify-content: space-between; align-items: center; padding: 10px 14px; background: var(--paper-tint); border: 1px solid var(--rule-soft); border-radius: 4px; font-size: 12px; }
   .rec .text { color: var(--ink-soft); }
   .rec .text strong { color: var(--ink); }
@@ -169,6 +171,7 @@ function stateJSON(state) {
     { name:'Cost (1M vec/mo)',    unit:'$',    dir:'lower',  raw:[70,       18,       12],       weight:5 },
     { name:'Migration risk',      unit:'/10',  dir:'lower',  raw:[6,        4,        3],        weight:2 },
   ];
+/* scaffold:normalize:begin */
   function normalize(crit) {
     const finite = crit.raw.filter(v => Number.isFinite(v));
     const lo = Math.min(...finite), hi = Math.max(...finite);
@@ -181,6 +184,7 @@ function stateJSON(state) {
   }
   function scoreColor(s) { if (s<4) return 'var(--accent)'; if (s<7) return 'var(--accent-2)'; return 'var(--ok)'; }
   function formatRaw(v, unit) { if (v===Infinity) return '∞'; if (unit==='$') return '$'+v; if (unit==='/10') return v+'/10'; return v+' '+unit; }
+/* scaffold:normalize:end */
   function render() {
     const tbody = document.getElementById('tbody');
     tbody.innerHTML = '';
@@ -232,6 +236,7 @@ function stateJSON(state) {
     });
     recompute();
   }
+/* scaffold:score:begin */
   function recompute() {
     const totals = items.map(()=>0);
     let totalWeight = 0;
@@ -255,6 +260,7 @@ function stateJSON(state) {
     document.getElementById('recName').textContent = !totalWeight ? 'No active weights'
       : (leaders.length > 1 ? 'Tie: ' : '') + leaders.join(', ');
   }
+/* scaffold:score:end */
   const copyBtn = document.getElementById('copyBtn');
   const promptOut = document.getElementById('promptOut');
   copyBtn.addEventListener('click', () => {
