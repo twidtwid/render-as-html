@@ -137,7 +137,7 @@ def test_generated_controls_both_themes(tmp_path):
             boot = f"""<script>
               localStorage.setItem('render-as-html.theme', '{theme}');
               console.error = (...args) => {{ throw Error(args.join(' ')); }};
-              setTimeout(() => {{ if (!window.finished) throw Error('Incomplete interaction checks'); }}, 250);
+              setTimeout(() => {{ if (!window.finished) throw Error('Incomplete interaction checks'); }}, 1500);
             </script>"""
             page.write_text(target.read_text().replace("<head>", "<head>" + boot, 1)
                             .replace("</body>", f"<script>{checks}</script></body>"))

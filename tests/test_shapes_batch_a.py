@@ -63,6 +63,7 @@ def test_reject_unsafe_sources_before_write(tmp_path, shape):
     ("timeline", ("eras", 0, "events", 0, "date"), "2026-02-30"),
     ("timeline", ("eras", 0, "events", 0, "url"), "data:text/html,unsafe"),
     ("runbook", ("steps", 1, "commands"), [None]),
+    ("runbook", ("steps", 1, "commands"), "echo nope"),
     ("triage-board", ("columns",), []),
     ("triage-board", ("cards", 1, "id"), "shelter"),
     ("triage-board", ("cards", 0, "column"), "missing"),
