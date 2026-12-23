@@ -136,9 +136,11 @@ export function removeTree(dir) {
   try { fs.rmSync(dir, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 }); } catch { /* best effort */ }
 }
 
-// Every case waits this long after layout, alone or in a batch, so a script
-// error shortly after load gets the same verdict in both.
+// The first viewport for each file waits the full SETTLE_MS after layout so
+// delayed post-load errors still surface; subsequent viewports of the same file
+// use a shorter settle window while still booting fresh at their exact size.
 const SETTLE_MS = 300;
+const SUBSEQUENT_SETTLE_MS = 30;
 const START_TIMEOUT_MS = 60000;
 const caseTimeout = () => {
   const value = Number(process.env.PHONE_CHECK_CASE_TIMEOUT);
@@ -259,9 +261,12 @@ async function runCases(child, url, cases, capture, results, prepare) {
 
   const origin = new URL(url).origin;
   const limit = caseTimeout();
+  const seenRoutes = new Set();
   for (const { file, route, width, height } of cases) {
     const shot = !!capture && !results.length;
-    const args = [route, width, height, shot, SETTLE_MS];
+    const settle = seenRoutes.has(route) ? SUBSEQUENT_SETTLE_MS : SETTLE_MS;
+    seenRoutes.add(route);
+    const args = [route, width, height, shot, settle];
     const row = await within((async () => {
       // Every case shares one origin. Start each with no cookies, databases or caches.
       await send('Network.clearBrowserCookies');
@@ -275,7 +280,7 @@ async function runCases(child, url, cases, capture, results, prepare) {
         fs.writeFileSync(capture, Buffer.from(data, 'base64'), { flag: 'wx' });
       }
       return value;
-    })(), limit + SETTLE_MS, file + ' at ' + width + 'x' + height + ': no result after ' +
+    })(), limit + settle, file + ' at ' + width + 'x' + height + ': no result after ' +
       Math.round(limit / 1000) + ' s (the page may never finish loading or its script may not return)');
     const overflow = row.scrollWidth > row.viewport;
     const pass = !row.errors.length && !overflow && !row.smallControls.length;

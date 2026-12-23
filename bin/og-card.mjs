@@ -181,20 +181,37 @@ function extractEmbeddedRaster(html, episodeData) {
     if (src.length > 4000) {
       return {
         src,
-        caption: truncateWords(episodeData.illo.caption || '', 126),
+        caption: truncateWords(episodeData.illo.caption || '', 96),
         credit: truncateWords(episodeData.illo.credit || '', 36),
       };
     }
   }
   // 2. Otherwise look for a substantial inline data:image raster <img> in body markup.
+  //    Prefer an enclosing <figure>'s <figcaption> over <img alt> for the visible card caption.
   const body = html.replace(/<script\b[^>]*>[\s\S]*?<\/script>/gi, '');
+  for (const fig of body.matchAll(/<figure\b[^>]*>([\s\S]*?)<\/figure>/gi)) {
+    const inner = fig[1];
+    for (const m of inner.matchAll(/<img\b[^>]*>/gi)) {
+      const tag = m[0];
+      const src = safeRasterDataUri(attrValue(tag, 'src'));
+      if (src.length > 4000) {
+        const figcap = stripTags((inner.match(/<figcaption\b[^>]*>([\s\S]*?)<\/figcaption>/i) || [])[1] || '');
+        const rawCap = figcap || attrValue(tag, 'alt') || '';
+        return {
+          src,
+          caption: truncateWords(rawCap, 96),
+          credit: '',
+        };
+      }
+    }
+  }
   for (const m of body.matchAll(/<img\b[^>]*>/gi)) {
     const tag = m[0];
     const src = safeRasterDataUri(attrValue(tag, 'src'));
     if (src.length > 4000) {
       return {
         src,
-        caption: truncateWords(attrValue(tag, 'alt') || '', 126),
+        caption: truncateWords(attrValue(tag, 'alt') || '', 96),
         credit: '',
       };
     }
@@ -449,7 +466,7 @@ export function buildCardHtml(html, { theme = 'light' } = {}) {
   const rawTitle = episodeTitle || (shape === 'podcast' ? stripShowSuffix(pageTitle, showName) : pageTitle);
   const title = truncateWords(rawTitle, 92);
   const rawDesc = valueOf('og:description') || valueOf('description') || ep?.description || '';
-  const desc = truncateWords(rawDesc, 190);
+  const desc = truncateWords(rawDesc, 145);
   const rawKicker = valueOf('og:site_name') || ep?.podcast_title || '';
   const kicker = truncateWords(
     (rawKicker && rawKicker.toLowerCase() !== 'render-as-html')
@@ -613,7 +630,7 @@ export function buildCardHtml(html, { theme = 'light' } = {}) {
   }
 
   const titleLen = [...title].length;
-  const titleSize = titleLen > 72 ? 44 : titleLen > 48 ? 52 : titleLen > 28 ? 60 : 68;
+  const titleSize = titleLen > 56 ? 44 : titleLen > 40 ? 50 : titleLen > 26 ? 58 : 64;
   const displayFont = isInstrument
     ? 'ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif'
     : '"Charter", "Iowan Old Style", "Palatino Linotype", Palatino, Georgia, serif';
@@ -711,7 +728,8 @@ body{
 }
 h1{
   font-size:${titleSize}px;
-  line-height:1.06;
+  line-height:1.13;
+  padding-bottom:0.08em;
   font-weight:${isInstrument ? 800 : 700};
   letter-spacing:${isInstrument ? '-0.025em' : '-0.015em'};
   color:${ink};
@@ -971,6 +989,21 @@ h1{
     <div class="brand-mark"><span class="brand-dot"></span>render-as-html</div>
   </div>
 </div>
+<script>
+(() => {
+  const fit = (sel, minPx, step) => {
+    const el = document.querySelector(sel);
+    if (!el) return;
+    let size = parseFloat(getComputedStyle(el).fontSize);
+    while (size > minPx && el.scrollHeight > el.clientHeight + 1) {
+      size -= step;
+      el.style.fontSize = size + 'px';
+    }
+  };
+  fit('h1', 28, 2);
+  fit('.desc', 15, 1);
+})();
+</script>
 </body></html>`;
 }
 

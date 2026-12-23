@@ -2,9 +2,8 @@
 // Keep candidate HTML and PNGs private until every file passes every size.
 import fs from 'node:fs';
 import path from 'node:path';
-import { spawnSync } from 'node:child_process';
-import { fileURLToPath } from 'node:url';
 import { buildCardHtml, injectCardMetadata } from '../../bin/og-card.mjs';
+import { runLint } from '../lint-artifact.mjs';
 import { checkPages } from '../phone-check.mjs';
 import { checkDirectory, completePng, install, outputStat, readRegular, verifyUnchanged } from './local-files.mjs';
 
@@ -44,9 +43,8 @@ export async function validateWithCards(files, flags, phone, reserved, unchanged
       staged.push(candidate);
     }
     console.log(`OG capture ${(performance.now() - start).toFixed(3)} ms`);
-    const lint = fileURLToPath(new URL('../lint-artifact.mjs', import.meta.url));
-    const run = spawnSync(process.execPath, [lint, ...flags, ...staged], { stdio: 'inherit' });
-    if (run.status !== 0) throw Object.assign(Error('Card validation failed'), { status: run.status ?? 2 });
+    const status = runLint([...flags, ...staged]);
+    if (status !== 0) throw Object.assign(Error('Card validation failed'), { status });
   }
   await checkPages([...files, ...phone], { snapshots, prepare });
   if (process.exitCode) return;
