@@ -17,6 +17,10 @@
 - **M6–M7**. Use the shared theme and clipboard helpers. A dashboard filter leaves totals and the complete note and bookmark snapshot intact. Weight changes invalidate prior comparison prompts, including pending writes. Editorial feedback includes filtered claims. Regression coverage lives in `tests/test_fast_builders.py` and `tests/fast-builders-browser.js`.
 - **M6–M7**. Network selection, calculator changes and review edits invalidate pending copies. Itinerary filters preserve decisions and exclude swaps from spend. Pair changes reset the wipe position and preserve notes and verdicts. Deck feedback uses deck and slide IDs. A failed storage read or write keeps edits in memory and warns the reviewer. Malformed records remain untouched. See `tests/test_shapes_batch_b.py` and `tests/shapes_batch_b_browser.py`.
 
+## Optional public upload after validation
+
+`scripts/publish-html-app.mjs` checks the original HTML and sibling PNG before any network access. Dry runs end here. A public run creates the page with a relative image link, uploads the referenced card, updates the page with absolute URLs, then verifies both resources. Only the two writes to the new site use its in-memory update key. No redirects or automatic retries. A failure after creation can leave a public page. The CLI reports the known site URL on stderr and exits unsuccessfully. See `tests/test_publish_html_app.py`.
+
 ## Prioritized Root-Cause Issue Groups (Confirmed Findings)
 
 Grouped by root cause rather than symptom, sorted by impact (L1 privacy/data loss → L2 stuck/leaked work → L3 wrong user/operator state → L4 cosmetic/self-healing):

@@ -47,7 +47,7 @@ export const DESTINATIONS = Object.freeze({
     id: 'ht-ml.app',
     label: 'ht-ml.app (public)',
     visibility: 'public',
-    summary: 'Publish to a public URL via `ht-ml` CLI; requires --published scan + OG card.',
+    summary: 'Publish with `node scripts/publish-html-app.mjs <artifact.html>` after --published validation and OG card review.',
   },
   'fly-sprite': {
     id: 'fly-sprite',
@@ -376,6 +376,7 @@ function printHuman(res) {
   console.log(`theme:        ${res.theme} (${res.sources.theme})`);
   console.log(`illo:         ${res.illo.enabled ? 'enabled' : 'disabled'} (${res.sources['illo.enabled']})`);
   console.log(`character:    ${res.illo.character} (${res.sources['illo.character']})`);
+  if (res.destination === 'ht-ml.app') console.log(`publish:      ${res.destination_meta.summary}`);
   const settings = res.destination_settings;
   if (Object.keys(settings).length) {
     console.log(`dest config:  ${JSON.stringify(settings)}`);
