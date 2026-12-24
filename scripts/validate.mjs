@@ -9,6 +9,7 @@ import { spawn } from 'node:child_process';
 import { pair } from './lib/publication.mjs';
 import { resolveConfig } from './config.mjs';
 import { attrValue } from './lib/html-checks.mjs';
+import { runLint } from './lint-artifact.mjs';
 
 const usage = 'usage: node scripts/validate.mjs [--against prior.html] [--allow-dropped-id ID] [--allow-dropped-key KEY] [--sizes 375x812,594x368] [--screenshot out.png] [--allow-sensitive KIND] [--longform] [--published] [--inject-og] candidate.html [more.html ...]';
 const files = new Set();
@@ -123,11 +124,16 @@ function run(script, args) {
 // Check the original paths first (including --against identity). The card
 // path then lints the final bytes with the actual PNG before executing them.
 const preflight = inject ? flags.filter(flag => flag !== '--published') : flags;
+function lintInProcess(lintArgs) {
+  const status = runLint(lintArgs);
+  if (stopped) process.exit(stopped);
+  if (status !== 0) process.exit(status);
+}
 if (prior) {
   for (const file of files) {
-    await run('lint-artifact.mjs', [...preflight, '--against', baselineFor(file), file]);
+    lintInProcess([...preflight, '--against', baselineFor(file), file]);
   }
-} else await run('lint-artifact.mjs', [...preflight, ...files]);
+} else lintInProcess([...preflight, ...files]);
 if (inject) {
   const { validateWithCards } = await import('./lib/validate-og.mjs');
   if (!sizes) phone.push('--sizes', '1440x900,375x812,594x368');

@@ -306,3 +306,25 @@ def test_json_single_case_and_successful_multi_viewport(tmp_path):
     assert result.returncode == 0, result.stderr
     report = json.loads(result.stdout)
     assert report["pass"] and report["results"][0] == row and report["results"][1]["height"] == 368
+
+
+@needs_chrome
+def test_multi_viewport_catches_overflow_on_subsequent_sizes(tmp_path):
+    """Viewport-specific overflow on sizes 2..5 (shorter settle path) must still fail on the exact size."""
+    page = tmp_path / "duo-breakpoint-bug.html"
+    page.write_text(
+        _HEAD
+        + "<style>"
+        + ".box{width:100%;height:20px}"
+        + "@media (min-width:650px) and (max-width:700px){.box{width:820px}}"
+        + "</style>"
+        + '<div class="box">content</div></body></html>'
+    )
+    sizes = "1440x900,382x580,594x368,669x867,951x585"
+    result = _run("--sizes", sizes, str(page), "--json")
+    assert result.returncode == 1, result.stdout + result.stderr
+    report = json.loads(result.stdout)
+    assert report["pass"] is False
+    by_w = {r["viewport"]: r for r in report["results"]}
+    assert [by_w[w]["pass"] for w in (1440, 382, 594, 669, 951)] == [True, True, True, False, True]
+    assert by_w[669]["overflow"] is True and any("div.box" in w["el"] for w in by_w[669]["wide"])

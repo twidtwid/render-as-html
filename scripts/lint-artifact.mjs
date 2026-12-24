@@ -29,47 +29,49 @@ const SHAPE_REGISTRY = JSON.parse(fs.readFileSync(path.join(REPO, "contracts/sha
 const SHAPE_BY_ID = Object.fromEntries(SHAPE_REGISTRY.shapes.map((s) => [s.id, s]));
 const FEATURE_DETECTORS = { ...FEATURES, ...SHAPE_FEATURES };
 
-const argv = process.argv.slice(2);
-const opts = {
-  longform: false,
-  reference: false,
-  json: false,
-  published: false,
-  against: null,
-  allowDroppedIds: new Set(),
-  allowDroppedKeys: new Set(),
-  allowSensitive: new Set(),
-  files: [],
-};
-for (let i = 0; i < argv.length; i++) {
-  const a = argv[i];
-  if (a === "--longform") opts.longform = true;
-  else if (a === "--reference") opts.reference = true;
-  else if (a === "--json") opts.json = true;
-  else if (a === "--published") opts.published = true;
-  else if (a === "--against") {
-    // An empty or flag-like value (an unset shell variable) must not switch the guard off.
-    const prior = argv[++i];
-    if (!prior || prior.startsWith("-")) { usage(); process.exit(2); }
-    opts.against = prior;
-  }
-  else if (a === "--allow-dropped-id") opts.allowDroppedIds.add(argv[++i]);
-  else if (a === "--allow-dropped-key") {
-    const key = argv[++i];
-    if (!key || key.startsWith("--")) { usage(); process.exit(2); }
-    opts.allowDroppedKeys.add(key);
-  }
-  else if (a === "--allow-sensitive") {
-    const kind = argv[++i];
-    if (!kind || kind.startsWith("-")) { usage(); process.exit(2); }
-    opts.allowSensitive.add(kind.trim().toLowerCase());
-  }
-  else if (a === "-h" || a === "--help") { usage(); process.exit(0); }
-  else opts.files.push(a);
-}
-if (!opts.files.length || (opts.against === undefined)) { usage(); process.exit(2); }
-
 const LONGFORM_FLOOR = 30_000;
+
+function parseArgs(argv) {
+  const opts = {
+    longform: false,
+    reference: false,
+    json: false,
+    published: false,
+    against: null,
+    allowDroppedIds: new Set(),
+    allowDroppedKeys: new Set(),
+    allowSensitive: new Set(),
+    files: [],
+  };
+  for (let i = 0; i < argv.length; i++) {
+    const a = argv[i];
+    if (a === "--longform") opts.longform = true;
+    else if (a === "--reference") opts.reference = true;
+    else if (a === "--json") opts.json = true;
+    else if (a === "--published") opts.published = true;
+    else if (a === "--against") {
+      // An empty or flag-like value (an unset shell variable) must not switch the guard off.
+      const prior = argv[++i];
+      if (!prior || prior.startsWith("-")) return { exit: 2 };
+      opts.against = prior;
+    }
+    else if (a === "--allow-dropped-id") opts.allowDroppedIds.add(argv[++i]);
+    else if (a === "--allow-dropped-key") {
+      const key = argv[++i];
+      if (!key || key.startsWith("--")) return { exit: 2 };
+      opts.allowDroppedKeys.add(key);
+    }
+    else if (a === "--allow-sensitive") {
+      const kind = argv[++i];
+      if (!kind || kind.startsWith("-")) return { exit: 2 };
+      opts.allowSensitive.add(kind.trim().toLowerCase());
+    }
+    else if (a === "-h" || a === "--help") return { exit: 0 };
+    else opts.files.push(a);
+  }
+  if (!opts.files.length || (opts.against === undefined)) return { exit: 2 };
+  return { opts };
+}
 
 function usage() {
   process.stderr.write(
@@ -85,14 +87,14 @@ function usage() {
 // One read per candidate: --against compares the same bytes that were linted.
 const sources = new WeakMap();
 
-function lintOne(file) {
-  const result = lintSource(file);
+function lintOne(file, opts) {
+  const result = lintSource(file, opts);
   if (result.html !== undefined) sources.set(result, result.html);
   delete result.html;
   return result;
 }
 
-function lintSource(file) {
+function lintSource(file, opts) {
   const fails = [];
   const warns = [];
   let html;
@@ -432,7 +434,7 @@ function storageKeys(html) {
   return keys;
 }
 
-function againstFails(priorHtml, nextHtml) {
+function againstFails(priorHtml, nextHtml, opts) {
   const fails = [];
   const shape = html => attrValue(html.replace(/<!--[\s\S]*?-->/g, '').match(/<html\b[^>]*>/i)?.[0] || '', 'data-shape');
   const before = shape(priorHtml), after = shape(nextHtml);
@@ -459,49 +461,68 @@ function againstFails(priorHtml, nextHtml) {
   return fails;
 }
 
-const results = opts.files.map(lintOne);
-if (opts.against) {
-  let priorHtml, priorStat;
-  try {
-    priorStat = fs.statSync(opts.against, { bigint: true });
-    priorHtml = fs.readFileSync(opts.against, "utf8");
-  } catch (e) {
-    console.error(`cannot read --against file: ${e.message}`);
-    process.exit(2);
+export function runLint(argv) {
+  const parsed = parseArgs(argv);
+  if (parsed.exit !== undefined) {
+    usage();
+    return parsed.exit;
   }
-  for (const r of results) {
-    const nextHtml = sources.get(r);
-    let nextStat;
+  const { opts } = parsed;
+  const results = opts.files.map(file => lintOne(file, opts));
+  if (opts.against) {
+    let priorHtml, priorStat;
     try {
-      if (nextHtml === undefined) throw Error("the candidate could not be read");
-      nextStat = fs.statSync(r.file, { bigint: true });
+      priorStat = fs.statSync(opts.against, { bigint: true });
+      priorHtml = fs.readFileSync(opts.against, "utf8");
     } catch (e) {
-      r.ok = false;
-      r.fails.push(`cannot compare candidate: ${e.message}`);
-      continue;
+      console.error(`cannot read --against file: ${e.message}`);
+      return 2;
     }
-    const extra = priorStat.dev === nextStat.dev && priorStat.ino === nextStat.ino
-      ? ["--against requires a distinct prior copy, not the same physical file"]
-      : againstFails(priorHtml, nextHtml);
-    r.fails.push(...extra);
-    if (extra.length) r.ok = false;
+    for (const r of results) {
+      const nextHtml = sources.get(r);
+      let nextStat;
+      try {
+        if (nextHtml === undefined) throw Error("the candidate could not be read");
+        nextStat = fs.statSync(r.file, { bigint: true });
+      } catch (e) {
+        r.ok = false;
+        r.fails.push(`cannot compare candidate: ${e.message}`);
+        continue;
+      }
+      const extra = priorStat.dev === nextStat.dev && priorStat.ino === nextStat.ino
+        ? ["--against requires a distinct prior copy, not the same physical file"]
+        : againstFails(priorHtml, nextHtml, opts);
+      r.fails.push(...extra);
+      if (extra.length) r.ok = false;
+    }
   }
+
+  if (opts.json) {
+    console.log(JSON.stringify({ results, ok: results.every((r) => r.ok) }, null, 2));
+    return results.every((r) => r.ok) ? 0 : 1;
+  }
+
+  let anyFail = false;
+  for (const r of results) {
+    const tag = r.ok ? "PASS" : "FAIL";
+    console.log(`\n${tag}  ${r.file}  (${(r.bytes / 1024).toFixed(1)} KB · ${r.features.length} HTML-native: ${r.features.join(", ") || "none"})`);
+    for (const f of r.fails) console.log(`  ✗ ${f}`);
+    for (const w of r.warns) console.log(`  ⚠ ${w}`);
+    if (!r.ok) anyFail = true;
+  }
+  console.log(
+    `\n${results.length} file(s) · ${results.filter((r) => r.ok).length} pass · ${results.filter((r) => !r.ok).length} fail`,
+  );
+  return anyFail ? 1 : 0;
 }
 
-if (opts.json) {
-  console.log(JSON.stringify({ results, ok: results.every((r) => r.ok) }, null, 2));
-  process.exit(results.every((r) => r.ok) ? 0 : 1);
-}
+const isMain = (() => {
+  if (!process.argv[1]) return false;
+  try {
+    return fs.realpathSync(process.argv[1]) === fs.realpathSync(fileURLToPath(import.meta.url));
+  } catch {
+    return false;
+  }
+})();
 
-let anyFail = false;
-for (const r of results) {
-  const tag = r.ok ? "PASS" : "FAIL";
-  console.log(`\n${tag}  ${r.file}  (${(r.bytes / 1024).toFixed(1)} KB · ${r.features.length} HTML-native: ${r.features.join(", ") || "none"})`);
-  for (const f of r.fails) console.log(`  ✗ ${f}`);
-  for (const w of r.warns) console.log(`  ⚠ ${w}`);
-  if (!r.ok) anyFail = true;
-}
-console.log(
-  `\n${results.length} file(s) · ${results.filter((r) => r.ok).length} pass · ${results.filter((r) => !r.ok).length} fail`,
-);
-process.exit(anyFail ? 1 : 0);
+if (isMain) process.exit(runLint(process.argv.slice(2)));

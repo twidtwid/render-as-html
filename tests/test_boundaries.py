@@ -149,6 +149,18 @@ def test_publication_scans_visible_text_and_embedded_json(tmp_path):
     pii = node("scripts/lint-artifact.mjs", "--published", page)
     assert pii.returncode == 0 and "sensitive pii" in pii.stdout.lower()
     assert "alice@realcompany.io" not in pii.stdout
+    # Adjacent table cells with dotted social handles must not glue into a false email PII warning.
+    table_handles = (
+        "<table><tbody>"
+        "<tr><td>TikTok</td><td>2026-12-14</td><td><a href=\"https://example.org/1\">@jeremy.clipss</a></td><td>Short clip</td></tr>"
+        "<tr><td>Bluesky</td><td>2026-12-21</td><td>@wellnifylab.com</td><td>Daily note</td></tr>"
+        "</tbody></table>"
+    )
+    page.write_text(html.replace("</body>", table_handles + "</body>"))
+    assert node("bin/og-card.mjs", page, "--inject", "--no-screenshot").returncode == 0
+    handles_res = node("scripts/lint-artifact.mjs", "--published", page)
+    assert handles_res.returncode == 0, handles_res.stdout
+    assert "sensitive pii" not in handles_res.stdout.lower(), handles_res.stdout
     # Slash-separated external resource attributes (e.g. <img/src="https://...">) are caught.
     page.write_text(html.replace("</body>", '<img/src="https://example.org/x.png"></body>'))
     assert node("scripts/lint-artifact.mjs", page).returncode == 1

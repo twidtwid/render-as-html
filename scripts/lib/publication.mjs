@@ -56,8 +56,12 @@ function stripUrls(text) {
   return text.replace(/https?:\/\/[^\s"'<>]+/gi, m => ' '.repeat(m.length));
 }
 
+const BLOCK_TAG = /<\/?(?:td|th|tr|thead|tbody|tfoot|table|li|ul|ol|p|div|section|article|aside|header|footer|nav|main|h[1-6]|dt|dd|dl|br|hr|blockquote|pre|figcaption|caption|option|summary|details|label|button)\b[^>]*>/gi;
+
 function stripTagsAndComments(text) {
-  return text.replace(/<!--[\s\S]*?-->|<[^>]+>/g, '');
+  return text
+    .replace(BLOCK_TAG, ' ')
+    .replace(/<!--[\s\S]*?-->|<[^>]+>/g, '');
 }
 
 function matchRuleSet(variants, rules, allowSet, seenKinds) {

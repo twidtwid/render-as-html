@@ -342,6 +342,130 @@ def test_source_stamp_tracks_injected_html_without_self_reference(tmp_path):
     assert b"og-card-source" not in page.read_bytes()
 
 
+def test_figcaption_preferred_over_img_alt_and_budgets():
+    import re
+    fake_jpg = "data:image/jpeg;base64," + ("A" * 5000)
+    alt_text = "Long accessible alt description of a sunlit desk and jar of powder for screen readers only."
+    fig_caption = "Five grams for muscle saturation, or higher doses under stress."
+    doc_with_fig = (
+        '<!doctype html><html lang="en" data-shape="last30days"><head>'
+        '<title>Brief</title>'
+        '<meta property="og:title" content="Brief">'
+        '<meta property="og:description" content="' + ("word " * 50).strip() + '">'
+        '</head><body>'
+        f'<figure class="hero-illo"><img src="{fake_jpg}" alt="{alt_text}"><figcaption>{fig_caption}</figcaption></figure>'
+        '</body></html>'
+    )
+    card = _build_card_html(doc_with_fig)
+    cap = re.search(r'<div class="art-cap-text">(.*?)</div>', card, re.S)[1]
+    assert cap == fig_caption
+    assert "screen readers only" not in card
+    desc = re.search(r'<p class="desc">(.*?)</p>', card, re.S)[1]
+    assert len(desc) <= 145
+
+    # Without <figcaption>, falls back cleanly to alt text capped at <=96 chars.
+    doc_no_fig = doc_with_fig.replace(f"<figcaption>{fig_caption}</figcaption>", "")
+    card_fallback = _build_card_html(doc_no_fig)
+    cap_fallback = re.search(r'<div class="art-cap-text">(.*?)</div>', card_fallback, re.S)[1]
+    assert cap_fallback.startswith("Long accessible alt")
+    assert len(cap_fallback) <= 96
+
+
+@pytest.mark.skipif(not REAL_CHROME.exists(), reason="real Chrome not installed")
+def test_long_title_auto_fits_without_vertical_overflow_or_descender_clip():
+    """A 3-line title with descenders + long description must fit inside the 1200x630 card with 0 vertical overflow."""
+    import json as _json
+
+    fake_jpg = "data:image/jpeg;base64," + ("A" * 5000)
+    long_title = "Creatine’s New Story: From 5g Gym Staple to High-Dose Brain Fuel"
+    long_desc = (
+        "Across 30 days of YouTube, TikTok, Reddit, podcasts, and X, the conversation shifted "
+        "from gym strength to sleep-deprived cognition, healthy aging, and dosing."
+    )
+    doc = (
+        '<!doctype html><html lang="en" data-shape="last30days"><head>'
+        f'<title>{long_title}</title>'
+        f'<meta property="og:title" content="{long_title}">'
+        f'<meta property="og:description" content="{long_desc}">'
+        '<meta property="og:site_name" content="last30days brief">'
+        '</head><body>'
+        f'<figure class="hero-illo"><img src="{fake_jpg}" alt="alt"><figcaption>Balanced caption.</figcaption></figure>'
+        '</body></html>'
+    )
+    card_html = _build_card_html(doc)
+    probe = """
+        import http from 'node:http';
+        import os from 'node:os';
+        import fs from 'node:fs';
+        import path from 'node:path';
+        import { once } from 'node:events';
+        import { spawn } from 'node:child_process';
+        import { findChrome, killGroup } from './scripts/phone-check.mjs';
+
+        const chunks = [];
+        for await (const c of process.stdin) chunks.push(c);
+        const card = Buffer.concat(chunks).toString('utf8');
+        const profile = fs.mkdtempSync(path.join(os.tmpdir(), 'og-fit-'));
+        const server = http.createServer((req, res) => {
+          res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8' });
+          res.end(card);
+        });
+        server.listen(0, '127.0.0.1');
+        await once(server, 'listening');
+        const url = 'http://127.0.0.1:' + server.address().port + '/';
+        const child = spawn(findChrome(), ['--headless=new', '--disable-gpu', '--no-first-run',
+          '--remote-debugging-pipe', '--user-data-dir=' + path.join(profile, 'p'), 'about:blank'],
+          { stdio: ['ignore', 'ignore', 'ignore', 'pipe', 'pipe'], detached: true });
+        async function* msgs(s) {
+          let buf = '';
+          for await (const ch of s.setEncoding('utf8')) {
+            const parts = ch.split('\\0'); buf += parts.shift();
+            if (parts.length) { yield JSON.parse(buf); buf = parts.pop(); for (const p of parts) yield JSON.parse(p); }
+          }
+        }
+        const it = msgs(child.stdio[4]); const q = []; let id = 0, sid;
+        const recv = async fn => { const i = q.findIndex(fn); if (i !== -1) return q.splice(i, 1)[0];
+          for (;;) { const { value } = await it.next(); if (fn(value)) return value; if (value?.method) q.push(value); } };
+        const send = async (m, p = {}) => { const req = { id: ++id, method: m, params: p, sessionId: sid };
+          child.stdio[3].write(JSON.stringify(req) + '\\0'); const r = await recv(x => x.id === req.id); return r.result; };
+        try {
+          const { targetId } = await send('Target.createTarget', { url: 'about:blank' });
+          ({ sessionId: sid } = await send('Target.attachToTarget', { targetId, flatten: true }));
+          await send('Emulation.setDeviceMetricsOverride', { width: 1200, height: 630, deviceScaleFactor: 1, mobile: false });
+          await send('Page.enable');
+          await send('Page.navigate', { url });
+          await recv(m => m.sessionId === sid && m.method === 'Page.loadEventFired');
+          const { result } = await send('Runtime.evaluate', {
+            expression: `(() => {
+              const h1 = document.querySelector('h1');
+              const desc = document.querySelector('.desc');
+              const cs = getComputedStyle(h1);
+              return {
+                h1Overflow: h1.scrollHeight - h1.clientHeight,
+                descOverflow: desc.scrollHeight - desc.clientHeight,
+                h1FontSize: parseFloat(cs.fontSize),
+                h1LineRatio: parseFloat(cs.lineHeight) / parseFloat(cs.fontSize),
+                h1PadBottom: parseFloat(cs.paddingBottom),
+              };
+            })()`,
+            returnByValue: true,
+          });
+          console.log(JSON.stringify(result.value));
+        } finally {
+          server.close(); server.closeAllConnections();
+          killGroup(child, 'SIGKILL');
+          fs.rmSync(profile, { recursive: true, force: true, maxRetries: 5 });
+        }
+    """
+    r = subprocess.run([NODE, "--input-type=module", "-e", probe], input=card_html,
+                       cwd=REPO, capture_output=True, text=True, check=True, timeout=30)
+    metrics = _json.loads(r.stdout)
+    assert metrics["h1Overflow"] <= 1, metrics
+    assert metrics["descOverflow"] <= 1, metrics
+    assert metrics["h1LineRatio"] >= 1.12, metrics
+    assert metrics["h1PadBottom"] > 0, metrics
+
+
 def _capture(tmp_path, script):
     browser = tmp_path / "capture"
     browser.write_text("""#!/usr/bin/env node
