@@ -40,6 +40,10 @@ By default, output lands at `~/Reports/<YYYY-MM-DD>-<slug>.html` and opens in yo
 
 The commands above track `main`. Update with `git -C <install-path> pull`. To pin this release instead, replace `git clone` with `git clone --branch v3.2.0` when installing.
 
+### Skill and plugin cache hygiene
+
+A cached plugin can shadow an updated checkout in `$HOME/.claude/skills` or `$HOME/.agents/skills`. Check the loaded `SKILL.md` path in your harness. Compare its version and `pwd -P` with the checkout you updated. Use the harness plugin manager to update or uninstall the stale copy. If removing a cache manually, check for local edits and move aside only the duplicate version. Restart the session and verify the loaded path again.
+
 ## For agents & LLMs
 
 Machine-readable entry points are hosted alongside the design system and kept in sync by `make sync`:
@@ -99,7 +103,15 @@ For a ranked dashboard, add `barChart` with a title, optional subtitle and items
 
 All dispatcher shapes except document and comparison accept `heroImage` and optional `heroAlt`. Use an inline base64 JPEG or PNG data URI. The JavaScript builders also support a local JPEG path relative to the input file (working directory for stdin). Prepare art in parallel with the spec. Use `--no-illo` to suppress the reminder for an immediate draft. The builder never contacts an image service.
 
-Use `--validate` for static and three-size browser checks. Add `--inject-og` for the 1200×630 sibling card and metadata. The dispatcher’s `--published` implies both and adds publication checks. It prints elapsed milliseconds and paths. No command uploads files. Keep the validated HTML and PNG together. If validation fails, the first-render HTML remains available for correction. Edit it and run `node scripts/validate.mjs --inject-og --published report.html` again.
+Use `--validate` for static and three-size browser checks. Add `--inject-og` for the 1200×630 sibling card and metadata. The dispatcher’s `--published` implies both and adds publication checks. It prints elapsed milliseconds and paths. The build and validation commands never upload files. Keep the validated HTML and PNG together. If validation fails, the first-render HTML remains available for correction. Edit it and run `node scripts/validate.mjs --inject-og --published report.html` again.
+
+For `/last30days`, start optional hero art alongside research. Use the saved raw Markdown to prepare the [brief spec](references/shapes/last30days.md). Terminal progress may omit sources. Build and check both files in one pass.
+
+```sh
+node scripts/build-artifact.mjs --shape last30days --validate --inject-og --published spec.json brief.html
+```
+
+Inspect `brief.html` and `brief.og.png` before [sharing](#sharing-the-output).
 
 ## Architecture
 
@@ -229,6 +241,18 @@ Ask what would disappear if this were flattened into a static text document. If 
 The skill emits a vanilla `.html` file. Serve it locally, over Tailscale Serve / Funnel, on GitHub Pages or S3, with `uv run python -m http.server`, or however else you host static files. By default, generated artifacts should be self-contained and make no external network requests.
 
 Treat generated HTML as sensitive. It can embed private report text, file paths, internal hostnames, local IPs, account names, or other details that got pulled in while building the artifact. `SKILL.md` covers the publish-only scan and validation steps for pages you choose to share.
+
+### Publish one page on ht-ml.app
+
+**Anyone can read or index the page and image.** Review both before uploading. Use a simple filename like `brief.html` with `brief.og.png` beside it.
+
+```sh
+node scripts/publish-html-app.mjs brief.html
+```
+
+Add `--dry-run` to check locally without network access. The publisher repeats the sensitivity scan without overrides, uploads both files and sets absolute social URLs in the hosted copy. It verifies the live HTML metadata and PNG bytes before printing both links. Local files stay unchanged.
+
+Each run creates a new site. The update key stays in memory for this run only. If a later step fails, the page may already be public. Use a multi-file host for podcast pairs.
 
 ## Credits
 

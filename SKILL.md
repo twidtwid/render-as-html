@@ -120,7 +120,9 @@ For HTML alone, omit validation flags. See [schemas](README.md#structured-first-
 
 For editorial summaries, set `publication`, `author` and `sourceUrl`, keep briefs scannable (~400–750 words across 4–6 sections using `bullets` and optional `quote` rather than dense multi-paragraph rewrites), and reserve linked URLs for `Read next` (unlinked citations move to `Cited in piece`).
 
-For completed research use `--shape last30days` (Python 3 required). See [brief schema](references/shapes/last30days.md) for `heroCaption` and evidence. For podcast packages use `uv run python bin/render-podcast episode.package.json -o draft/`. Keep both siblings. Generate and review a separate `--public` pair before sharing. Validate podcast HTML with `node scripts/validate.mjs --inject-og` and add `--published` for sharing.
+For `/last30days` start enabled hero art when research starts. Read the saved raw research file, skip terminal progress and synthesize the [brief spec](references/shapes/last30days.md). Run `node scripts/build-artifact.mjs --shape last30days --validate --inject-og --published spec.json brief.html` once (Python 3 required). Inspect `brief.og.png` before sharing.
+
+For podcast packages use `uv run python bin/render-podcast episode.package.json -o draft/`. Keep both siblings. Generate and review a separate `--public` pair before sharing. Validate podcast HTML with `node scripts/validate.mjs --inject-og` and add `--published` for sharing.
 
 ## Sub-patterns (within shapes, not standalone shapes)
 
@@ -223,6 +225,9 @@ Dark (via prefers-color-scheme):
 4. Apply only the delta. Preserve unrelated edits, controls and permanent IDs. HTML-escape reader text. Review headlines, dimensions, flattening and the copy loop. At 375px require no body overflow, local scroll for wide content and fields ≥16px. For ≥5,000 source words require ≥30KB.
 5. **Validate trusted candidates before replacement** (skip duplicate runs after the fast path). For publication include the flags in step 6 on this same command. Use `node <this-skill-dir>/scripts/validate.mjs --against prior/review.html [--sizes 375x812,594x368] [--screenshot out.png] candidate/review.html` (omit `--against prior/review.html` for new files; add `--longform` for ≥5,000-word sources; `--allow-dropped-key KEY` for intentional storage renames). This runs static checks (including dead `#anchor`, `data-shape`, `localStorage` key, and focus-outline guards) then one batched Chrome pass across all candidates and sizes. For a podcast, pass the briefing; the transcript and its matching prior are included. Same-file baselines including symlinks and hard links fail; independent identical copies pass. Fix failures and review warnings. Reopen the candidate, verify controls, state and actual prompt targets. Replace only after validation and only if the original still matches the prior.
 6. **Publish when asked.** Always use one Chromium run for card capture and validation, `node scripts/validate.mjs --inject-og --published <output.html>`. It checks 1440×900, 375×812 and 594×368 by default and writes sibling `<stem>.og.png` plus metadata. Keep required siblings and links together. Verify hosted URLs and served images.
+
+   **ht-ml.app** makes the page and image public and indexable. Only publish on request. Review both files, then run `node scripts/publish-html-app.mjs brief.html`. It rescans, uploads the sibling `brief.og.png`, sets absolute social URLs and verifies both downloads. Add `--dry-run` for offline checks.
+
 7. **`open` the file** in the browser when the environment allows it.
 8. **Report back:** path, size, HTML-native features, and (if published) the public URL.
 

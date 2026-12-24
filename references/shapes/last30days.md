@@ -4,14 +4,17 @@ Use a finished `/last30days` run plus the host’s synthesis. The engine’s `--
 
 ## How to build
 
-Choose a new filename. Both commands accept `-` for stdin and refuse to overwrite.
+Start optional hero art alongside `/last30days`. Read the saved raw Markdown once research finishes. Terminal progress can omit evidence. Synthesize the JSON spec, including the finished `heroImage` if used. Choose a new output filename.
+
+Build, validate and stage the social card together. This command stays local.
 
 ```bash
-node scripts/build-artifact.mjs --shape last30days --validate --inject-og spec.json brief.html
-python3 scripts/build-last30days.py - draft.html < spec.json
+node scripts/build-artifact.mjs --shape last30days --validate --inject-og --published spec.json brief.html
 ```
 
-The dispatcher calls `python3`. Add `--published` for sensitivity checks. Prompts use the final basename.
+Inspect `brief.html` and `brief.og.png`. For an explicitly public link, run `node scripts/publish-html-app.mjs brief.html`. It uploads both, sets absolute social URLs and checks the hosted page and image. Anyone can read or index the result.
+
+For HTML alone, use `python3 scripts/build-last30days.py - draft.html < spec.json`. Both builders accept `-` for stdin and refuse to overwrite. Prompts use the final basename.
 
 **After delivery edit the HTML.** Keep a prior copy. Preserve story and watch IDs through moves. Reconcile new research with hand edits and notes. Run `node scripts/validate.mjs --against prior/brief.html --inject-og --published candidate/brief.html` and reopen before replacing.
 
