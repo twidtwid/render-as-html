@@ -3,7 +3,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { readParts } from './scaffold.mjs';
-import { checkDirectory, install, readRegular } from './local-files.mjs';
+import { checkDirectory, completePng, install, readRegular } from './local-files.mjs';
 
 const here = rel => fileURLToPath(new URL(rel, import.meta.url));
 export const BUILDER_VERSION = JSON.parse(readRegular(here('../../package.json'), 'utf8')).version;
@@ -59,34 +59,156 @@ export function indexed(items, label, key = 'id') {
   return map;
 }
 
+// Require a frame with dimensions, a scan, and a final EOI marker.
+export function completeJpeg(bytes) {
+  if (bytes.length < 20 || bytes.readUInt16BE(0) !== 0xffd8 || bytes.readUInt16BE(bytes.length - 2) !== 0xffd9) {
+    return false;
+  }
+  let frame = false;
+  for (let pos = 2; pos + 4 < bytes.length;) {
+    if (bytes[pos++] !== 0xff) return false;
+    while (pos < bytes.length && bytes[pos] === 0xff) pos++;
+    if (pos + 3 > bytes.length) return false;
+    const tag = bytes[pos++];
+    const size = bytes.readUInt16BE(pos);
+    if (size < 2 || pos + size >= bytes.length - 2) return false;
+    if ([0xc0, 0xc1, 0xc2].includes(tag)) {
+      frame = size >= 11 && bytes.readUInt16BE(pos + 3) > 0 && bytes.readUInt16BE(pos + 5) > 0;
+    }
+    if (tag === 0xda) return frame && size >= 8;
+    pos += size;
+  }
+  return false;
+}
+
+// Require exact RIFF container length, WEBP header, valid chunks, and nonzero dimensions.
+export function completeWebp(bytes) {
+  if (bytes.length < 20) return false;
+  if (bytes.toString('ascii', 0, 4) !== 'RIFF' || bytes.toString('ascii', 8, 12) !== 'WEBP') return false;
+  if (bytes.readUInt32LE(4) + 8 !== bytes.length) return false;
+  let hasDimensions = false;
+  let hasImageData = false;
+  for (let pos = 12; pos < bytes.length;) {
+    if (pos + 8 > bytes.length) return false;
+    const fourcc = bytes.toString('ascii', pos, pos + 4);
+    const size = bytes.readUInt32LE(pos + 4);
+    const payload = pos + 8;
+    const next = payload + size + (size & 1);
+    if (next > bytes.length) return false;
+    if (fourcc === 'VP8 ') {
+      if (size < 10) return false;
+      if (bytes[payload + 3] !== 0x9d || bytes[payload + 4] !== 0x01 || bytes[payload + 5] !== 0x2a) return false;
+      const w = bytes.readUInt16LE(payload + 6) & 0x3fff;
+      const h = bytes.readUInt16LE(payload + 8) & 0x3fff;
+      if (w > 0 && h > 0) { hasDimensions = true; hasImageData = true; }
+    } else if (fourcc === 'VP8L') {
+      if (size < 5 || bytes[payload] !== 0x2f) return false;
+      hasDimensions = true;
+      hasImageData = true;
+    } else if (fourcc === 'VP8X') {
+      if (size !== 10) return false;
+      const w = 1 + (bytes[payload + 4] | (bytes[payload + 5] << 8) | (bytes[payload + 6] << 16));
+      const h = 1 + (bytes[payload + 7] | (bytes[payload + 8] << 8) | (bytes[payload + 9] << 16));
+      if (w > 0 && h > 0) hasDimensions = true;
+    } else if (fourcc === 'ANMF') {
+      if (size >= 16) hasImageData = true;
+    }
+    pos = next;
+  }
+  return hasDimensions && hasImageData;
+}
+
+// Require GIF87a/GIF89a header, nonzero screen dimensions, valid image block, and trailer 0x3b.
+export function completeGif(bytes) {
+  if (bytes.length < 26) return false;
+  const sig = bytes.toString('ascii', 0, 6);
+  if (sig !== 'GIF87a' && sig !== 'GIF89a') return false;
+  if (bytes[bytes.length - 1] !== 0x3b) return false;
+  const w = bytes.readUInt16LE(6);
+  const h = bytes.readUInt16LE(8);
+  if (!w || !h) return false;
+  const packed = bytes[10];
+  let pos = 13;
+  if (packed & 0x80) pos += 3 * (1 << ((packed & 0x07) + 1));
+  if (pos >= bytes.length - 1) return false;
+  let hasImage = false;
+  while (pos < bytes.length) {
+    const intro = bytes[pos++];
+    if (intro === 0x3b) return hasImage && pos === bytes.length;
+    if (intro === 0x2c) {
+      if (pos + 10 > bytes.length) return false;
+      const iw = bytes.readUInt16LE(pos + 4);
+      const ih = bytes.readUInt16LE(pos + 6);
+      const ip = bytes[pos + 8];
+      pos += 9;
+      if (ip & 0x80) pos += 3 * (1 << ((ip & 0x07) + 1));
+      if (pos >= bytes.length || !iw || !ih) return false;
+      pos++; // LZW minimum code size
+      let sawData = false;
+      while (pos < bytes.length) {
+        const sub = bytes[pos++];
+        if (sub === 0) break;
+        sawData = true;
+        pos += sub;
+      }
+      if (!sawData || pos > bytes.length) return false;
+      hasImage = true;
+    } else if (intro === 0x21) {
+      if (pos >= bytes.length) return false;
+      pos++; // extension label
+      while (pos < bytes.length) {
+        const sub = bytes[pos++];
+        if (sub === 0) break;
+        pos += sub;
+      }
+      if (pos > bytes.length) return false;
+    } else {
+      return false;
+    }
+  }
+  return false;
+}
+
+const VALIDATORS = new Map([
+  ['jpeg', completeJpeg],
+  ['png', completePng],
+  ['webp', completeWebp],
+  ['gif', completeGif],
+]);
+
 function sniffRasterMime(bytes) {
-  if (bytes.length >= 4 && bytes[0] === 0xff && bytes[1] === 0xd8 && bytes[2] === 0xff &&
-      bytes[bytes.length - 2] === 0xff && bytes[bytes.length - 1] === 0xd9) {
-    return 'image/jpeg';
-  }
-  if (bytes.length >= 8 && bytes.subarray(0, 8).toString('hex') === '89504e470d0a1a0a') {
-    return 'image/png';
-  }
-  if (bytes.length >= 12 && bytes.subarray(0, 4).toString('ascii') === 'RIFF' &&
-      bytes.subarray(8, 12).toString('ascii') === 'WEBP') {
-    return 'image/webp';
-  }
-  if (bytes.length >= 6 && (bytes.subarray(0, 6).toString('ascii') === 'GIF87a' ||
-      bytes.subarray(0, 6).toString('ascii') === 'GIF89a')) {
-    return 'image/gif';
-  }
+  if (completeJpeg(bytes)) return 'image/jpeg';
+  if (completePng(bytes)) return 'image/png';
+  if (completeWebp(bytes)) return 'image/webp';
+  if (completeGif(bytes)) return 'image/gif';
   return null;
+}
+
+export function validateRasterDataUri(uri) {
+  const raw = text(uri);
+  const match = /^data:image\/(jpeg|png|webp|gif);base64,([A-Za-z0-9+/]+={0,2})$/i.exec(raw);
+  if (!match) throw Error('Expected an inline base64 JPEG, PNG, WebP, or GIF data URI');
+  const format = match[1].toLowerCase();
+  const payload = match[2];
+  const bytes = Buffer.from(payload, 'base64');
+  const check = VALIDATORS.get(format);
+  if (!bytes.length || bytes.toString('base64') !== payload || !check || !check(bytes)) {
+    throw Error(`Expected complete, canonical ${format.toUpperCase()} image bytes`);
+  }
+  return raw;
 }
 
 export function loadHeroDataUri(imageRef, baseDir = process.cwd(), validateImage = null) {
   if (!imageRef) return '';
   let uri = text(imageRef);
-  if (!/^data:image\/(?:jpeg|png|webp|gif);base64,[A-Za-z0-9+/]+={0,2}$/i.test(uri)) {
+  if (/^data:/i.test(uri)) {
+    uri = validateRasterDataUri(uri);
+  } else {
     if (/^\w+:/i.test(uri)) throw Error('Expected an inline raster data URI or a local JPEG/PNG/WebP/GIF file');
     const resolved = path.isAbsolute(uri) ? uri : path.resolve(baseDir, uri);
     const bytes = readRegular(resolved);
     const mime = sniffRasterMime(bytes);
-    if (!mime) throw Error('Expected a valid JPEG, PNG, WebP, or GIF image file');
+    if (!mime) throw Error('Expected a complete, valid JPEG, PNG, WebP, or GIF image file');
     uri = `data:${mime};base64,${bytes.toString('base64')}`;
   }
   if (validateImage) validateImage(uri);
@@ -102,15 +224,16 @@ function hero(spec, src, validateImage, override) {
   const uri = loadHeroDataUri(imageRef, baseDir, validateImage);
   const alt = escape(override?.heroAlt ?? spec.heroAlt ?? '');
   const caption = override?.heroCaption ?? spec.heroCaption;
+  const baseCss = '.svg-bar { display: block; max-width: 100%; height: auto; box-sizing: border-box; }';
   if (caption !== undefined && caption !== null && String(caption).trim()) {
     return {
       html: `<figure class="hero-art"><img class="svg-bar" src="${uri}" alt="${alt}"><figcaption>${escape(text(caption))}</figcaption></figure>`,
-      css: '.hero-art { margin: 0 auto 1.25rem; text-align: center; }\n.hero-art figcaption { margin-top: .5rem; font: 13px/1.45 var(--font-sans); color: var(--muted); }',
+      css: `${baseCss}\n.hero-art { margin: 0 auto 1.25rem; max-width: 100%; box-sizing: border-box; text-align: center; }\n.hero-art img { display: block; max-width: 100%; height: auto; margin-inline: auto; box-sizing: border-box; }\n.hero-art figcaption { margin-top: .5rem; font: 13px/1.45 var(--font-sans); color: var(--muted); }`,
     };
   }
   return {
     html: `<img class="svg-bar" src="${uri}" alt="${alt}">`,
-    css: '',
+    css: baseCss,
   };
 }
 

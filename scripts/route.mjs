@@ -1,9 +1,15 @@
 // Resolve structured reader intent from contracts/shapes.json (single source of truth).
 import fs from 'node:fs';
-import { pathToFileURL } from 'node:url';
+import { fileURLToPath, pathToFileURL } from 'node:url';
 
 const { shapes } = JSON.parse(fs.readFileSync(new URL('../contracts/shapes.json', import.meta.url), 'utf8'));
-const SHAPE_BY_ID = Object.fromEntries(shapes.map(row => [row.id, row]));
+const SHAPE_BY_ID = new Map(shapes.map(row => [row.id, row]));
+const CLI_BIN = fileURLToPath(new URL('../bin/render-as-html', import.meta.url));
+const PODCAST_BIN = fileURLToPath(new URL('../bin/render-podcast', import.meta.url));
+
+function shellQuote(arg) {
+  return /^[A-Za-z0-9_./:=+-]+$/.test(arg) ? arg : `'${arg.replaceAll("'", "'\\''")}'`;
+}
 
 // Tiny valid 1x1 PNG used only for minimal schema skeletons that require inline images.
 const TINY_PNG = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR4nGP4z8DwHwAFAAH/iZk9HQAAAABJRU5ErkJggg==';
@@ -13,7 +19,7 @@ export function listShapes() {
 }
 
 export function getShape(id) {
-  return SHAPE_BY_ID[id] ?? null;
+  return typeof id === 'string' && SHAPE_BY_ID.has(id) ? SHAPE_BY_ID.get(id) : null;
 }
 
 export function route({ override, task, schema, schema_version, researchComplete }) {
@@ -270,10 +276,11 @@ export function minimalSpec(shapeId) {
     },
     podcast: {
       note: 'Podcast episodes consume a podcast-transformer package JSON via bin/render-podcast.',
-      command: 'uv run python bin/render-podcast episode.package.json -o draft/',
+      argv: ['uv', 'run', 'python', PODCAST_BIN, 'episode.package.json', '-o', 'draft/'],
+      command: ['uv', 'run', 'python', PODCAST_BIN, 'episode.package.json', '-o', 'draft/'].map(shellQuote).join(' '),
     },
   };
-  return specs[shapeId] ?? null;
+  return typeof shapeId === 'string' && Object.hasOwn(specs, shapeId) ? specs[shapeId] : null;
 }
 
 export function planIntent(intentText, opts = {}) {
@@ -290,11 +297,11 @@ export function planIntent(intentText, opts = {}) {
   let matched = null;
   let rationale = '';
 
-  if (direct && SHAPE_BY_ID[direct]) {
-    matched = SHAPE_BY_ID[direct];
+  if (direct && SHAPE_BY_ID.has(direct)) {
+    matched = SHAPE_BY_ID.get(direct);
     rationale = `Matched registered shape "${matched.id}" (${matched.task}).`;
-  } else if (norm && SHAPE_BY_ID[norm]) {
-    matched = SHAPE_BY_ID[norm];
+  } else if (norm && SHAPE_BY_ID.has(norm)) {
+    matched = SHAPE_BY_ID.get(norm);
     rationale = `Exact shape id "${matched.id}".`;
   } else if (norm) {
     let bestScore = 0;
@@ -343,12 +350,19 @@ export function planIntent(intentText, opts = {}) {
     };
   }
 
-  const builder = matched.id === 'podcast'
-    ? 'uv run python bin/render-podcast'
-    : 'render-as-html build';
-  const command = matched.id === 'podcast'
-    ? 'uv run python bin/render-podcast episode.package.json -o draft/'
-    : `render-as-html build --shape ${matched.id} --spec spec.json --out report.html --hero hero.jpg --validate`;
+  const isPodcast = matched.id === 'podcast';
+  const builder = isPodcast ? PODCAST_BIN : CLI_BIN;
+  const argv = isPodcast
+    ? ['uv', 'run', 'python', PODCAST_BIN, 'episode.package.json', '-o', 'draft/']
+    : [CLI_BIN, 'build', '--shape', matched.id, '--spec', 'spec.json', '--out', 'report.html', '--validate'];
+  const optionalHeroArgs = isPodcast
+    ? []
+    : ['--hero', 'hero.jpg', '--hero-alt', 'Hero illustration', '--hero-caption', 'Caption'];
+  const argvWithHero = isPodcast
+    ? argv
+    : [CLI_BIN, 'build', '--shape', matched.id, '--spec', 'spec.json', '--out', 'report.html', '--hero', 'hero.jpg', '--validate'];
+  const command = argv.map(shellQuote).join(' ');
+  const commandWithHero = argvWithHero.map(shellQuote).join(' ');
 
   return {
     shape: matched.id,
@@ -360,7 +374,11 @@ export function planIntent(intentText, opts = {}) {
     heroRule: matched.heroRule ?? 'Optional; pass --hero <file> or spec.heroImage.',
     reference: matched.reference ?? null,
     builder,
+    argv,
+    argvWithHero,
+    optionalHeroArgs,
     command,
+    commandWithHero,
     spec: minimalSpec(matched.id),
   };
 }

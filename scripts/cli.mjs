@@ -91,7 +91,10 @@ function cmdPlan(args) {
     console.log(`Interactions: ${plan.interactions.join(', ')}`);
     console.log(`Hero rule:    ${plan.heroRule}`);
     console.log(`Command:      ${plan.command}`);
-    console.log(`Schema:       render-as-html schema ${plan.shape}`);
+    if (plan.commandWithHero && plan.commandWithHero !== plan.command) {
+      console.log(`With hero:    ${plan.commandWithHero}`);
+    }
+    console.log(`Schema:       ${plan.builder === path.join(REPO_DIR, 'bin', 'render-as-html') ? `${plan.builder} schema ${plan.shape}` : `render-as-html schema ${plan.shape}`}`);
   }
   return plan.shape ? 0 : 1;
 }

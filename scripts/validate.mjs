@@ -162,7 +162,7 @@ try {
     for (const file of files) {
       if (path.basename(file) === 'annotated-transcript.html') continue;
       const html = fs.readFileSync(file, 'utf8');
-      const shape = attrValue(html.match(/<html\b[^>]*>/i)?.[0] || '', 'data-shape').toLowerCase();
+      const shape = attrValue(html.replace(/<!--[\s\S]*?-->/g, '').match(/<html\b[^>]*>/i)?.[0] || '', 'data-shape').toLowerCase();
       if (ILLO_SHAPES.has(shape) && !RASTER_RE.test(html)) {
         console.log(
           `NOTE  ${path.basename(file)}: illo is enabled (character: ${cfg.illo.character}) but no embedded raster illustration was found — add a hero illo or set RENDER_AS_HTML_ILLO=0.`

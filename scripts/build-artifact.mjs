@@ -77,9 +77,20 @@ try {
       if (values['hero-alt'] !== undefined) spec.heroAlt = values['hero-alt'];
       if (values['hero-caption'] !== undefined) spec.heroCaption = values['hero-caption'];
       input = { input: JSON.stringify(spec), stdio: ['pipe', 'inherit', 'inherit'] };
+    } else if (src === '-') {
+      input = { stdio: 'inherit' };
     } else {
-      input = src === '-' ? { stdio: 'inherit' } :
-        { input: readRegular(src), stdio: ['pipe', 'inherit', 'inherit'] };
+      const raw = readRegular(src, 'utf8');
+      const spec = JSON.parse(raw);
+      const ref = spec.heroImage ?? spec.hero_image;
+      if (typeof ref === 'string' && ref.trim() && !/^(?:data:|https?:)/i.test(ref)) {
+        const uri = loadHeroDataUri(ref, path.dirname(path.resolve(src)));
+        if ('heroImage' in spec) spec.heroImage = uri;
+        if ('hero_image' in spec) spec.hero_image = uri;
+        input = { input: JSON.stringify(spec), stdio: ['pipe', 'inherit', 'inherit'] };
+      } else {
+        input = { input: raw, stdio: ['pipe', 'inherit', 'inherit'] };
+      }
     }
     const result = spawnSync('python3', [script, '-', target], input);
     if (result.error) throw result.error;

@@ -5,8 +5,9 @@
 """Real-browser behavior and layout checks on final hero-attached artifacts.
 
 Verifies desktop (1440x900) and all 4 iPhone Duo viewports (382x580, 594x368,
-669x867, 951x585) on final built editorial + document outputs with hero images,
-plus document table-edge alignment.
+669x867, 951x585) on final built editorial, document, and bare/captioned
+comparison outputs with realistic 1200x675 hero JPEGs, plus document table-edge
+alignment.
 """
 from __future__ import annotations
 
@@ -24,8 +25,7 @@ VIEWPORTS = [
 ]
 
 
-def check_artifact(browser, html_path: Path, shape: str) -> None:
-    hero_sel = ".hero-art img" if shape == "editorial" else ".doc-hero img"
+def check_artifact(browser, html_path: Path, shape: str, hero_sel: str, expected_w: int = 0, expected_h: int = 0) -> None:
     for w, h in VIEWPORTS:
         context = browser.new_context(viewport={"width": w, "height": h})
         page = context.new_page()
@@ -35,13 +35,20 @@ def check_artifact(browser, html_path: Path, shape: str) -> None:
 
         # 0px horizontal overflow across desktop + all 4 Duo viewports.
         overflow = page.evaluate("document.documentElement.scrollWidth - window.innerWidth")
-        assert overflow <= 0, f"{shape} @ {w}x{h}: horizontal overflow {overflow}px"
+        assert overflow <= 0, f"{shape} ({html_path.name}) @ {w}x{h}: horizontal overflow {overflow}px"
 
-        # Hero image loaded cleanly.
-        hero_loaded = page.locator(hero_sel).evaluate(
-            "img => img.complete && img.naturalWidth > 0 && img.naturalHeight > 0"
+        # Hero image loaded cleanly with expected natural dimensions and stays within viewport.
+        dims = page.locator(hero_sel).evaluate(
+            "img => ({ complete: img.complete, nw: img.naturalWidth, nh: img.naturalHeight, right: Math.round(img.getBoundingClientRect().right) })"
         )
-        assert hero_loaded, f"{shape} @ {w}x{h}: hero image did not load"
+        assert dims["complete"] and dims["nw"] > 0 and dims["nh"] > 0, (
+            f"{shape} ({html_path.name}) @ {w}x{h}: hero image did not decode ({dims})"
+        )
+        if expected_w and expected_h:
+            assert dims["nw"] == expected_w and dims["nh"] == expected_h, (
+                f"{shape} ({html_path.name}) @ {w}x{h}: unexpected natural size {dims}"
+            )
+        assert dims["right"] <= w + 1, f"{shape} ({html_path.name}) @ {w}x{h}: hero exceeds viewport ({dims})"
 
         # Theme toggle is visibly rendered at top of viewport and strictly above hero art.
         toggle = page.locator("#theme-toggle")
@@ -87,7 +94,7 @@ def check_artifact(browser, html_path: Path, shape: str) -> None:
             else:
                 assert topbar_pos == "static", f"editorial @ {w}x{h}: topbar should unstick on compact viewport"
 
-        assert not errors, f"{shape} @ {w}x{h}: runtime JS errors: {errors}"
+        assert not errors, f"{shape} ({html_path.name}) @ {w}x{h}: runtime JS errors: {errors}"
         context.close()
 
 
@@ -109,12 +116,14 @@ def check_document_table_alignment(browser, example_doc: Path) -> None:
 
 
 def main() -> None:
-    chrome, editorial_html, document_html, example_doc = sys.argv[1:5]
+    chrome, editorial_html, document_html, cmp_bare_html, cmp_cap_html, example_doc = sys.argv[1:7]
     with sync_playwright() as playwright:
         browser = playwright.chromium.launch(executable_path=chrome)
         try:
-            check_artifact(browser, Path(editorial_html), "editorial")
-            check_artifact(browser, Path(document_html), "document")
+            check_artifact(browser, Path(editorial_html), "editorial", ".hero-art img", 1200, 675)
+            check_artifact(browser, Path(document_html), "document", ".doc-hero img", 1200, 675)
+            check_artifact(browser, Path(cmp_bare_html), "comparison", ".svg-bar", 1200, 675)
+            check_artifact(browser, Path(cmp_cap_html), "comparison", ".hero-art img", 1200, 675)
             check_document_table_alignment(browser, Path(example_doc))
         finally:
             browser.close()

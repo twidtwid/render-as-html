@@ -89,6 +89,14 @@ export function measure(win) {
     .filter((el) => visible(el) && parseFloat(win.getComputedStyle(el).fontSize) < 16)
     .slice(0, 12)
     .map((el) => ({ el: describe(el), fontSize: win.getComputedStyle(el).fontSize }));
+  const brokenImages = [...doc.querySelectorAll('img[src]')]
+    .filter((img) => {
+      if (!img.getAttribute('src')?.trim()) return false;
+      if (img.closest('[hidden]') || win.getComputedStyle(img).display === 'none') return false;
+      return !img.complete || img.naturalWidth === 0;
+    })
+    .slice(0, 12)
+    .map((img) => ({ el: describe(img), alt: img.alt || '' }));
   return {
     ok: true,
     viewport: vw,
@@ -97,6 +105,7 @@ export function measure(win) {
     scrollHeight: doc.documentElement.scrollHeight,
     wide,
     smallControls,
+    brokenImages,
   };
 }
 
@@ -173,6 +182,12 @@ async function inFrame(measure, url, width, height, capture, settle) {
   if (!frame.contentDocument?.querySelector('meta[name=task-page]')) throw Error('Artifact failed to load');
   const layout = () => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
   await frame.contentDocument.fonts.ready;
+  await Promise.all([...frame.contentDocument.images].map(img =>
+    img.complete ? Promise.resolve() : new Promise(resolve => {
+      img.addEventListener('load', resolve, { once: true });
+      img.addEventListener('error', resolve, { once: true });
+    }),
+  ));
   await new Promise(resolve => setTimeout(resolve, settle));
   await layout();
   const result = measure(frame.contentWindow);
@@ -283,7 +298,7 @@ async function runCases(child, url, cases, capture, results, prepare) {
     })(), limit + settle, file + ' at ' + width + 'x' + height + ': no result after ' +
       Math.round(limit / 1000) + ' s (the page may never finish loading or its script may not return)');
     const overflow = row.scrollWidth > row.viewport;
-    const pass = !row.errors.length && !overflow && !row.smallControls.length;
+    const pass = !row.errors.length && !overflow && !row.smallControls.length && !(row.brokenImages?.length);
     results.push({ file, ...row, overflow, pass });
   }
   return results;
@@ -433,6 +448,7 @@ function printRow(result, multiple) {
   if (overflow) console.log('  ✗ body scrolls horizontally: ' + result.scrollWidth + 'px content in a ' + result.viewport + 'px viewport');
   for (const w of result.wide) console.log('  ' + (overflow ? '✗' : '⚠') + ' extends to ' + w.right + 'px outside a scroll container: ' + w.el);
   for (const c of result.smallControls) console.log('  ✗ form control under 16px (' + c.fontSize + ') zooms the page on iOS: ' + c.el);
+  for (const img of result.brokenImages || []) console.log('  ✗ image failed to decode (naturalWidth=0): ' + img.el);
 }
 
 if (isMain) await checkPages(process.argv.slice(2)).catch(error => {

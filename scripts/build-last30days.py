@@ -136,24 +136,166 @@ def complete_jpeg(data: bytes) -> bool:
     return False
 
 
-def hero_figure(spec: dict) -> str:
+def complete_webp(data: bytes) -> bool:
+    """Require exact RIFF container length, WEBP header, valid chunks, and nonzero dimensions."""
+    if len(data) < 20 or data[:4] != b"RIFF" or data[8:12] != b"WEBP":
+        return False
+    if struct.unpack_from("<I", data, 4)[0] + 8 != len(data):
+        return False
+    has_dims = False
+    has_data = False
+    pos = 12
+    while pos < len(data):
+        if pos + 8 > len(data):
+            return False
+        fourcc = data[pos:pos + 4]
+        size = struct.unpack_from("<I", data, pos + 4)[0]
+        payload = pos + 8
+        nxt = payload + size + (size & 1)
+        if nxt > len(data):
+            return False
+        if fourcc == b"VP8 ":
+            if size < 10 or data[payload + 3:payload + 6] != b"\x9d\x01\x2a":
+                return False
+            w = struct.unpack_from("<H", data, payload + 6)[0] & 0x3fff
+            h = struct.unpack_from("<H", data, payload + 8)[0] & 0x3fff
+            if w > 0 and h > 0:
+                has_dims = True
+                has_data = True
+        elif fourcc == b"VP8L":
+            if size < 5 or data[payload] != 0x2f:
+                return False
+            has_dims = True
+            has_data = True
+        elif fourcc == b"VP8X":
+            if size != 10:
+                return False
+            w = 1 + (data[payload + 4] | (data[payload + 5] << 8) | (data[payload + 6] << 16))
+            h = 1 + (data[payload + 7] | (data[payload + 8] << 8) | (data[payload + 9] << 16))
+            if w > 0 and h > 0:
+                has_dims = True
+        elif fourcc == b"ANMF" and size >= 16:
+            has_data = True
+        pos = nxt
+    return has_dims and has_data
+
+
+def complete_gif(data: bytes) -> bool:
+    """Require GIF87a/GIF89a header, nonzero screen dimensions, valid image block, and 0x3b trailer."""
+    if len(data) < 26 or data[:6] not in (b"GIF87a", b"GIF89a") or data[-1] != 0x3b:
+        return False
+    w, h = struct.unpack_from("<HH", data, 6)
+    if not w or not h:
+        return False
+    packed = data[10]
+    pos = 13 + (3 * (1 << ((packed & 0x07) + 1)) if (packed & 0x80) else 0)
+    if pos >= len(data) - 1:
+        return False
+    has_image = False
+    while pos < len(data):
+        intro = data[pos]
+        pos += 1
+        if intro == 0x3b:
+            return has_image and pos == len(data)
+        if intro == 0x2c:
+            if pos + 10 > len(data):
+                return False
+            iw, ih = struct.unpack_from("<HH", data, pos + 4)
+            ip = data[pos + 8]
+            pos += 9 + (3 * (1 << ((ip & 0x07) + 1)) if (ip & 0x80) else 0)
+            if pos >= len(data) or not iw or not ih:
+                return False
+            pos += 1  # LZW minimum code size
+            saw_data = False
+            while pos < len(data):
+                sub = data[pos]
+                pos += 1
+                if sub == 0:
+                    break
+                saw_data = True
+                pos += sub
+            if not saw_data or pos > len(data):
+                return False
+            has_image = True
+        elif intro == 0x21:
+            if pos >= len(data):
+                return False
+            pos += 1
+            while pos < len(data):
+                sub = data[pos]
+                pos += 1
+                if sub == 0:
+                    break
+                pos += sub
+            if pos > len(data):
+                return False
+        else:
+            return False
+    return False
+
+
+_RASTER_CHECKS = {
+    "png": complete_png,
+    "jpeg": complete_jpeg,
+    "webp": complete_webp,
+    "gif": complete_gif,
+}
+
+
+def _read_regular_image(image_ref: str, base_dir: Path) -> str:
+    candidate = Path(image_ref)
+    if not candidate.is_absolute():
+        candidate = base_dir / candidate
+    resolved_parent = candidate.parent.resolve(strict=True)
+    target = resolved_parent / candidate.name
+    if target.is_symlink() or not target.is_file():
+        raise ValueError("heroImage path must point to an existing regular image file")
+    flags = os.O_RDONLY | getattr(os, "O_NOFOLLOW", 0) | getattr(os, "O_NONBLOCK", 0)
+    fd = os.open(str(target), flags)
+    try:
+        raw = os.read(fd, 50_000_000)
+        chunks = [raw]
+        while raw:
+            raw = os.read(fd, 1_048_576)
+            if raw:
+                chunks.append(raw)
+        data = b"".join(chunks)
+    finally:
+        os.close(fd)
+    for fmt, check in _RASTER_CHECKS.items():
+        if check(data):
+            return f"data:image/{fmt};base64,{base64.b64encode(data).decode('ascii')}"
+    raise ValueError("expected a complete, valid PNG, JPEG, WebP, or GIF heroImage file")
+
+
+def hero_figure(spec: dict, base_dir: Path | None = None) -> str:
     if "heroImage" not in spec and "hero_image" not in spec:
         return ""
     uri = spec.get("heroImage", spec.get("hero_image"))
     if spec.get("hero_image", uri) != uri:
         raise ValueError("conflicting hero image fields")
-    pattern = r"data:image/(png|jpeg);base64,([A-Za-z0-9+/]+={0,2})"
-    match = re.fullmatch(pattern, uri, re.I | re.ASCII) if isinstance(uri, str) else None
-    if not match:
-        raise ValueError("heroImage must be an inline base64 PNG or JPEG")
-    mime, payload = match.groups()
-    try:
-        raw = base64.b64decode(payload, validate=True)
-    except ValueError as exc:
-        raise ValueError("invalid heroImage base64") from exc
-    complete = complete_png if mime.lower() == "png" else complete_jpeg
-    if base64.b64encode(raw).decode("ascii") != payload or not complete(raw):
-        raise ValueError("expected a complete, canonical PNG or JPEG heroImage")
+    if not isinstance(uri, str) or not uri.strip():
+        raise ValueError("heroImage must be an inline base64 raster or local image path")
+    if uri.lower().startswith("data:"):
+        pattern = r"data:image/(png|jpeg|webp|gif);base64,([A-Za-z0-9+/]+={0,2})"
+        match = re.fullmatch(pattern, uri, re.I | re.ASCII)
+        if not match:
+            raise ValueError("heroImage must be an inline base64 PNG, JPEG, WebP, or GIF")
+        mime, payload = match.groups()
+        try:
+            raw = base64.b64decode(payload, validate=True)
+        except ValueError as exc:
+            raise ValueError("invalid heroImage base64") from exc
+        complete = _RASTER_CHECKS[mime.lower()]
+        if base64.b64encode(raw).decode("ascii") != payload or not complete(raw):
+            raise ValueError("expected a complete, canonical PNG, JPEG, WebP, or GIF heroImage")
+    else:
+        if re.match(r"^[a-zA-Z][a-zA-Z0-9+.-]*:", uri):
+            raise ValueError("heroImage must be an inline base64 raster or local image path")
+        try:
+            uri = _read_regular_image(uri, base_dir or Path.cwd())
+        except OSError as exc:
+            raise ValueError(f"cannot read heroImage file: {exc}") from exc
     alt = spec.get("heroAlt", "")
     caption = spec.get("heroCaption", "")
     if not isinstance(alt, str) or not isinstance(caption, str):
@@ -829,7 +971,7 @@ document.querySelectorAll('.ask button').forEach((b) => {
 """
 
 
-def build(spec: dict, out_name: str) -> str:
+def build(spec: dict, out_name: str, base_dir: Path | None = None) -> str:
     topic = spec["topic"]
     win = spec["window"]
     # Aliases resolve on a copy, so the caller's spec is left as written.
@@ -998,7 +1140,7 @@ def build(spec: dict, out_name: str) -> str:
 <div class="layout">
   <aside class="rail-left" aria-label="Contents"><nav><div class="rail-label">In this brief</div>{toc_links}</nav></aside>
   <main id="main">
-    {hero_figure(spec)}<header>
+    {hero_figure(spec, base_dir)}<header>
       <div class="badge">{E(spec.get("badge", ""))}</div>
       <h1>{E(spec["title"])}</h1>
       <p class="dek">{E(spec.get("dek", ""))}</p>
@@ -1047,8 +1189,9 @@ def main() -> int:
         if out.suffix.lower() != ".html":
             raise ValueError("output must be an .html file")
         source = sys.stdin.buffer.read() if sys.argv[1] == "-" else Path(sys.argv[1]).read_bytes()
+        base_dir = Path.cwd() if sys.argv[1] == "-" else Path(sys.argv[1]).resolve().parent
         spec = json.loads(source.decode("utf-8"))
-        page = build(spec, out.name)
+        page = build(spec, out.name, base_dir=base_dir)
         with tempfile.TemporaryDirectory(dir=out.parent, prefix=".render-") as stage:
             candidate = Path(stage) / "candidate"
             candidate.write_text(page, encoding="utf-8")
