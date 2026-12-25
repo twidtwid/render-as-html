@@ -70,7 +70,7 @@ function comparison() {
   refresh();
 }
 
-build('comparison', (spec, { name, title }) => {
+build('comparison', (spec, { name, title, image }) => {
   const options = list(spec.options, 'options').map(option => typeof option === 'string'
     ? { id: option, label: option } : { id: option.id, label: text(option.label ?? option.name) });
   if (options.length < 2 || new Set(options.map(o => text(o.id))).size !== options.length)
@@ -90,8 +90,13 @@ build('comparison', (spec, { name, title }) => {
   indexed(criteria, 'criterion id');
   const matrix = scaffold('07-table-comparison', true);
   const theme = scaffold('02-bar', true).theme;
+  const heroCss = image
+    ? `.svg-bar { display: block; max-width: 100%; height: auto; margin: 0 auto 1.25rem; border: 1px solid var(--rule); border-radius: 4px; box-sizing: border-box; }
+.hero-art { margin: 0 auto 1.25rem; max-width: 100%; box-sizing: border-box; }
+.hero-art .svg-bar { margin-bottom: 0; }`
+    : '';
   return {
-    css: [theme, matrix.matrix].join('\n'),
+    css: [theme, matrix.matrix, heroCss].filter(Boolean).join('\n'),
     body: `<a class="skip-link" href="#main-content">Skip to main content</a>
 <div class="sticky-header"><div class="sticky-header-inner">
   <span class="artifact-title">Weighted comparison</span>
@@ -106,6 +111,7 @@ build('comparison', (spec, { name, title }) => {
     <div class="eyebrow">${spec.date}</div><h1>${title}</h1>
     <p class="tldr">${escape(spec.subtitle ?? '')}</p>
   </header>
+  ${image}
   <div class="winner-banner">Current result
     <span id="recName" class="winner-name" aria-live="polite"></span>
   </div>

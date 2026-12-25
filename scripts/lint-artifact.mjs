@@ -26,8 +26,12 @@ import { REQUIRED_META, FEATURES, SHAPE_FEATURES, EXTERNAL_RESOURCE, hasMeta, at
 
 const REPO = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const SHAPE_REGISTRY = JSON.parse(fs.readFileSync(path.join(REPO, "contracts/shapes.json"), "utf8"));
-const SHAPE_BY_ID = Object.fromEntries(SHAPE_REGISTRY.shapes.map((s) => [s.id, s]));
-const FEATURE_DETECTORS = { ...FEATURES, ...SHAPE_FEATURES };
+const SHAPE_BY_ID = new Map(SHAPE_REGISTRY.shapes.map((s) => [s.id, s]));
+const FEATURE_DETECTORS = new Map(Object.entries({ ...FEATURES, ...SHAPE_FEATURES }));
+
+function rootHtmlTag(html) {
+  return html.replace(/<!--[\s\S]*?-->/g, "").match(/<html\b[^>]*>/i)?.[0] || "";
+}
 
 const LONGFORM_FLOOR = 30_000;
 
@@ -35,6 +39,7 @@ function parseArgs(argv) {
   const opts = {
     longform: false,
     reference: false,
+    custom: false,
     json: false,
     published: false,
     against: null,
@@ -47,6 +52,7 @@ function parseArgs(argv) {
     const a = argv[i];
     if (a === "--longform") opts.longform = true;
     else if (a === "--reference") opts.reference = true;
+    else if (a === "--custom") opts.custom = true;
     else if (a === "--json") opts.json = true;
     else if (a === "--published") opts.published = true;
     else if (a === "--against") {
@@ -75,8 +81,9 @@ function parseArgs(argv) {
 
 function usage() {
   process.stderr.write(
-    "usage: node scripts/lint-artifact.mjs [--longform] [--reference] [--published] [--json] [--against prior.html] [--allow-dropped-id id] [--allow-dropped-key key] [--allow-sensitive kind] <file.html> [more.html ...]\n" +
+    "usage: node scripts/lint-artifact.mjs [--longform] [--reference] [--custom] [--published] [--json] [--against prior.html] [--allow-dropped-id id] [--allow-dropped-key key] [--allow-sensitive kind] <file.html> [more.html ...]\n" +
     "  --reference            single-primitive reference pages: skip the >=3 HTML-native feature floor (all other checks still run)\n" +
+    "  --custom               intentional hand-authored artifact: skip the data-builder=\"render-as-html\" provenance requirement (tokens and all other checks still run)\n" +
     "  --against prior.html   require a distinct file (no aliases); fail on dropped ids, copy-as-prompt, or all inline scripts\n" +
     "  --allow-dropped-id     permit one dropped id when the rename is the point of the update; repeat as needed\n" +
     "  --allow-dropped-key    permit one removed localStorage key under --against; repeat as needed\n" +
@@ -112,7 +119,8 @@ function lintSource(file, opts) {
   }
 
   // --- head hygiene ---
-  if (!/<html\b[^>]*\blang=["'][a-z-]+["']/i.test(html)) fails.push('missing <html lang="…">');
+  const htmlTag = rootHtmlTag(html);
+  if (!/\blang=["'][a-z-]+["']/i.test(htmlTag)) fails.push('missing <html lang="…">');
   if (!hasMeta(html, "name", "viewport")) fails.push("missing viewport meta (mobile is a hard requirement)");
   if (!/<link\b[^>]*\brel=["']icon["'][^>]*\bhref=["']data:,["'][^>]*>/i.test(html))
     fails.push('missing blank data favicon <link rel="icon" href="data:,">');
@@ -175,20 +183,38 @@ function lintSource(file, opts) {
   if (!opts.reference && features.length < 3)
     fails.push(`only ${features.length} HTML-native feature(s) detected (${features.join(", ") || "none"}); need ≥3 — this reads as styled prose, not an artifact`);
 
-  // --- declared shape (read <html data-shape> only, never gallery-card attrs) ---
+  // --- declared shape (read real <html data-shape>, ignoring HTML comments) ---
   if (!opts.reference) {
-    const htmlTag = html.match(/<html\b[^>]*>/i)?.[0] || "";
     const declared = attrValue(htmlTag, "data-shape");
+    const shapeDef = declared ? SHAPE_BY_ID.get(declared) : undefined;
     if (!declared) {
       fails.push('missing <html data-shape="…"> — set it to a contracts/shapes.json id');
-    } else if (!SHAPE_BY_ID[declared]) {
+    } else if (!shapeDef) {
       fails.push(`data-shape="${declared}" is not a contracts/shapes.json id`);
     } else {
-      for (const key of SHAPE_BY_ID[declared].requiredFeatures || []) {
-        const rx = FEATURE_DETECTORS[key];
+      for (const key of shapeDef.requiredFeatures || []) {
+        const rx = FEATURE_DETECTORS.get(key);
         if (!rx) fails.push(`data-shape="${declared}" requires unknown feature ${key}`);
         else if (!rx.test(html)) fails.push(`data-shape="${declared}" is missing required feature ${key}`);
       }
+      if (!opts.custom) {
+        const builder = attrValue(htmlTag, "data-builder");
+        if (builder !== "render-as-html") {
+          fails.push(`data-shape="${declared}" is missing data-builder="render-as-html" — generate it with \`render-as-html build --shape ${declared} --spec <spec.json> --out <out.html>\` or pass --custom for an intentional hand-built page`);
+        }
+      }
+    }
+    const cssSource = [...html.matchAll(/<style\b[^>]*>([\s\S]*?)<\/style>/gi)]
+      .map((m) => m[1])
+      .join("\n")
+      .replace(/\/\*[\s\S]*?\*\//g, "");
+    const missingTokens = ["--paper", "--ink", "--accent"].filter(
+      (token) => !new RegExp(`${token}\\s*:`).test(cssSource),
+    );
+    if (missingTokens.length) {
+      fails.push(
+        `missing render-as-html design tokens (${missingTokens.join(", ")}) — use \`render-as-html build --shape ${declared || "<shape>"}\` or the DESIGN.md palette tokens`,
+      );
     }
   }
 
@@ -245,7 +271,7 @@ function lintSource(file, opts) {
   if (opts.longform && bytes < LONGFORM_FLOOR)
     fails.push(`${bytes} bytes < ${LONGFORM_FLOOR}B long-form floor — likely rendered off a summary / skipped features`);
 
-  const docShape = attrValue(html.match(/<html\b[^>]*>/i)?.[0] || '', 'data-shape');
+  const docShape = attrValue(htmlTag, 'data-shape');
   if (!opts.reference && docShape === 'document' && /<h2\b/i.test(html) && !/<iframe\b/i.test(html) && !hasCopyPrompt(html, scriptSrc))
     warns.push('document artifact with <h2> sections has no copy-as-prompt control');
 
@@ -254,7 +280,7 @@ function lintSource(file, opts) {
 
 // Only identity-bearing feedback controls, never graph labels or other data-id uses.
 function feedbackIds(html, fails = []) {
-  const shape = attrValue(html.match(/<html\b[^>]*>/i)?.[0] || '', 'data-shape');
+  const shape = attrValue(rootHtmlTag(html), 'data-shape');
   const classes = new Map([['editorial','claim-card'], ['document','checklist-item'], ['triage-board','card']]);
   const ids = new Set();
   const watch = shape === 'last30days';
@@ -436,9 +462,13 @@ function storageKeys(html) {
 
 function againstFails(priorHtml, nextHtml, opts) {
   const fails = [];
-  const shape = html => attrValue(html.replace(/<!--[\s\S]*?-->/g, '').match(/<html\b[^>]*>/i)?.[0] || '', 'data-shape');
+  const shape = html => attrValue(rootHtmlTag(html), 'data-shape');
   const before = shape(priorHtml), after = shape(nextHtml);
   if (before && before !== after) fails.push('update changed data-shape from ' + before + ' to ' + (after || '(missing)'));
+  const builder = html => attrValue(rootHtmlTag(html), 'data-builder');
+  if (builder(priorHtml) === 'render-as-html' && builder(nextHtml) !== 'render-as-html') {
+    fails.push('update dropped data-builder="render-as-html"');
+  }
   const kept = storageKeys(nextHtml);
   for (const key of storageKeys(priorHtml)) {
     if (!kept.has(key) && !opts.allowDroppedKeys.has(key)) fails.push('dropped localStorage key: ' + key);

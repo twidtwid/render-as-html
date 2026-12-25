@@ -1,6 +1,7 @@
 """First renders and the shared Chromium publication path."""
 from __future__ import annotations
 
+import base64
 import json
 import os
 from pathlib import Path
@@ -99,7 +100,7 @@ def test_spec_safety(tmp_path, shape):
     if shape == "comparison":
         spec["options"][0]["label"] = value
     else:
-        spec["heroImage"] = "data:image/png;base64,iVBORw0KGgo="
+        spec["heroImage"] = fixture("deck-review")["slides"][2]["image"]
     node(*args, stdin=json.dumps(spec))
     html = target.read_text()
     assert value not in html and "&lt;/script&gt;" in html
@@ -111,7 +112,8 @@ def test_local_hero_and_duplicate_ids(tmp_path):
     spec = fixture("dashboard")
     src, out = tmp_path / "spec.json", tmp_path / "clip.html"
     spec["heroImage"] = "hero.jpg"
-    (tmp_path / "hero.jpg").write_bytes(bytes.fromhex("ffd8ffe00010ffd9"))
+    jpeg_uri = fixture("deck-review")["slides"][1]["image"]
+    (tmp_path / "hero.jpg").write_bytes(base64.b64decode(jpeg_uri.split(",", 1)[1]))
     spec["rows"].append(spec["rows"][0])
     src.write_text(json.dumps(spec))
     node("scripts/build-dashboard.mjs", src, out, ok=False)

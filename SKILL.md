@@ -8,6 +8,27 @@ description: Create or update a designed, self-contained HTML artifact as the so
 
 Create designed HTML artifacts that are the files of record: the thing the user reads, edits, shares, and revisits.
 
+## Fast Path (start here — works from any directory)
+
+For every new structured artifact, start with the bundled CLI (`<skill-dir>/bin/render-as-html`, or `render-as-html` on `PATH`). It resolves templates from the skill directory and user paths from your current working directory. Skip reading example HTML or writing one-off generators; edit the built HTML directly for follow-up revisions.
+
+```sh
+# 1. Pick the right shape for your intent (returns anchored argv, rationale, interactions, hero rule & skeleton)
+<skill-dir>/bin/render-as-html plan --intent "security assessment with findings and recommendations" --json
+
+# 2. Print a minimal valid JSON spec skeleton for that shape
+<skill-dir>/bin/render-as-html schema editorial > spec.json
+
+# 3. Build self-contained HTML with optional hero art + full validation
+<skill-dir>/bin/render-as-html build --shape editorial --spec spec.json --out report.html --hero hero.jpg --validate
+
+# 4. Validate later edits (add --against prior.html on updates; --custom only for intentional hand-built pages)
+<skill-dir>/bin/render-as-html validate report.html
+```
+
+- **Single hero owner:** Pass `--hero <file>` (with optional `--hero-alt` and `--hero-caption`) or `heroImage` in JSON. All 15 JSON builders (including `editorial`, `document`, `comparison`, `last30days`) embed and position hero art natively — never splice hero markup by hand.
+- **Dual-destination / strict-CSP rule:** When a task also needs a web/app copy under strict CSP, build the canonical self-contained artifact with `render-as-html build` first, then adapt only the secondary site copy to match that host's CSP.
+
 ## Artifact forms
 
 For edits use the delivered HTML. For new work read the brief and only needed supporting files. Clarify ambiguous inputs.
@@ -18,9 +39,9 @@ Never render off a WebFetch summary. Fetch the **full source** with `curl -fsSL 
 
 ## Output
 
-- **User preferences (`node scripts/config.mjs show`):** Stored outside the repo at `~/.config/render-as-html/config.json` (or `$RENDER_AS_HTML_CONFIG`). Supports 7 publish destinations (`local`, `tailscale-internal`, `tailscale-funnel`, `ht-ml.app`, `fly-sprite`, `cloudflare-pages`, `github-pages`; override via `RENDER_AS_HTML_DESTINATION`) and **illo** hero artwork defaults (`enabled: true`, `character: cadence`; override via `RENDER_AS_HTML_ILLO=0` to disable and `RENDER_AS_HTML_ILLO_CHARACTER=<name>`).
+- **User preferences (`node <skill-dir>/scripts/config.mjs show`):** Stored outside the repo at `~/.config/render-as-html/config.json` (or `$RENDER_AS_HTML_CONFIG`). Supports 7 publish destinations (`local`, `tailscale-internal`, `tailscale-funnel`, `ht-ml.app`, `fly-sprite`, `cloudflare-pages`, `github-pages`; override via `RENDER_AS_HTML_DESTINATION`) and **illo** hero artwork defaults (`enabled: true`, `character: cadence`; override via `RENDER_AS_HTML_ILLO=0` to disable and `RENDER_AS_HTML_ILLO_CHARACTER=<name>`).
 - Default local path: `output_dir/<YYYY-MM-DD>-<slug>.html` (default `~/Reports`).
-- **Editorial illustration (illo default):** When `illo.enabled` is true (default) and the `illo` skill is available, generate one hero illustration with the configured character (`cadence` by default), compress and embed it inline as `data:image/jpeg;base64,...` (`bin/og-card.mjs` frames it on the social card automatically). Skip cleanly when `RENDER_AS_HTML_ILLO=0` or `illo` is unavailable.
+- **Editorial illustration (illo default):** When `illo.enabled` is true (default) and the `illo` skill is available, generate one hero illustration with the configured character (`cadence` by default), compress and embed it inline as `data:image/jpeg;base64,...` (`<skill-dir>/bin/og-card.mjs` frames it on the social card automatically). Skip cleanly when `RENDER_AS_HTML_ILLO=0` or `illo` is unavailable.
 - Slug: kebab-case from the artifact title.
 - Auto-`open` the file at the end when the environment allows it. The browser is where this thing lives.
 - Footer shows the artifact's filename and generated/updated timestamp. Use the bare filename there and in `ARTIFACT_PATH`, never `~/Reports/…` or an absolute path: a local path in the page fails the publish-time sensitivity scan (2026-11-09).
@@ -58,14 +79,14 @@ Collect edits into a precise instruction targeting the delivered HTML, not a sid
 | id | Reader task | Pick when | Register |
 |---|---|---|---|
 | `dashboard` | filter records | Network scans, system reports, device lists, ops data — anything tabular with categories that benefit from filtering | instrument |
-| `document` | consult prose | Plans, specs, technical briefings, brainstorms, meeting notes — prose-heavy reference docs read paragraph-to-paragraph | reading |
+| `document` | consult prose | Reference plans, specs, design docs, brainstorms, meeting notes, and checklists — prose-heavy reference docs read section-to-section | reading |
 | `timeline` | trace dates | Dated logs, diaries, retrospectives, project histories, trip journals | reading |
 | `runbook` | execute steps | Disaster recovery, deploy guides, machine rebuilds — sequential procedure being executed not read | instrument |
 | `comparison` | compare options | X vs Y vs Z decision matrices, model comparisons, vendor pickers | instrument |
 | `network-map` | trace connections | People/relationships, brain backlinks, dependencies — connections matter | instrument |
 | `triage-board` | assign buckets | Bucketing items into 3–5 columns (Now/Next/Later/Cut), inbox triage, GTD reorg | instrument |
 | `developer` | review code | PR writeups, code review, explain this code — annotated diff with severity findings | instrument |
-| `editorial` | weigh an argument | Article summaries, essays, roundups, and argument-driven long-form where the reader absorbs claims, entities, and sources | reading |
+| `editorial` | weigh an argument | Assessments, audits, briefings, executive reports, article summaries, essays, and roundups where the reader weighs findings, claims, entities, and sources | reading |
 | `execution-log` | monitor progress | Live or snapshot execution telemetry — branch status, plan progress, event stream, observed state | instrument |
 | `deck-review` | approve slides | Slide deck review/approval surfaces — status memo, slide preview, per-slide notes, send-back workflow | hybrid |
 | `podcast` | explore an episode | A podcast episode rendered as a briefing alongside a transcript browser | hybrid |
@@ -79,38 +100,34 @@ Gold: `examples/<id>.html`. Read `references/shapes/<id>.md` first for `editoria
 
 **Choose the shortest applicable path.** Use the fast path for structured inputs. For custom work read the selected gold example, its reference if present, and only the primitives you implement. For updates edit the delivered HTML directly. Never regenerate over hand edits.
 
-## Fast Path (target <10s)
+## Fast Path details (target <10s)
 
-For new structured reports, Claude, Codex, Gemini and OpenCode should always start with a deterministic builder. Skip example reads and one-off generators. Run from the skill directory with a fresh output path. Use the HTML directly for later edits.
+All 15 JSON shapes build deterministically through `render-as-html build --shape <shape>` (or `node <skill-dir>/scripts/build-artifact.mjs --shape <shape>`): `editorial`, `document`, `dashboard`, `comparison`, `timeline`, `runbook`, `triage-board`, `developer`, `execution-log`, `network-map`, `calculator`, `itinerary`, `deck-review`, `visual-compare`, and `last30days`. Use `--spec -` (or positional `-`) for stdin. Add `--validate`, `--inject-og`, or `--published` (plus optional `--sizes WxH,...`, `--longform`, `--allow-sensitive KIND`) to validate in the same run. Omit `--published` for private content. Start enabled hero artwork alongside JSON preparation; pass `--no-illo` for quick drafts without hero art.
 
-```sh
-node scripts/build-artifact.mjs --shape dashboard --validate --inject-og --published spec.json draft/report.html
-```
-
-Other shapes include `document`, `editorial`, `comparison`, `timeline`, `runbook`, `triage-board`, `developer`, `execution-log`, `network-map`, `calculator`, `itinerary`, `deck-review`, `visual-compare` or `last30days`. Use `-` for stdin. This prints millisecond timings and output paths. It runs local checks only. Omit `--published` for private content. Omit all three flags for HTML alone. When validating, `--sizes WxH,...`, `--longform` and `--allow-sensitive KIND` forward to `validate.mjs`. Start enabled hero artwork alongside JSON preparation. For a quick internal draft, omit `heroImage` and use `--no-illo`. Skip serial illustration retries.
-
-Each value below is a complete input for its named shape. Use plain text, real dates, unique stable string IDs and HTTP(S) links.
+Run `render-as-html schema <shape>` for a ready-to-fill JSON skeleton. Every builder stamps `data-builder="render-as-html"`, accepts plain text, `YYYY-MM-DD` dates, unique stable string IDs, HTTP(S) links, and native hero fields (`--hero` or `heroImage` as an inline JPEG/PNG/WebP/GIF data URI or local raster path, plus optional `heroAlt` and `heroCaption`).
 
 ```json
 {
+  "editorial": {"title":"Site security assessment","date":"2026-06-12","dek":"Key findings and prioritized fixes.",
+    "thesis":"Three configuration fixes remove the highest-risk gaps without a stack rewrite.",
+    "takeaways":["Harden headers first: strict CSP and HSTS block the highest-probability paths."],
+    "entities":[{"id":"edge","name":"Edge proxy","category":"Tools"}],
+    "sources":[{"id":"scan","label":"Header scan","note":"Staging capture"}],
+    "sections":[{"id":"headers","title":"Response headers","claim":"Missing CSP leaves inline injection open","bullets":["Recommendation: ship nonce-based CSP in report-only mode first."],"entities":["edge"],"sources":["scan"]}]},
+  "document": {"title":"Workshop plan","description":"Room selection and rollout checklist","date":"2026-06-12",
+    "sections":[{"id":"room","title":"Room","paragraphs":["Book the loft."],"evidence":"Rent is lower."}]},
   "dashboard": {"title":"Weekly plays","date":"2026-06-12","subtitle":"Studio clips","description":"Explore clips.",
     "kpis":[{"label":"Plays","value":120,"detail":"Seven days"}],"categories":["Print"],
     "columns":[{"key":"clip","label":"Clip","isLink":true},{"key":"plays","label":"Plays","align":"right","isMono":true,"sortable":true}],
     "rows":[{"id":"a","category":"Print","url":"https://example.org/a","clip":"Ink","plays":120,"likes":42,"note":""}],
     "barChart":{"title":"Reach","items":[{"id":"a","label":"Ink","value":120}],
       "metrics":[{"key":"plays","label":"Plays"},{"key":"likes","label":"Likes","suffix":" likes"}]}},
-  "editorial": {"title":"Later hours","date":"2026-06-12","publication":"City Desk","author":"M. Chen","sourceUrl":"https://example.org/story",
-    "dek":"The trial","thesis":"Visits grew.","takeaways":["Transit drove turnout: extend hours only where evening buses run."],
-    "entities":[{"id":"e","name":"East"}],"sources":[{"id":"s","label":"Log","url":"https://example.org/log"}],
-    "sections":[{"id":"visits","title":"Evenings","claim":"Visits doubled","bullets":["Foot traffic: East counted 40 evening readers."],"entities":["e"],"sources":["s"]}]},
   "comparison": {"title":"Choose a room","date":"2026-06-12","subtitle":"Hourly rent","options":["Hall","Loft"],
-    "criteria":[{"id":"rent","label":"Rent","weight":3,"direction":"lower"}],"scores":{"rent":[80,55]},"verdict":"Loft costs less."},
-  "document": {"title":"Workshop plan","description":"Room selection","date":"2026-06-12",
-    "sections":[{"id":"room","title":"Room","paragraphs":["Book the loft."],"evidence":"Rent is lower."}]}
+    "criteria":[{"id":"rent","label":"Rent","weight":3,"direction":"lower"}],"scores":{"rent":[80,55]},"verdict":"Loft costs less."}
 }
 ```
 
-For HTML alone, omit validation flags. See [schemas](README.md#structured-first-renders) and `tests/fixtures/<shape>.json` for timeline eras, runbook steps, triage cards, annotated diffs and log phases. Except for comparison and document, builders accept an inline JPEG/PNG `heroImage` and `heroAlt`. Node templates also accept relative JPEG paths. Use `title`, `date` and stable IDs. Complete inputs for the five shapes below also live in `tests/fixtures/<shape>.json`.
+See [schemas](README.md#structured-first-renders), `render-as-html schema <shape>`, and `tests/fixtures/<shape>.json` for timeline eras, runbook steps, triage cards, annotated diffs, log phases, and the five specialized shapes below:
 
 - `network-map` uses ≤30 `nodes[{id,label,group,detail?,url?}]` and ≤30 `edges[{from,to,label?}]`.
 - `calculator` sums `breakdown[{id,label,weight,factors}]`. Each weight multiplies the listed input IDs. Use [] for fixed fees. Supply `inputs[{id,label,min,max,step,value}]` and optional `presets[{label,values}]` keyed by input ID.
@@ -118,11 +135,11 @@ For HTML alone, omit validation flags. See [schemas](README.md#structured-first-
 - `deck-review` uses a unique `deckId` and `slides[{id,title,lines?}]` with `headline,body` or `image,alt`. Feedback stays in this browser. The file is unencrypted.
 - `visual-compare` uses `pairs[{id,title,before,after}]`. Each side has `image,alt`. Slide and pair images require inline JPEG/PNG data URIs.
 
-For editorial summaries, set `publication`, `author` and `sourceUrl`, keep briefs scannable (~400–750 words across 4–6 sections using `bullets` and optional `quote` rather than dense multi-paragraph rewrites), and reserve linked URLs for `Read next` (unlinked citations move to `Cited in piece`).
+For `editorial`: internal assessments, audits, and executive briefings may omit `publication`, `author`, and `sourceUrl`; external article summaries should set them. Keep briefs scannable (~400–750 words across 4–6 sections using `bullets` and optional `quote`), and reserve linked URLs for `Read next` (unlinked citations move to `Cited in piece`).
 
-For `/last30days` start enabled hero art when research starts. Read the saved raw research file, skip terminal progress and synthesize the [brief spec](references/shapes/last30days.md). Run `node scripts/build-artifact.mjs --shape last30days --validate --inject-og --published spec.json brief.html` once (Python 3 required). Inspect `brief.og.png` before sharing.
+For `/last30days` start enabled hero art when research starts. Read the saved raw research file, skip terminal progress, synthesize the [brief spec](references/shapes/last30days.md), and run `<skill-dir>/bin/render-as-html build --shape last30days --spec spec.json --out brief.html --hero hero.jpg --validate --inject-og --published` once (Python 3 required). Inspect `brief.og.png` before sharing.
 
-For podcast packages use `uv run python bin/render-podcast episode.package.json -o draft/`. Keep both siblings. Generate and review a separate `--public` pair before sharing. Validate podcast HTML with `node scripts/validate.mjs --inject-og` and add `--published` for sharing.
+For podcast packages use `uv run python <skill-dir>/bin/render-podcast episode.package.json -o draft/`. Keep both siblings. Generate and review a separate `--public` pair before sharing. Validate podcast HTML with `<skill-dir>/bin/render-as-html validate --inject-og` and add `--published` for sharing.
 
 ## Sub-patterns (within shapes, not standalone shapes)
 
@@ -221,12 +238,12 @@ Dark (via prefers-color-scheme):
 
 1. For updates, preserve an independent read-only prior (`prior/review.html`) and read the existing HTML. For rendered choices and dependent settings, see [edit recipes](references/edit-recipes.md).
 2. State reader task, registered shape ID, evidence, necessary primitives (possibly none) and how the design clears the bar. Set `data-shape` on `<html>`.
-3. Build the candidate separately with the intended basename. Inline CSS and vanilla JS. Reuse, don't retype or minify. Never slice examples by line number. Use `node scripts/extract-scaffold.mjs <shape> --json` for scaffolded shapes (`document` exposes full parts and `ARTIFACT_PATH`; `dashboard` exposes `css` and `js-clipboard` — set `ARTIFACT` to the safely quoted basename).
+3. Build the candidate separately with the intended basename. Inline CSS and vanilla JS. Reuse, don't retype or minify. Never slice examples by line number. Use `node <skill-dir>/scripts/extract-scaffold.mjs <shape> --json` for scaffolded shapes (`document` exposes full parts and `ARTIFACT_PATH`; `dashboard` exposes `css` and `js-clipboard` — set `ARTIFACT` to the safely quoted basename).
 4. Apply only the delta. Preserve unrelated edits, controls and permanent IDs. HTML-escape reader text. Review headlines, dimensions, flattening and the copy loop. At 375px require no body overflow, local scroll for wide content and fields ≥16px. For ≥5,000 source words require ≥30KB.
-5. **Validate trusted candidates before replacement** (skip duplicate runs after the fast path). For publication include the flags in step 6 on this same command. Use `node <this-skill-dir>/scripts/validate.mjs --against prior/review.html [--sizes 375x812,594x368] [--screenshot out.png] candidate/review.html` (omit `--against prior/review.html` for new files; add `--longform` for ≥5,000-word sources; `--allow-dropped-key KEY` for intentional storage renames). This runs static checks (including dead `#anchor`, `data-shape`, `localStorage` key, and focus-outline guards) then one batched Chrome pass across all candidates and sizes. For a podcast, pass the briefing; the transcript and its matching prior are included. Same-file baselines including symlinks and hard links fail; independent identical copies pass. Fix failures and review warnings. Reopen the candidate, verify controls, state and actual prompt targets. Replace only after validation and only if the original still matches the prior.
-6. **Publish when asked.** Always use one Chromium run for card capture and validation, `node scripts/validate.mjs --inject-og --published <output.html>`. It checks 1440×900, 375×812 and 594×368 by default and writes sibling `<stem>.og.png` plus metadata. Keep required siblings and links together. Verify hosted URLs and served images.
+5. **Validate trusted candidates before replacement** (skip duplicate runs after the fast path). Use `<skill-dir>/bin/render-as-html validate [--against prior/review.html] [--sizes 375x812,594x368] [--screenshot out.png] candidate/review.html` (add `--longform` for ≥5,000-word sources; `--allow-dropped-key KEY` for intentional storage renames; `--custom` only for intentional hand-built custom pages outside the builders). This enforces design tokens (`--paper`, `--ink`, `--accent`), build provenance (`data-builder="render-as-html"` unless `--custom`), dead `#anchor`, `data-shape`, `localStorage` key, and focus-outline guards, then one batched Chrome pass across all candidates and sizes. For a podcast, pass the briefing; the transcript and its matching prior are included. Same-file baselines including symlinks and hard links fail; independent identical copies pass. Fix failures and review warnings, then replace only after validation and only if the original still matches the prior.
+6. **Publish when asked.** Always use one Chromium run for card capture and validation: `<skill-dir>/bin/render-as-html validate --inject-og --published <output.html>`. It checks 1440×900, 375×812 and 594×368 by default and writes sibling `<stem>.og.png` plus metadata. Keep required siblings and links together. Verify hosted URLs and served images.
 
-   **ht-ml.app** makes the page and image public and indexable. Only publish on request. Review both files, then run `node scripts/publish-html-app.mjs brief.html`. It rescans, uploads the sibling `brief.og.png`, sets absolute social URLs and verifies both downloads. Add `--dry-run` for offline checks.
+   **ht-ml.app** makes the page and image public and indexable. Only publish on request. Review both files, then run `node <skill-dir>/scripts/publish-html-app.mjs brief.html`. It rescans, uploads the sibling `brief.og.png`, sets absolute social URLs and verifies both downloads. Add `--dry-run` for offline checks.
 
 7. **`open` the file** in the browser when the environment allows it.
 8. **Report back:** path, size, HTML-native features, and (if published) the public URL.

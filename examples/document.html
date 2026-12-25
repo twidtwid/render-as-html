@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en" data-shape="document">
+<html lang="en" data-shape="document" data-builder="render-as-html">
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
@@ -225,6 +225,12 @@
   main.main-content > .section > .table-wrap,
   main.main-content > .section > .calc {
     max-width: none;
+  }
+  main.main-content > .section > .table-tools,
+  main.main-content > .section > .table-wrap,
+  main.main-content > .section > .calc {
+    margin-left: max(0px, (100% - var(--measure)) / 2);
+    margin-right: 0;
   }
   /* A long title may run into the free gutter instead of wrapping early. */
   @media (min-width: 920px) {
@@ -487,6 +493,7 @@
     font-size: 13px;
     color: var(--ink);
     font-weight: 600;
+    overflow-wrap: normal;
   }
 
   tr:last-child td { border-bottom: none; }
@@ -1466,7 +1473,7 @@
             <tr>
               <td>document</td>
               <td>Reading</td>
-              <td>Plans, specs, technical briefings, brainstorms, meeting notes — prose-heavy reference docs read paragraph-to-paragraph</td>
+              <td>Reference plans, specs, design docs, brainstorms, meeting notes, and checklists — prose-heavy reference docs read section-to-section</td>
               <td data-v="3">3 / TOC + per-section copy + footnotes</td>
             </tr>
             <tr>
@@ -1478,7 +1485,7 @@
             <tr>
               <td>editorial</td>
               <td>Reading</td>
-              <td>Article summaries, essays, roundups, and argument-driven long-form where the reader absorbs claims, entities, and sources</td>
+              <td>Assessments, audits, briefings, executive reports, article summaries, essays, and roundups where the reader weighs findings, claims, entities, and sources</td>
               <td data-v="4">4 / search + entity cross-highlight + copy</td>
             </tr>
             <tr>

@@ -200,7 +200,7 @@ build('editorial', (spec, { name, title, image, parts }) => {
     <p class="kicker">${kickerHtml}</p>
     <h1 class="rail-title"><a href="#top">${title}</a></h1>
     ${bylineHtml}
-    <div class="about-card"><p>${escape(text(spec.dek))}</p></div>
+    <div class="about-card"><p>${escape(text(spec.dek ?? spec.subtitle ?? spec.description ?? spec.title))}</p></div>
     <nav class="section-nav" aria-label="Sections"><h3>Sections</h3>${links(false)}</nav>
   </aside>
   <main class="center" id="top"><div class="prose-wrap">

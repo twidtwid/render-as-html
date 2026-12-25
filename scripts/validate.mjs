@@ -11,7 +11,7 @@ import { resolveConfig } from './config.mjs';
 import { attrValue } from './lib/html-checks.mjs';
 import { runLint } from './lint-artifact.mjs';
 
-const usage = 'usage: node scripts/validate.mjs [--against prior.html] [--allow-dropped-id ID] [--allow-dropped-key KEY] [--sizes 375x812,594x368] [--screenshot out.png] [--allow-sensitive KIND] [--longform] [--published] [--inject-og] candidate.html [more.html ...]';
+const usage = 'usage: node scripts/validate.mjs [--against prior.html] [--allow-dropped-id ID] [--allow-dropped-key KEY] [--sizes 375x812,594x368] [--screenshot out.png] [--allow-sensitive KIND] [--longform] [--custom] [--published] [--inject-og] candidate.html [more.html ...]';
 const files = new Set();
 const flags = [];
 const phone = [];
@@ -25,7 +25,7 @@ function invalid() {
 while (args.length) {
   const arg = args.shift();
   if (arg === '--help') { console.log(usage); process.exit(0); }
-  if (arg === '--published' || arg === '--longform') flags.push(arg);
+  if (arg === '--published' || arg === '--longform' || arg === '--custom') flags.push(arg);
   else if (arg === '--inject-og') inject = true;
   else if (arg === '--screenshot' || arg === '--sizes') {
     if (!args[0] || args[0].startsWith('--')) invalid();
@@ -162,7 +162,7 @@ try {
     for (const file of files) {
       if (path.basename(file) === 'annotated-transcript.html') continue;
       const html = fs.readFileSync(file, 'utf8');
-      const shape = attrValue(html.match(/<html\b[^>]*>/i)?.[0] || '', 'data-shape').toLowerCase();
+      const shape = attrValue(html.replace(/<!--[\s\S]*?-->/g, '').match(/<html\b[^>]*>/i)?.[0] || '', 'data-shape').toLowerCase();
       if (ILLO_SHAPES.has(shape) && !RASTER_RE.test(html)) {
         console.log(
           `NOTE  ${path.basename(file)}: illo is enabled (character: ${cfg.illo.character}) but no embedded raster illustration was found — add a hero illo or set RENDER_AS_HTML_ILLO=0.`

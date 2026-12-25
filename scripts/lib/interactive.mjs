@@ -1,34 +1,8 @@
 // Shared first-render checks and browser wiring for interactive reviews.
-import { bindPrompt, build, escape, link, scaffold, text } from './build-shape.mjs';
-import { completePng } from './local-files.mjs';
-
-// Require a frame with dimensions, a scan and a final EOI. A MIME label or
-// an SOI prefix alone can also describe arbitrary bytes or a truncated file.
-function jpeg(bytes) {
-  if (bytes.readUInt16BE(0) !== 0xffd8 || bytes.readUInt16BE(bytes.length - 2) !== 0xffd9) return false;
-  let frame = false;
-  for (let pos = 2; pos + 4 < bytes.length;) {
-    if (bytes[pos++] !== 0xff) return false;
-    while (bytes[pos] === 0xff) pos++;
-    const tag = bytes[pos++];
-    const size = bytes.readUInt16BE(pos);
-    if (size < 2 || pos + size >= bytes.length - 2) return false;
-    if ([0xc0, 0xc1, 0xc2].includes(tag))
-      frame = size >= 11 && bytes.readUInt16BE(pos + 3) && bytes.readUInt16BE(pos + 5);
-    if (tag === 0xda) return frame && size >= 8;
-    pos += size;
-  }
-  return false;
-}
+import { bindPrompt, build, escape, link, scaffold, text, validateRasterDataUri } from './build-shape.mjs';
 
 export function raster(uri) {
-  const match = /^data:image\/(jpeg|png);base64,([A-Za-z0-9+/]+={0,2})$/i.exec(text(uri));
-  if (match) {
-    const bytes = Buffer.from(match[2], 'base64');
-    if (bytes.length >= 20 && bytes.toString('base64') === match[2] &&
-        (match[1].toLowerCase() === 'png' ? completePng(bytes) : jpeg(bytes))) return uri;
-  }
-  throw Error('Expected an inline base64 JPEG or PNG');
+  return validateRasterDataUri(uri);
 }
 
 export function url(value) {

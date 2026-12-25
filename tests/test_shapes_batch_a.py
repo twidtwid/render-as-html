@@ -34,7 +34,8 @@ def fixture(shape):
 def test_stdin_scaffold_and_escaping(tmp_path, shape):
     spec = fixture(shape)
     attack = '</script><script>alert("unsafe")</script>'
-    spec.update(title=attack, heroAlt=attack, heroImage="data:image/png;base64,iVBORw0KGgo=")
+    valid_png = fixture("deck-review")["slides"][2]["image"]
+    spec.update(title=attack, heroAlt=attack, heroImage=valid_png)
     (tmp_path / "spec.json").write_text(json.dumps(spec))
     target = tmp_path / "report.html"
     node(f"scripts/build-{shape}.mjs", tmp_path / "spec.json", target)

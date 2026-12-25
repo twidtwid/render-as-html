@@ -178,6 +178,10 @@ async function suite(files, sizes, measure, fixtures, roundTripTasks) {
     await layout();
     await resize(briefing, 385, 571);
     geometry(briefing);
+    const wideDoc = await open('examples/document.html', 1440, 900);
+    const docEdge = sel => Math.round(wideDoc.document.querySelector(sel).getBoundingClientRect().left);
+    check(docEdge('.table-tools') === docEdge('.section p'), 'table tools align with prose', docEdge('.table-tools'), docEdge('.section p'));
+    check(docEdge('.table-wrap') === docEdge('.section p'), 'table wrap aligns with prose', docEdge('.table-wrap'), docEdge('.section p'));
     const spark = await open('examples/primitives/03-sparkline.html', 320, 568);
     const cluster = spark.document.querySelector('.cluster');
     check(cluster.scrollWidth <= cluster.clientWidth, 'sparkline cluster width',

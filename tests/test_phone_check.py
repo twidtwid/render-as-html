@@ -301,7 +301,7 @@ def test_json_single_case_and_successful_multi_viewport(tmp_path):
     assert result.returncode == 0, result.stderr
     row = json.loads(result.stdout)
     assert set(row) == {"file", "ok", "viewport", "height", "scrollWidth", "scrollHeight",
-                        "wide", "smallControls", "errors", "overflow", "pass"}
+                        "wide", "smallControls", "brokenImages", "errors", "overflow", "pass"}
     result = _run("--sizes", "375x812,594x368", str(page), "--json")
     assert result.returncode == 0, result.stderr
     report = json.loads(result.stdout)
