@@ -11,7 +11,7 @@ import { resolveConfig } from './config.mjs';
 import { attrValue } from './lib/html-checks.mjs';
 import { runLint } from './lint-artifact.mjs';
 
-const usage = 'usage: node scripts/validate.mjs [--against prior.html] [--allow-dropped-id ID] [--allow-dropped-key KEY] [--sizes 375x812,594x368] [--screenshot out.png] [--allow-sensitive KIND] [--longform] [--published] [--inject-og] candidate.html [more.html ...]';
+const usage = 'usage: node scripts/validate.mjs [--against prior.html] [--allow-dropped-id ID] [--allow-dropped-key KEY] [--sizes 375x812,594x368] [--screenshot out.png] [--allow-sensitive KIND] [--longform] [--custom] [--published] [--inject-og] candidate.html [more.html ...]';
 const files = new Set();
 const flags = [];
 const phone = [];
@@ -25,7 +25,7 @@ function invalid() {
 while (args.length) {
   const arg = args.shift();
   if (arg === '--help') { console.log(usage); process.exit(0); }
-  if (arg === '--published' || arg === '--longform') flags.push(arg);
+  if (arg === '--published' || arg === '--longform' || arg === '--custom') flags.push(arg);
   else if (arg === '--inject-og') inject = true;
   else if (arg === '--screenshot' || arg === '--sizes') {
     if (!args[0] || args[0].startsWith('--')) invalid();

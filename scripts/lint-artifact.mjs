@@ -35,6 +35,7 @@ function parseArgs(argv) {
   const opts = {
     longform: false,
     reference: false,
+    custom: false,
     json: false,
     published: false,
     against: null,
@@ -47,6 +48,7 @@ function parseArgs(argv) {
     const a = argv[i];
     if (a === "--longform") opts.longform = true;
     else if (a === "--reference") opts.reference = true;
+    else if (a === "--custom") opts.custom = true;
     else if (a === "--json") opts.json = true;
     else if (a === "--published") opts.published = true;
     else if (a === "--against") {
@@ -75,8 +77,9 @@ function parseArgs(argv) {
 
 function usage() {
   process.stderr.write(
-    "usage: node scripts/lint-artifact.mjs [--longform] [--reference] [--published] [--json] [--against prior.html] [--allow-dropped-id id] [--allow-dropped-key key] [--allow-sensitive kind] <file.html> [more.html ...]\n" +
+    "usage: node scripts/lint-artifact.mjs [--longform] [--reference] [--custom] [--published] [--json] [--against prior.html] [--allow-dropped-id id] [--allow-dropped-key key] [--allow-sensitive kind] <file.html> [more.html ...]\n" +
     "  --reference            single-primitive reference pages: skip the >=3 HTML-native feature floor (all other checks still run)\n" +
+    "  --custom               intentional hand-authored artifact: skip the data-builder=\"render-as-html\" provenance requirement (tokens and all other checks still run)\n" +
     "  --against prior.html   require a distinct file (no aliases); fail on dropped ids, copy-as-prompt, or all inline scripts\n" +
     "  --allow-dropped-id     permit one dropped id when the rename is the point of the update; repeat as needed\n" +
     "  --allow-dropped-key    permit one removed localStorage key under --against; repeat as needed\n" +
@@ -189,6 +192,24 @@ function lintSource(file, opts) {
         if (!rx) fails.push(`data-shape="${declared}" requires unknown feature ${key}`);
         else if (!rx.test(html)) fails.push(`data-shape="${declared}" is missing required feature ${key}`);
       }
+      if (!opts.custom) {
+        const builder = attrValue(htmlTag, "data-builder");
+        if (builder !== "render-as-html") {
+          fails.push(`data-shape="${declared}" is missing data-builder="render-as-html" — generate it with \`render-as-html build --shape ${declared} --spec <spec.json> --out <out.html>\` or pass --custom for an intentional hand-built page`);
+        }
+      }
+    }
+    const cssSource = [...html.matchAll(/<style\b[^>]*>([\s\S]*?)<\/style>/gi)]
+      .map((m) => m[1])
+      .join("\n")
+      .replace(/\/\*[\s\S]*?\*\//g, "");
+    const missingTokens = ["--paper", "--ink", "--accent"].filter(
+      (token) => !new RegExp(`${token}\\s*:`).test(cssSource),
+    );
+    if (missingTokens.length) {
+      fails.push(
+        `missing render-as-html design tokens (${missingTokens.join(", ")}) — use \`render-as-html build --shape ${declared || "<shape>"}\` or the DESIGN.md palette tokens`,
+      );
     }
   }
 
@@ -439,6 +460,10 @@ function againstFails(priorHtml, nextHtml, opts) {
   const shape = html => attrValue(html.replace(/<!--[\s\S]*?-->/g, '').match(/<html\b[^>]*>/i)?.[0] || '', 'data-shape');
   const before = shape(priorHtml), after = shape(nextHtml);
   if (before && before !== after) fails.push('update changed data-shape from ' + before + ' to ' + (after || '(missing)'));
+  const builder = html => attrValue(html.replace(/<!--[\s\S]*?-->/g, '').match(/<html\b[^>]*>/i)?.[0] || '', 'data-builder');
+  if (builder(priorHtml) === 'render-as-html' && builder(nextHtml) !== 'render-as-html') {
+    fails.push('update dropped data-builder="render-as-html"');
+  }
   const kept = storageKeys(nextHtml);
   for (const key of storageKeys(priorHtml)) {
     if (!kept.has(key) && !opts.allowDroppedKeys.has(key)) fails.push('dropped localStorage key: ' + key);

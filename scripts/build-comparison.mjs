@@ -70,7 +70,7 @@ function comparison() {
   refresh();
 }
 
-build('comparison', (spec, { name, title }) => {
+build('comparison', (spec, { name, title, image }) => {
   const options = list(spec.options, 'options').map(option => typeof option === 'string'
     ? { id: option, label: option } : { id: option.id, label: text(option.label ?? option.name) });
   if (options.length < 2 || new Set(options.map(o => text(o.id))).size !== options.length)
@@ -106,6 +106,7 @@ build('comparison', (spec, { name, title }) => {
     <div class="eyebrow">${spec.date}</div><h1>${title}</h1>
     <p class="tldr">${escape(spec.subtitle ?? '')}</p>
   </header>
+  ${image}
   <div class="winner-banner">Current result
     <span id="recName" class="winner-name" aria-live="polite"></span>
   </div>

@@ -6,7 +6,18 @@ import { readParts } from './scaffold.mjs';
 import { checkDirectory, install, readRegular } from './local-files.mjs';
 
 const here = rel => fileURLToPath(new URL(rel, import.meta.url));
+export const BUILDER_VERSION = JSON.parse(readRegular(here('../../package.json'), 'utf8')).version;
 export const shared = name => readRegular(here(`../shared/${name}.js`), 'utf8').trimEnd();
+
+let heroOverride = null;
+export function setHeroOverride(override) {
+  heroOverride = override ?? null;
+}
+export function consumeHeroOverride() {
+  const current = heroOverride;
+  heroOverride = null;
+  return current;
+}
 
 export function scaffold(shape, primitive = false) {
   const file = here(`../../examples/${primitive ? 'primitives/' : ''}${shape}.html`);
@@ -48,22 +59,64 @@ export function indexed(items, label, key = 'id') {
   return map;
 }
 
-function hero(spec, src, validateImage) {
-  if (!spec.heroImage) return '';
-  let uri = text(spec.heroImage);
+function sniffRasterMime(bytes) {
+  if (bytes.length >= 4 && bytes[0] === 0xff && bytes[1] === 0xd8 && bytes[2] === 0xff &&
+      bytes[bytes.length - 2] === 0xff && bytes[bytes.length - 1] === 0xd9) {
+    return 'image/jpeg';
+  }
+  if (bytes.length >= 8 && bytes.subarray(0, 8).toString('hex') === '89504e470d0a1a0a') {
+    return 'image/png';
+  }
+  if (bytes.length >= 12 && bytes.subarray(0, 4).toString('ascii') === 'RIFF' &&
+      bytes.subarray(8, 12).toString('ascii') === 'WEBP') {
+    return 'image/webp';
+  }
+  if (bytes.length >= 6 && (bytes.subarray(0, 6).toString('ascii') === 'GIF87a' ||
+      bytes.subarray(0, 6).toString('ascii') === 'GIF89a')) {
+    return 'image/gif';
+  }
+  return null;
+}
+
+export function loadHeroDataUri(imageRef, baseDir = process.cwd(), validateImage = null) {
+  if (!imageRef) return '';
+  let uri = text(imageRef);
   if (!/^data:image\/(?:jpeg|png|webp|gif);base64,[A-Za-z0-9+/]+={0,2}$/i.test(uri)) {
-    if (/^\w+:/i.test(uri)) throw Error('Expected an inline raster or a local JPEG');
-    const bytes = readRegular(path.resolve(path.dirname(src), uri));
-    if (bytes.toString('hex', 0, 3) !== 'ffd8ff' || bytes.toString('hex', bytes.length - 2) !== 'ffd9')
-      throw Error('Expected a JPEG file');
-    uri = 'data:image/jpeg;base64,' + bytes.toString('base64');
+    if (/^\w+:/i.test(uri)) throw Error('Expected an inline raster data URI or a local JPEG/PNG/WebP/GIF file');
+    const resolved = path.isAbsolute(uri) ? uri : path.resolve(baseDir, uri);
+    const bytes = readRegular(resolved);
+    const mime = sniffRasterMime(bytes);
+    if (!mime) throw Error('Expected a valid JPEG, PNG, WebP, or GIF image file');
+    uri = `data:${mime};base64,${bytes.toString('base64')}`;
   }
   if (validateImage) validateImage(uri);
-  return `<img class="svg-bar" src="${uri}" alt="${escape(spec.heroAlt ?? '')}">`;
+  return uri;
+}
+
+function hero(spec, src, validateImage, override) {
+  const imageRef = override?.heroImage ?? spec.heroImage;
+  if (!imageRef) return { html: '', css: '' };
+  const baseDir = override?.heroImage
+    ? (override.baseDir ?? process.cwd())
+    : (src === '-' ? process.cwd() : path.dirname(src));
+  const uri = loadHeroDataUri(imageRef, baseDir, validateImage);
+  const alt = escape(override?.heroAlt ?? spec.heroAlt ?? '');
+  const caption = override?.heroCaption ?? spec.heroCaption;
+  if (caption !== undefined && caption !== null && String(caption).trim()) {
+    return {
+      html: `<figure class="hero-art"><img class="svg-bar" src="${uri}" alt="${alt}"><figcaption>${escape(text(caption))}</figcaption></figure>`,
+      css: '.hero-art { margin: 0 auto 1.25rem; text-align: center; }\n.hero-art figcaption { margin-top: .5rem; font: 13px/1.45 var(--font-sans); color: var(--muted); }',
+    };
+  }
+  return {
+    html: `<img class="svg-bar" src="${uri}" alt="${alt}">`,
+    css: '',
+  };
 }
 
 export function build(shape, render, validateImage) {
   try {
+    const override = consumeHeroOverride();
     const [src, dest, extra] = process.argv.slice(2);
     if (!dest || extra !== undefined) throw Error(`usage: node scripts/build-${shape}.mjs spec.json new.html`);
     const target = checkDirectory(dest);
@@ -78,9 +131,11 @@ export function build(shape, render, validateImage) {
     const description = escape(text(spec.description ?? spec.dek ?? spec.subtitle ?? spec.title));
     const [head, toggle] = shared('theme').split('// theme:toggle\n');
     const parts = scaffold(shape);
-    const { body, css = '', script } = render(spec, { name, title, image: hero(spec, src, validateImage), parts });
+    const heroArt = hero(spec, src, validateImage, override);
+    const { body, css = '', script } = render(spec, { name, title, image: heroArt.html, parts });
+    const extraCss = [css, heroArt.css].filter(Boolean).join('\n');
     install(target, `<!doctype html>
-<html lang="en" data-shape="${shape}">
+<html lang="en" data-shape="${shape}" data-builder="render-as-html" data-builder-version="${BUILDER_VERSION}">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -97,7 +152,7 @@ ${head.trimEnd()}
 </script>
 <style>
 ${parts.css}
-${css}
+${extraCss}
 </style>
 </head>
 <body>

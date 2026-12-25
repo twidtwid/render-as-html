@@ -139,7 +139,7 @@ const llmsLines = [
   '',
   `> Self-contained HTML artifact design system and agent skill (v${version}). ${shapes.length} page shapes, ${primitives.length} canonical chart/table primitives, zero external network requests, and single-line JSON copy-as-prompt round-trips.`,
   '',
-  'Agents rendering an HTML artifact should read `SKILL.md` first, route structured inputs with `node scripts/route.mjs`, load only the matching `references/` contract on demand, and validate candidates with `node scripts/validate.mjs`. Agents contributing to this repository should read `AGENTS.md`.',
+  'Agents rendering an HTML artifact should read `SKILL.md` first, plan and build via `bin/render-as-html` (`plan` / `schema` / `build` / `validate`), and load only the matching `references/` contract on demand. Agents contributing to this repository should read `AGENTS.md`.',
   '',
   '## Core Entry Points',
   '',

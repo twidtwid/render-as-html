@@ -377,7 +377,8 @@ def test_pages_declare_the_podcast_shape(tmp_path):
     rp = _load_renderer()
     rp.main([str(FIXTURE), "-o", str(tmp_path)])
     for name in ("podcast-at-a-glance.html", "annotated-transcript.html"):
-        assert '<html lang="en" data-shape="podcast">' in (tmp_path / name).read_text(encoding="utf-8")
+        html = (tmp_path / name).read_text(encoding="utf-8")
+        assert '<html lang="en" data-shape="podcast" data-builder="render-as-html"' in html
 
 
 def test_every_guest_appears_in_masthead_and_terms_without_duplicate_bio_card(tmp_path):

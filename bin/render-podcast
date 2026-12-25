@@ -1130,7 +1130,7 @@ def render_transcript(package_path: Path, pkg: dict | None = None, style_block: 
     )
 
     return f'''<!doctype html>
-<html lang="en" data-shape="podcast">
+<html lang="en" data-shape="podcast" data-builder="render-as-html" data-builder-version="{VERSION}">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -1299,7 +1299,7 @@ def render_briefing(package_path: Path, pkg: dict | None = None, style_block: st
     og_description = (bottom_line[:150] + "…") if len(bottom_line) > 150 else bottom_line
 
     html_out = f'''<!doctype html>
-<html lang="en" data-shape="podcast">
+<html lang="en" data-shape="podcast" data-builder="render-as-html" data-builder-version="{VERSION}">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">

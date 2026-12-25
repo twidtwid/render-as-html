@@ -200,7 +200,7 @@ def test_lint_artifact_flags_placeholder_path(tmp_path):
 def test_lint_artifact_longform_floor(tmp_path):
     small = tmp_path / "small.html"
     small.write_text(
-        '<!doctype html><html lang="en" data-shape="document"><head>'
+        '<!doctype html><html lang="en" data-shape="document" data-builder="render-as-html"><head>'
         '<meta name="viewport" content="width=device-width, initial-scale=1">'
         '<link rel="icon" href="data:,">'
         '<meta name="description" content="x">'
@@ -209,6 +209,7 @@ def test_lint_artifact_longform_floor(tmp_path):
         '<meta property="og:type" content="article">'
         '<meta property="og:site_name" content="x">'
         '<meta name="twitter:card" content="summary">'
+        '<style>:root{--paper:#faf6ef;--ink:#1a1815;--accent:#8a3a1a}</style>'
         '</head><body><svg></svg><input type="search"><table></table></body></html>'
     )
     ok = _run("scripts/lint-artifact.mjs", str(small))
@@ -355,7 +356,7 @@ def test_lint_artifact_reference_flag_skips_feature_floor():
 
 
 _META_HEAD = (
-    '<!doctype html><html lang="en" data-shape="document"><head>'
+    '<!doctype html><html lang="en" data-shape="document" data-builder="render-as-html"><head>'
     '<meta name="viewport" content="width=device-width, initial-scale=1">'
     '<link rel="icon" href="data:,">'
     '<meta name="description" content="x">'
@@ -364,6 +365,7 @@ _META_HEAD = (
     '<meta property="og:type" content="article">'
     '<meta property="og:site_name" content="x">'
     '<meta name="twitter:card" content="summary">'
+    '<style>:root{--paper:#faf6ef;--ink:#1a1815;--accent:#8a3a1a}</style>'
     '</head><body>'
 )
 

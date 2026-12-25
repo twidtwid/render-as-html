@@ -31,6 +31,7 @@ from urllib.parse import quote as fragment, urlsplit
 from zlib import crc32
 
 E = html.escape
+BUILDER_VERSION = json.loads((Path(__file__).resolve().parents[1] / "package.json").read_text(encoding="utf-8"))["version"]
 
 # Every last30days v5.0.1 source: id -> (label, glyph). Labels and glyphs follow the
 # engine footer. The glyph is decoration (aria-hidden); the label always sits beside it.
@@ -969,7 +970,7 @@ def build(spec: dict, out_name: str) -> str:
     footer_block = f'<pre>{E(spec["engine_footer"])}</pre>' if spec.get("engine_footer") else ""
 
     return f"""<!DOCTYPE html>
-<html lang="en" data-shape="last30days">
+<html lang="en" data-shape="last30days" data-builder="render-as-html" data-builder-version="{BUILDER_VERSION}">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">

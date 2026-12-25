@@ -4,7 +4,7 @@ import fs from 'node:fs';
 import { checkDirectory, install, readRegular } from './lib/local-files.mjs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { scaffold } from './lib/build-shape.mjs';
+import { BUILDER_VERSION, consumeHeroOverride, loadHeroDataUri, scaffold } from './lib/build-shape.mjs';
 
 function escape(value) {
   if (typeof value !== 'string' || !value.trim()) throw Error('Expected nonempty text');
@@ -89,7 +89,7 @@ function filterSections() {
   });
 }
 
-function render(spec, name) {
+function render(spec, name, src, override) {
   if (!/^[\w][\w .-]*\.html$/.test(name)) throw Error('Use a plain .html basename');
   const title = escape(spec.title);
   const description = escape(spec.description);
@@ -97,6 +97,24 @@ function render(spec, name) {
   if (typeof date !== 'string' || !/^\d{4}-\d\d-\d\d$/.test(date) || new Date(date).toISOString().slice(0, 10) !== date)
     throw Error('Expected date YYYY-MM-DD');
   if (!Array.isArray(sections) || !sections.length) throw Error('Missing sections');
+  const heroRef = override?.heroImage ?? spec.heroImage;
+  let heroHtml = '';
+  let heroCss = '';
+  if (heroRef) {
+    const baseDir = override?.heroImage
+      ? (override.baseDir ?? process.cwd())
+      : (src === '-' ? process.cwd() : path.dirname(src));
+    const uri = loadHeroDataUri(heroRef, baseDir);
+    const rawAlt = override?.heroAlt ?? spec.heroAlt ?? '';
+    const alt = String(rawAlt).replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;').replaceAll('"', '&quot;');
+    const rawCaption = override?.heroCaption ?? spec.heroCaption;
+    const cap = rawCaption !== undefined && rawCaption !== null && String(rawCaption).trim()
+      ? `<figcaption>${escape(rawCaption)}</figcaption>` : '';
+    heroHtml = `<figure class="doc-hero"><img src="${uri}" alt="${alt}">${cap}</figure>\n`;
+    heroCss = `\n.doc-hero { margin: 0 auto 2rem; max-width: var(--measure); }
+.doc-hero img { display: block; width: 100%; height: auto; border: 1px solid var(--rule); border-radius: 4px; background: var(--paper-tint); }
+.doc-hero figcaption { margin-top: .5rem; font: 13px/1.45 var(--font-sans); color: var(--muted); }`;
+  }
   const ids = new Set([
     'toc-nav', 'gen-timestamp', 'query', 'matches', 'clear', 'mobile-toc', 'main-content',
     'theme-toggle', 'doc-composer', 'doc-feedback-note', 'copy-doc-prompt', 'doc-copy-status', 'doc-prompt-fallback',
@@ -127,7 +145,7 @@ function render(spec, name) {
   const themeSrc = fs.readFileSync(fileURLToPath(new URL('./shared/theme.js', import.meta.url)), 'utf8');
   const [themeHead, themeToggle] = themeSrc.split('// theme:toggle\n');
   return `<!doctype html>
-<html lang="en" data-shape="document">
+<html lang="en" data-shape="document" data-builder="render-as-html" data-builder-version="${BUILDER_VERSION}">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -154,7 +172,7 @@ ${css}
 #clear { padding:0 .75rem; color:var(--ink); background:var(--paper-tint); border:1px solid var(--rule); cursor:pointer; }
 #matches { display:block; margin:.5rem 0 1rem; font:14px var(--font-sans); }
 summary { cursor:pointer; color:var(--accent); }
-[hidden] { display:none !important; }
+[hidden] { display:none !important; }${heroCss}
 </style>
 </head>
 <body>
@@ -172,7 +190,7 @@ summary { cursor:pointer; color:var(--accent); }
 <div class="filter"><input id="query" type="search" placeholder="Filter sections" aria-label="Filter sections">
 <button type="button" id="clear" hidden>Clear</button></div>
 <output id="matches" for="query" aria-live="polite"></output></header>
-<nav class="toc-inline" aria-label="Sections"><ol>${links.map(link => '<li>' + link + '</li>').join('\n')}</ol></nav>
+${heroHtml}<nav class="toc-inline" aria-label="Sections"><ol>${links.map(link => '<li>' + link + '</li>').join('\n')}</ol></nav>
 ${content.join('\n')}
 <section class="doc-composer" id="doc-composer" aria-label="Follow-up prompt composer">
   <div class="doc-composer-head"><span class="doc-composer-title">Copy Follow-Up / Edit Request as Prompt</span></div>
@@ -232,10 +250,11 @@ ${themeToggle.trimEnd()}
 }
 
 try {
+  const override = consumeHeroOverride();
   const [src, dest, extra] = process.argv.slice(2);
   if (!dest || extra) throw Error('usage: node scripts/build-document.mjs spec.json new.html');
   const target = checkDirectory(dest);
-  const page = render(JSON.parse(src === '-' ? fs.readFileSync(0, 'utf8') : readRegular(src, 'utf8')), path.basename(dest));
+  const page = render(JSON.parse(src === '-' ? fs.readFileSync(0, 'utf8') : readRegular(src, 'utf8')), path.basename(dest), src, override);
   install(target, page);
 } catch (error) {
   console.error('build-document: ' + error.message);
