@@ -162,12 +162,13 @@ summary { cursor:pointer; color:var(--accent); }
 <div class="mobile-toc-bar">
   <span class="mt-brand">${name}</span>
   <details class="mobile-toc" id="mobile-toc"><summary>Contents</summary><nav class="toc-pop" aria-label="Contents">${links.join('\n')}</nav></details>
+  <button id="theme-toggle" type="button" aria-label="Theme">Theme</button>
 </div>
 <div class="layout">
 <aside class="toc-sidebar"><nav id="toc-nav" aria-label="Sections">${links.join('\n')}</nav></aside>
 <main class="main-content" id="main-content">
 <header class="doc-header">
-<div class="doc-header-top"><span class="kicker" style="margin-bottom:0">${date}</span><button id="theme-toggle" type="button" aria-label="Theme">Theme</button></div>
+<div class="kicker">${date}</div>
 <h1 class="doc-title">${title}</h1><p>${description}</p>
 <div class="filter"><input id="query" type="search" placeholder="Filter sections" aria-label="Filter sections">
 <button type="button" id="clear" hidden>Clear</button></div>

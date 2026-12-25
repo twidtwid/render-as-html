@@ -32,6 +32,7 @@ export const FEATURES = {
 // can require these so a dashboard tagged editorial still fails.
 export const SHAPE_FEATURES = {
   thesis: /class=["'][^"']*\bthesis\b/i,
+  theme_toggle: /<button\b[^>]*\bid=["']theme-?(?:toggle|btn)["']/i,
   hide_sidebar: /hide sidebar|inspector-hidden|hide-sidebar/i,
 };
 

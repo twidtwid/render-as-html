@@ -173,6 +173,14 @@ async function suite(files, sizes, measure, fixtures, roundTripTasks) {
     check(button.offsetWidth > 0 && doc.getComputedStyle(button).opacity !== '0',
       'visible section copy', doc.getComputedStyle(button).display, 'visible');
     await target(button);
+    const wide = await open('examples/document.html', 1440, 900);
+    const edge = selector => Math.round(wide.document.querySelector('#flatten-test ' + selector).getBoundingClientRect().left);
+    for (const selector of ['.table-tools', '.table-wrap'])
+      check(edge(selector) === edge('p'), 'document ' + selector + ' starts at the text edge', edge(selector), edge('p'));
+    wide.scrollTo({ top: 1500, behavior: 'instant' });
+    await layout();
+    const themeBox = wide.document.querySelector('#theme-toggle').getBoundingClientRect();
+    check(themeBox.top >= 0 && themeBox.bottom <= 60, 'document theme button stays in the top bar', themeBox.top, '0-60px');
     const briefing = await open('examples/document.html', 951, 585);
     for (const note of briefing.document.querySelectorAll('.fn-item')) note.open = true;
     await layout();

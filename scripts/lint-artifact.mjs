@@ -187,7 +187,11 @@ function lintSource(file, opts) {
       for (const key of SHAPE_BY_ID[declared].requiredFeatures || []) {
         const rx = FEATURE_DETECTORS[key];
         if (!rx) fails.push(`data-shape="${declared}" requires unknown feature ${key}`);
-        else if (!rx.test(html)) fails.push(`data-shape="${declared}" is missing required feature ${key}`);
+        else if (!rx.test(html)) {
+          // Pages delivered before the theme button was required must stay editable.
+          const target = key === "theme_toggle" && opts.against ? warns : fails;
+          target.push(`data-shape="${declared}" is missing required feature ${key} — build the page with scripts/build-artifact.mjs or copy the part from ${SHAPE_BY_ID[declared].example}`);
+        }
       }
     }
   }

@@ -14,9 +14,9 @@
     {
       "id": "document",
       "task": "consult prose",
-      "pickWhen": "Plans, specs, technical briefings, brainstorms, meeting notes — prose-heavy reference docs read paragraph-to-paragraph",
+      "pickWhen": "Plans, specs, technical how-tos, brainstorms, meeting notes — prose-heavy reference docs read paragraph-to-paragraph",
       "register": "reading",
-      "requiredFeatures": [],
+      "requiredFeatures": ["theme_toggle"],
       "example": "examples/document.html",
       "href": "document.html",
       "gallery": {"title":"The Unreasonable Effectiveness of HTML","desc":"A briefing on @trq212's thesis and how render-as-html operationalizes it — sticky TOC, open footnotes, a sortable shapes table, and a live \"is your doc an instrument?\" scorer."},
@@ -91,9 +91,9 @@
     {
       "id": "editorial",
       "task": "weigh an argument",
-      "pickWhen": "Article summaries, essays, roundups, and argument-driven long-form where the reader absorbs claims, entities, and sources",
+      "pickWhen": "The default for reports: assessments, audits, reviews, research briefings, article summaries, essays, roundups — findings, claims and recommendations backed by sources",
       "register": "reading",
-      "requiredFeatures": ["search", "copy_as_prompt", "thesis"],
+      "requiredFeatures": ["search", "copy_as_prompt", "thesis", "theme_toggle"],
       "example": "examples/editorial.html",
       "href": "editorial.html",
       "gallery": {"title":"Why the file you keep should be pokeable","desc":"An essay that demonstrates its own thesis: take a position on each claim, watch it compose a round-trip prompt live, then hit \"flatten\" to see what dies."},

@@ -11,6 +11,23 @@
 <meta property="og:type" content="article">
 <meta property="og:site_name" content="render-as-html">
 <meta name="twitter:card" content="summary">
+<script>
+/* shared:theme-head:begin */
+// Theme, part 1 (in <head>, before the stylesheet): set <html data-theme> before first paint.
+// Saved mode: 'auto' (follow the system), 'light' or 'dark', in 'render-as-html.theme'.
+(function () {
+  var mode = null;
+  try {
+    mode = localStorage.getItem('render-as-html.theme');
+    if (mode === null) mode = localStorage.getItem('l30-theme');
+  } catch (e) {}
+  if (mode !== 'light' && mode !== 'dark') {
+    mode = window.matchMedia && matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
+  }
+  document.documentElement.setAttribute('data-theme', mode);
+})();
+/* shared:theme-head:end */
+</script>
 <style>
 /* ── One-truth design tokens ── */
 :root {
@@ -34,7 +51,7 @@
 }
 
 @media (prefers-color-scheme: dark) {
-  :root {
+  :root:not([data-theme="light"]) {
     --paper:       #1a1815;
     --paper-tint:  #221f1a;
     --paper-card:  #211e19;
@@ -50,6 +67,21 @@
     --note:        #6f9fd0;
   }
 }
+:root[data-theme="dark"] {
+    --paper:       #1a1815;
+    --paper-tint:  #221f1a;
+    --paper-card:  #211e19;
+    --ink:         #f0eee8;
+    --ink-soft:    #c9c3b6;
+    --muted:       #9a948a;
+    --rule:        #38332b;
+    --rule-soft:   #2c2820;
+    --accent:      #e0794f;
+    --accent-2:    #d8a73a;
+    --ok:          #5cae6f;
+    --warn:        #c79a4a;
+    --note:        #6f9fd0;
+  }
 
 /* ── Base ── */
 *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
@@ -502,6 +534,10 @@ a:focus-visible, button:focus-visible, input:focus-visible, textarea:focus-visib
   .skip-link, .sticky-bar, .prompt-fallback { display: none !important; }
   .checklist-item { break-inside: avoid; }
 }
+
+#theme-toggle { display: inline-flex; align-items: center; gap: 0.35rem; font: 12px var(--font-mono, ui-monospace, monospace); min-height: 32px; padding: 4px 10px; border: 1px solid var(--rule); border-radius: 5px; background: transparent; color: inherit; cursor: pointer; float: right; }
+#theme-toggle:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+@media print { #theme-toggle { display: none; } }
 </style>
 </head>
 <body>
@@ -511,6 +547,7 @@ a:focus-visible, button:focus-visible, input:focus-visible, textarea:focus-visib
 <main class="page" id="main-content">
 
   <header class="page-header">
+    <button id="theme-toggle" type="button" aria-label="Theme">Theme</button>
     <p class="kicker">render-as-html · pre-ship review</p>
     <h1>Pre-ship review — render-as-html v1</h1>
     <p class="subtitle">Star each criterion you've confirmed. Add notes where context helps. Use "copy as prompt" to hand the gaps to Claude.</p>
@@ -939,6 +976,59 @@ function clearPrompt() {
   invalidatePromptFallback();
   document.getElementById('prompt-output').value = '';
 }
+/* shared:theme:begin */
+// Theme, part 2 (end of <body>): #theme-toggle cycles Auto -> Light -> Dark.
+// Icons are inline SVG: the Unicode sun, moon and half-circle glyphs fall back to a wrong glyph on iOS.
+// Storage is guarded: file:// and sandboxed pages can throw on access.
+(function () {
+  const KEY = 'render-as-html.theme', OLD = 'l30-theme';
+  const MODES = ['auto', 'light', 'dark'];
+  const NAMES = { auto: 'Auto', light: 'Light', dark: 'Dark' };
+  const root = document.documentElement;
+  const btn = document.getElementById('theme-toggle');
+  const media = window.matchMedia ? matchMedia('(prefers-color-scheme: dark)') : null;
+  const svg = shape => '<svg class="theme-icon" viewBox="0 0 16 16" width="14" height="14" fill="none" ' +
+    'stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" ' +
+    'aria-hidden="true" focusable="false">' + shape + '</svg>';
+  const ICONS = {
+    auto: svg('<circle cx="8" cy="8" r="6"/><path d="M8 2a6 6 0 0 1 0 12Z" fill="currentColor"/>'),
+    light: svg('<circle cx="8" cy="8" r="3"/><path d="M8 1v2M8 13v2M1 8h2M13 8h2M3.05 3.05l1.4 1.4' +
+      'M11.55 11.55l1.4 1.4M3.05 12.95l1.4-1.4M11.55 4.45l1.4-1.4"/>'),
+    dark: svg('<path d="M13.5 9.5A6 6 0 0 1 6.5 2.5a6 6 0 1 0 7 7Z"/>'),
+  };
+  function read() {
+    let saved = null;
+    try {
+      saved = localStorage.getItem(KEY);
+      if (saved === null) saved = localStorage.getItem(OLD);  // briefs built before the shared key
+    } catch (e) {}
+    return MODES.includes(saved) ? saved : 'auto';
+  }
+  let mode = read();
+  function apply() {
+    const theme = mode === 'auto' ? (media && media.matches ? 'dark' : 'light') : mode;
+    root.setAttribute('data-theme', theme);
+    root.setAttribute('data-theme-mode', mode);
+    if (btn) {
+      const next = NAMES[MODES[(MODES.indexOf(mode) + 1) % MODES.length]];
+      btn.innerHTML = ICONS[mode] + '<span class="theme-label">' + NAMES[mode] + '</span>';
+      btn.setAttribute('aria-label', 'Theme: ' + NAMES[mode] + '. Switch to ' + next + '.');
+      btn.title = 'Theme: ' + NAMES[mode];
+    }
+    document.dispatchEvent(new CustomEvent('themechange', { detail: { mode, theme } }));
+  }
+  if (btn) btn.addEventListener('click', () => {
+    mode = MODES[(MODES.indexOf(mode) + 1) % MODES.length];
+    try { localStorage.setItem(KEY, mode); localStorage.removeItem(OLD); } catch (e) {}
+    apply();
+  });
+  if (media && media.addEventListener) media.addEventListener('change', apply);
+  window.addEventListener('storage', event => {
+    if (event.key === KEY || event.key === OLD || event.key === null) { mode = read(); apply(); }
+  });
+  apply();
+})();
+/* shared:theme:end */
 </script>
 
 </body>

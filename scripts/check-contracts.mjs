@@ -16,6 +16,7 @@ const FEATURE_KEYS = new Set([
   "textarea",
   "cross_highlight",
   "thesis",
+  "theme_toggle",
   "hide_sidebar",
 ]);
 const NOT_SHAPES = new Set(["checklist", "podcast-transcript"]);

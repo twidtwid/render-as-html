@@ -209,7 +209,7 @@ def test_lint_artifact_longform_floor(tmp_path):
         '<meta property="og:type" content="article">'
         '<meta property="og:site_name" content="x">'
         '<meta name="twitter:card" content="summary">'
-        '</head><body><svg></svg><input type="search"><table></table></body></html>'
+        '</head><body><button id="theme-toggle">Theme</button><svg></svg><input type="search"><table></table></body></html>'
     )
     ok = _run("scripts/lint-artifact.mjs", str(small))
     assert ok.returncode == 0  # passes without --longform
@@ -364,7 +364,7 @@ _META_HEAD = (
     '<meta property="og:type" content="article">'
     '<meta property="og:site_name" content="x">'
     '<meta name="twitter:card" content="summary">'
-    '</head><body>'
+    '</head><body><button id="theme-toggle">Theme</button>'
 )
 
 
@@ -664,6 +664,23 @@ def test_lint_artifact_editorial_table_fixture_fails_declared_shape(tmp_path):
     r = _run("scripts/lint-artifact.mjs", str(bad))
     assert r.returncode == 1
     assert "search" in r.stdout or "copy_as_prompt" in r.stdout or "thesis" in r.stdout
+
+
+def test_lint_artifact_document_label_needs_the_template_theme_button(tmp_path):
+    """A hand-made page passed because it only had to call itself a document.
+    An update of a page delivered before this rule must still pass."""
+    body = '<svg></svg><input type="search" aria-label="s"><table></table></body></html>'
+    page = tmp_path / "page.html"
+    page.write_text(_META_HEAD + body)
+    assert _run("scripts/lint-artifact.mjs", str(page)).returncode == 0
+    old = _META_HEAD.replace('<button id="theme-toggle">Theme</button>', "") + body
+    page.write_text(old)
+    r = _run("scripts/lint-artifact.mjs", str(page))
+    assert r.returncode == 1 and "missing required feature theme_toggle" in r.stdout
+    prior = tmp_path / "prior.html"
+    prior.write_text(old)
+    r = _run("scripts/lint-artifact.mjs", "--against", str(prior), str(page))
+    assert r.returncode == 0 and "theme_toggle" in r.stdout
 
 
 def test_lint_artifact_rejects_invented_shape(tmp_path):

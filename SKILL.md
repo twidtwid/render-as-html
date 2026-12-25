@@ -52,20 +52,20 @@ Collect edits into a precise instruction targeting the delivered HTML, not a sid
 
 ## Page shapes (pick before designing)
 
-**Auto-pick:** use the reader task in the registry table. An explicit registered override wins. Otherwise a podcast-transformer episode package or finished /last30days research run takes precedence. For mixed prose and tables, filtering rows means dashboard. Unordered selection is a checklist within the host (default document); executing ordered steps is runbook. Transcript is a podcast companion. Ask when the primary task is unclear.
+**Auto-pick:** use the reader task in the registry table. An explicit registered override wins. Otherwise a podcast-transformer episode package or finished /last30days research run takes precedence. A report, assessment, audit or briefing with findings is editorial, not document. For mixed prose and tables, filtering rows means dashboard. Unordered selection is a checklist within the host (default document); executing ordered steps is runbook. Transcript is a podcast companion. Ask when the primary task is unclear.
 
 <!-- generated:shapes:begin -->
 | id | Reader task | Pick when | Register |
 |---|---|---|---|
 | `dashboard` | filter records | Network scans, system reports, device lists, ops data — anything tabular with categories that benefit from filtering | instrument |
-| `document` | consult prose | Plans, specs, technical briefings, brainstorms, meeting notes — prose-heavy reference docs read paragraph-to-paragraph | reading |
+| `document` | consult prose | Plans, specs, technical how-tos, brainstorms, meeting notes — prose-heavy reference docs read paragraph-to-paragraph | reading |
 | `timeline` | trace dates | Dated logs, diaries, retrospectives, project histories, trip journals | reading |
 | `runbook` | execute steps | Disaster recovery, deploy guides, machine rebuilds — sequential procedure being executed not read | instrument |
 | `comparison` | compare options | X vs Y vs Z decision matrices, model comparisons, vendor pickers | instrument |
 | `network-map` | trace connections | People/relationships, brain backlinks, dependencies — connections matter | instrument |
 | `triage-board` | assign buckets | Bucketing items into 3–5 columns (Now/Next/Later/Cut), inbox triage, GTD reorg | instrument |
 | `developer` | review code | PR writeups, code review, explain this code — annotated diff with severity findings | instrument |
-| `editorial` | weigh an argument | Article summaries, essays, roundups, and argument-driven long-form where the reader absorbs claims, entities, and sources | reading |
+| `editorial` | weigh an argument | The default for reports: assessments, audits, reviews, research briefings, article summaries, essays, roundups — findings, claims and recommendations backed by sources | reading |
 | `execution-log` | monitor progress | Live or snapshot execution telemetry — branch status, plan progress, event stream, observed state | instrument |
 | `deck-review` | approve slides | Slide deck review/approval surfaces — status memo, slide preview, per-slide notes, send-back workflow | hybrid |
 | `podcast` | explore an episode | A podcast episode rendered as a briefing alongside a transcript browser | hybrid |

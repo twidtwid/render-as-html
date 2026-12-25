@@ -2,6 +2,13 @@
 
 Newest first. Format loosely follows [Keep a Changelog](https://keepachangelog.com/).
 
+## Unreleased
+
+- **Reports default to `editorial`.** The shape table now names assessments, audits, reviews and research briefings. `document` is for plans, specs and reference text.
+- **The shape label is checked.** A new page that declares `document` or `editorial` fails validation without the template's theme button. With `--against`, an older page gets a warning instead.
+- **`document` has a top bar.** The theme button stays in a bar at the top at every width, above the hero picture. Wide tables start at the left edge of the text.
+- **Theme button added** to the design system page, the example gallery and the checklist.
+
 ## [3.2.0] - 2026-12-21
 
 - **Build 15 page shapes from JSON.** Pass a file or pipe JSON into `scripts/build-artifact.mjs`. Use `--validate --inject-og` to check the page and generate its social card in one Chrome session. The paired podcast pages still use `bin/render-podcast` (#47, #48, #50–#53).
